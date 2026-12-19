@@ -1,0 +1,105 @@
+/**
+ * Valores fixos do domínio. Os valores salvos são identificadores estáveis
+ * (em inglês); os rótulos em pt-BR ficam só na interface.
+ */
+
+export const APPLICATION_SOURCES = [
+  'linkedin',
+  'indeed',
+  'nube',
+  'programathor',
+  'gupy',
+  'referral',
+  'other',
+] as const;
+export type ApplicationSource = (typeof APPLICATION_SOURCES)[number];
+export const APPLICATION_SOURCE_LABELS: Record<ApplicationSource, string> = {
+  linkedin: 'LinkedIn',
+  indeed: 'Indeed',
+  nube: 'Nube',
+  programathor: 'ProgramaThor',
+  gupy: 'Gupy',
+  referral: 'Indicação',
+  other: 'Outra',
+};
+
+export const APPLICATION_TYPES = ['internship', 'junior', 'other'] as const;
+export type ApplicationType = (typeof APPLICATION_TYPES)[number];
+export const APPLICATION_TYPE_LABELS: Record<ApplicationType, string> = {
+  internship: 'Estágio',
+  junior: 'Júnior',
+  other: 'Outro',
+};
+
+export const WORK_MODELS = ['onsite', 'hybrid', 'remote'] as const;
+export type WorkModel = (typeof WORK_MODELS)[number];
+export const WORK_MODEL_LABELS: Record<WorkModel, string> = {
+  onsite: 'Presencial',
+  hybrid: 'Híbrido',
+  remote: 'Remoto',
+};
+
+export const APPLICATION_STATUSES = ['to_apply', 'applied', 'interview', 'closed'] as const;
+export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
+  to_apply: 'A aplicar',
+  applied: 'Aplicada',
+  interview: 'Teste/Entrevista',
+  closed: 'Encerrada',
+};
+
+export const CLOSE_REASONS = [
+  'graduation_required',
+  'bachelor_required',
+  'more_experience',
+  'position_closed',
+  'no_response',
+  'rejected',
+  'gave_up',
+  'other',
+] as const;
+export type CloseReason = (typeof CLOSE_REASONS)[number];
+export const CLOSE_REASON_LABELS: Record<CloseReason, string> = {
+  graduation_required: 'Formatura exigida',
+  bachelor_required: 'Exige bacharelado',
+  more_experience: 'Exige experiência maior',
+  position_closed: 'Vaga encerrada',
+  no_response: 'Sem resposta',
+  rejected: 'Recusado',
+  gave_up: 'Desisti',
+  other: 'Outro',
+};
+
+export const TASK_CATEGORIES = [
+  'study',
+  'exercise',
+  'review',
+  'project',
+  'application',
+  'other',
+] as const;
+export type TaskCategory = (typeof TASK_CATEGORIES)[number];
+export const TASK_CATEGORY_LABELS: Record<TaskCategory, string> = {
+  study: 'Estudo',
+  exercise: 'Exercício',
+  review: 'Revisão',
+  project: 'Projeto',
+  application: 'Candidatura',
+  other: 'Outro',
+};
+
+export const TASK_STATUSES = ['todo', 'doing', 'done'] as const;
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+export const TASK_STATUS_LABELS: Record<TaskStatus, string> = {
+  todo: 'A fazer',
+  doing: 'Fazendo',
+  done: 'Feito',
+};
+
+export const RECURRENCES = ['none', 'daily', 'weekly'] as const;
+export type Recurrence = (typeof RECURRENCES)[number];
+export const RECURRENCE_LABELS: Record<Recurrence, string> = {
+  none: 'Não repete',
+  daily: 'Todo dia',
+  weekly: 'Toda semana',
+};
