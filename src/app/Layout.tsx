@@ -53,18 +53,9 @@ const NEXT_THEME: Record<ThemePreference, ThemePreference> = {
   dark: 'system',
 };
 
-function isActive(location: { pathname: string; search: string }, to: string): boolean {
-  const [path, query] = to.split('?');
-  if (path === '/') return location.pathname === '/';
-  if (!location.pathname.startsWith(path ?? '')) return false;
-  if (!query) return true;
-  const want = new URLSearchParams(query);
-  const have = new URLSearchParams(location.search);
-  return [...want.entries()].every(([k, v]) => (have.get(k) ?? defaultView(k)) === v);
-}
-
-function defaultView(key: string): string | null {
-  return key === 'visao' ? 'quadro' : null;
+function isActive(location: { pathname: string }, to: string): boolean {
+  if (to === '/') return location.pathname === '/';
+  return location.pathname.startsWith(to);
 }
 
 export function Layout() {
@@ -76,7 +67,6 @@ export function Layout() {
   const [theme, setTheme] = useState<ThemePreference>(getThemePreference);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({
     '/candidaturas': true,
-    '/tarefas': true,
   });
 
   // Ctrl+K / Cmd+K abre a busca em qualquer tela.
@@ -102,21 +92,13 @@ export function Layout() {
       icon: Briefcase,
       also: '/curriculos',
       badge: applications.filter((a) => a.status !== 'closed').length || undefined,
-      children: [
-        { label: 'Quadro', to: '/candidaturas?visao=quadro' },
-        { label: 'Lista', to: '/candidaturas?visao=lista' },
-        { label: 'Currículos', to: '/curriculos' },
-      ],
+      children: [{ label: 'Currículos', to: '/curriculos' }],
     },
     {
       label: 'Tarefas',
       to: '/tarefas',
       icon: ListChecks,
       badge: tasks.filter((t) => t.status !== 'done').length || undefined,
-      children: [
-        { label: 'Quadro', to: '/tarefas?visao=quadro' },
-        { label: 'Lista', to: '/tarefas?visao=lista' },
-      ],
     },
     { label: 'Calendário', to: '/calendario', icon: CalendarDays },
   ];
@@ -164,16 +146,16 @@ export function Layout() {
             </button>
             {nav.map((entry) => {
               const open = expanded[entry.to] ?? false;
-              const active = entry.children
-                ? location.pathname.startsWith(entry.to) ||
-                  (entry.also !== undefined && location.pathname.startsWith(entry.also))
-                : isActive(location, entry.to);
+              // Com o submenu fechado, o item pai também fica marcado nas telas filhas.
+              const active =
+                isActive(location, entry.to) ||
+                (!open && entry.also !== undefined && location.pathname.startsWith(entry.also));
               return (
                 <div key={entry.to}>
                   <div className="nav-row">
                     <Link
                       to={entry.to}
-                      className={`nav-item${active && !(entry.children && open) ? ' active' : ''}`}
+                      className={`nav-item${active ? ' active' : ''}`}
                       aria-current={active ? 'page' : undefined}
                     >
                       <entry.icon size={15} aria-hidden />
@@ -183,8 +165,7 @@ export function Layout() {
                           {entry.alert}
                         </span>
                       ) : (
-                        entry.badge !== undefined &&
-                        !entry.children && <span className="badge">{entry.badge}</span>
+                        entry.badge !== undefined && <span className="badge">{entry.badge}</span>
                       )}
                       {entry.children && <span style={{ width: 22 }} />}
                     </Link>
@@ -212,9 +193,6 @@ export function Layout() {
                             aria-current={childActive ? 'page' : undefined}
                           >
                             <span className="label">{child.label}</span>
-                            {child.label === 'Quadro' && entry.badge !== undefined && (
-                              <span className="badge">{entry.badge}</span>
-                            )}
                           </Link>
                         );
                       })}
