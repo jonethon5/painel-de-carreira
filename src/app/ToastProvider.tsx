@@ -1,3 +1,4 @@
+import { CheckCircle2 } from 'lucide-react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ToastContext } from './contexts';
 
@@ -15,9 +16,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={show}>
       {children}
-      <div aria-live="polite" role="status" className="sr-only-container">
+      <div aria-live="polite" role="status">
         {toast && (
           <div className="toast" key={toast.key}>
+            <CheckCircle2 size={15} aria-hidden />
             {toast.message}
           </div>
         )}

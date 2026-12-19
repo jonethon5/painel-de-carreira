@@ -1,4 +1,4 @@
-import { MoreHorizontal } from 'lucide-react';
+import { Check, MoreHorizontal } from 'lucide-react';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 export interface MenuItem {
@@ -7,6 +7,8 @@ export interface MenuItem {
   icon?: ReactNode;
   disabled?: boolean;
   destructive?: boolean;
+  /** Item marcável (filtros): mostra um check e não fecha o menu ao escolher. */
+  checked?: boolean;
   /** Mostra um título de seção antes deste item. */
   section?: string;
   separatorBefore?: boolean;
@@ -15,11 +17,22 @@ export interface MenuItem {
 interface MenuProps {
   label: string;
   items: MenuItem[];
+  /** Conteúdo do botão. Padrão: ícone "…". */
   trigger?: ReactNode;
+  triggerClassName?: string;
+  triggerProps?: Record<string, string | boolean | undefined>;
+  align?: 'start' | 'end';
 }
 
 /** Menu de ações acessível: abre com clique ou teclado, navega com setas, fecha com Esc. */
-export function Menu({ label, items, trigger }: MenuProps) {
+export function Menu({
+  label,
+  items,
+  trigger,
+  triggerClassName,
+  triggerProps,
+  align = 'end',
+}: MenuProps) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -33,7 +46,7 @@ export function Menu({ label, items, trigger }: MenuProps) {
     };
     document.addEventListener('pointerdown', onPointer);
     listRef.current
-      ?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])')
+      ?.querySelector<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])')
       ?.focus();
     return () => document.removeEventListener('pointerdown', onPointer);
   }, [open]);
@@ -44,7 +57,7 @@ export function Menu({ label, items, trigger }: MenuProps) {
   };
 
   const onKeyDown = (event: React.KeyboardEvent) => {
-    const nodes = [...(listRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const nodes = [...(listRef.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])];
     const index = nodes.indexOf(document.activeElement as HTMLElement);
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -66,8 +79,8 @@ export function Menu({ label, items, trigger }: MenuProps) {
       <button
         ref={buttonRef}
         type="button"
-        className="icon-btn"
-        aria-label={label}
+        className={triggerClassName ?? 'icon-btn'}
+        aria-label={trigger ? undefined : label}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
@@ -76,8 +89,9 @@ export function Menu({ label, items, trigger }: MenuProps) {
           setOpen((v) => !v);
         }}
         onPointerDown={(event) => event.stopPropagation()}
+        {...triggerProps}
       >
-        {trigger ?? <MoreHorizontal size={20} aria-hidden />}
+        {trigger ?? <MoreHorizontal size={16} aria-hidden />}
       </button>
       {open && (
         <div
@@ -86,6 +100,7 @@ export function Menu({ label, items, trigger }: MenuProps) {
           role="menu"
           aria-label={label}
           className="menu-list"
+          data-align={align}
           onKeyDown={onKeyDown}
           onPointerDown={(event) => event.stopPropagation()}
         >
@@ -99,19 +114,21 @@ export function Menu({ label, items, trigger }: MenuProps) {
               )}
               <button
                 type="button"
-                role="menuitem"
+                role={item.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}
+                aria-checked={item.checked}
                 className={`menu-item${item.destructive ? ' destructive' : ''}`}
                 aria-disabled={item.disabled || undefined}
                 tabIndex={-1}
                 onClick={(event) => {
                   event.stopPropagation();
                   if (item.disabled) return;
-                  close();
+                  if (item.checked === undefined) close();
                   item.onSelect();
                 }}
               >
                 {item.icon}
                 {item.label}
+                {item.checked && <Check size={14} className="check-mark" aria-hidden />}
               </button>
             </div>
           ))}

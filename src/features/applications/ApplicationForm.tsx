@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { SelectField, TextAreaField, TextField } from '../../components/fields';
 import { emptyToUndefined, issuesToErrors } from '../../components/formUtils';
-import { Sheet } from '../../components/Sheet';
+import { Panel } from '../../components/Panel';
 import { applicationFormSchema } from '../../domain/applications';
 import {
   APPLICATION_SOURCE_LABELS,
@@ -38,6 +38,7 @@ interface FormState {
   referral: string;
   closeReason: CloseReason | '';
   notes: string;
+  jobDescription: string;
 }
 
 function toState(app: Application | undefined, defaults: Partial<FormState>): FormState {
@@ -57,6 +58,7 @@ function toState(app: Application | undefined, defaults: Partial<FormState>): Fo
     referral: app?.referral ?? '',
     closeReason: app?.closeReason ?? '',
     notes: app?.notes ?? '',
+    jobDescription: app?.jobDescription ?? '',
     ...defaults,
   };
 }
@@ -78,6 +80,7 @@ function toFields(state: FormState): unknown {
     referral: emptyToUndefined(state.referral),
     closeReason: state.status === 'closed' ? emptyToUndefined(state.closeReason) : undefined,
     notes: emptyToUndefined(state.notes),
+    jobDescription: emptyToUndefined(state.jobDescription),
   };
 }
 
@@ -131,15 +134,28 @@ function ApplicationFormContent({
   };
 
   return (
-    <Sheet
+    <Panel
       open
-      title={application ? 'Editar candidatura' : 'Nova candidatura'}
+      title={application ? `${application.company} · ${application.role}` : 'Nova candidatura'}
       onClose={onClose}
-      primary={{ label: 'Salvar', form: formId, disabled: saving }}
+      primary={{
+        label: application ? 'Salvar' : 'Criar candidatura',
+        form: formId,
+        disabled: saving,
+      }}
+      footerStart={
+        onDelete && (
+          <button type="button" className="btn btn-danger" onClick={onDelete}>
+            Excluir
+          </button>
+        )
+      }
     >
       <form id={formId} className="form-grid" onSubmit={submit} noValidate>
+        <p className="form-section">Vaga</p>
         <TextField
           label="Empresa"
+          autoFocus={!application}
           value={state.company}
           onChange={set('company')}
           error={errors.company}
@@ -196,6 +212,7 @@ function ApplicationFormContent({
             maxLength={120}
           />
         </div>
+        <p className="form-section">Andamento</p>
         <SelectField
           label="Status"
           value={state.status}
@@ -238,6 +255,7 @@ function ApplicationFormContent({
             error={errors.deadlineTime}
           />
         </div>
+        <p className="form-section">Detalhes</p>
         <TextField
           label="Pretensão informada"
           value={state.salaryExpectation}
@@ -258,12 +276,15 @@ function ApplicationFormContent({
           onChange={set('notes')}
           maxLength={5000}
         />
-        {onDelete && (
-          <button type="button" className="btn btn-danger btn-block" onClick={onDelete}>
-            Excluir candidatura
-          </button>
-        )}
+        <TextAreaField
+          label="Descrição da vaga"
+          value={state.jobDescription}
+          onChange={set('jobDescription')}
+          maxLength={20000}
+          rows={6}
+          hint="Cole o texto do anúncio. Serve para comparar com o seu currículo."
+        />
       </form>
-    </Sheet>
+    </Panel>
   );
 }

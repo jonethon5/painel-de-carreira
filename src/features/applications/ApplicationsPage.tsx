@@ -1,9 +1,22 @@
-import { Briefcase, Plus, Search, X } from 'lucide-react';
+import {
+  Briefcase,
+  ChevronDown,
+  Globe,
+  Kanban as KanbanIcon,
+  List,
+  Plus,
+  Search,
+  Tag,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useConfirm, useData, useToast } from '../../app/contexts';
 import { useToday } from '../../app/useNow';
 import { EmptyState } from '../../components/EmptyState';
+import { FilterPill } from '../../components/FilterPill';
 import { Kanban, type KanbanColumn } from '../../components/Kanban';
+import { StatusIcon } from '../../components/StatusIcon';
+import { Topbar } from '../../components/Topbar';
 import {
   applicationStatusPatch,
   filterApplications,
@@ -22,25 +35,26 @@ import {
   type CloseReason,
 } from '../../domain/enums';
 import type { Application, ApplicationFields } from '../../domain/types';
-import { ApplicationCard } from './ApplicationCard';
+import { ApplicationCard, ApplicationRow } from './ApplicationCard';
 import { ApplicationForm } from './ApplicationForm';
-import { CloseReasonSheet } from './CloseReasonSheet';
+import { CloseReasonDialog } from './CloseReasonDialog';
+import { APPLICATION_STATUS_ICON } from './presentation';
 
 const EMPTY_LABELS: Record<ApplicationStatus, string> = {
-  to_apply: 'Vagas que você quer aplicar.',
-  applied: 'Candidaturas enviadas.',
-  interview: 'Testes e entrevistas.',
-  closed: 'Processos encerrados.',
+  to_apply: 'Nenhuma vaga para aplicar',
+  applied: 'Nenhuma candidatura enviada',
+  interview: 'Nenhum teste ou entrevista',
+  closed: 'Nenhum processo encerrado',
 };
 
 const COLUMNS: KanbanColumn<ApplicationStatus>[] = APPLICATION_STATUSES.map((id) => ({
   id,
   label: APPLICATION_STATUS_LABELS[id],
-  shortLabel: id === 'interview' ? 'Entrevista' : undefined,
+  icon: APPLICATION_STATUS_ICON[id],
   emptyLabel: EMPTY_LABELS[id],
 }));
 
-/** Ordem dentro da coluna: prazo mais próximo primeiro; depois, as mais recentes. */
+/** Ordem: prazo mais próximo primeiro; depois, as alteradas mais recentemente. */
 function sortApplications(apps: Application[]): Application[] {
   const key = (a: Application) =>
     a.status === 'closed' || !a.deadlineDate
@@ -51,30 +65,59 @@ function sortApplications(apps: Application[]): Application[] {
   );
 }
 
-function toggle<T>(list: T[], value: T): T[] {
-  return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
-}
-
-type Editing = { mode: 'new' } | { mode: 'edit'; app: Application } | null;
+type Editing =
+  { mode: 'new'; status: ApplicationStatus } | { mode: 'edit'; app: Application } | null;
+type View = 'quadro' | 'lista';
 
 export function ApplicationsPage() {
-  const { store, applications, ready } = useData();
+  const { store, applications, settings, ready } = useData();
   const { now, today } = useToday();
   const confirm = useConfirm();
   const toast = useToast();
+  const [params, setParams] = useSearchParams();
+  const view: View = params.get('visao') === 'lista' ? 'lista' : 'quadro';
 
   const [query, setQuery] = useState('');
   const [sources, setSources] = useState<ApplicationSource[]>([]);
   const [types, setTypes] = useState<ApplicationType[]>([]);
-  const [column, setColumn] = useState<ApplicationStatus>('to_apply');
-  const [editing, setEditing] = useState<Editing>(null);
+  const [editingState, setEditing] = useState<Editing>(null);
   const [closing, setClosing] = useState<Application | null>(null);
+  const [collapsed, setCollapsed] = useState<Partial<Record<ApplicationStatus, boolean>>>({});
+
+  // Links vindos da busca (Ctrl+K): ?abrir=<id> e ?novo=1 abrem o painel.
+  const openId = params.get('abrir');
+  const fromUrl: Editing = openId
+    ? (() => {
+        const app = applications.find((a) => a.id === openId);
+        return app ? { mode: 'edit', app } : null;
+      })()
+    : params.get('novo')
+      ? { mode: 'new', status: 'to_apply' }
+      : null;
+  const editing = editingState ?? fromUrl;
+
+  const closeEditor = () => {
+    setEditing(null);
+    if (fromUrl) {
+      const next = new URLSearchParams(params);
+      next.delete('abrir');
+      next.delete('novo');
+      setParams(next, { replace: true });
+    }
+  };
 
   const visible = useMemo(
     () => sortApplications(filterApplications(applications, { query, sources, types })),
     [applications, query, sources, types],
   );
-  const hasFilters = query !== '' || sources.length > 0 || types.length > 0;
+  const appliedToday = applications.filter((a) => a.appliedDate === today).length;
+  const goalPercent = Math.min(100, Math.round((appliedToday / settings.dailyGoal) * 100));
+
+  const setView = (next: View) => {
+    const p = new URLSearchParams(params);
+    p.set('visao', next);
+    setParams(p, { replace: true });
+  };
 
   const move = async (app: Application, to: ApplicationStatus, reason?: CloseReason) => {
     if (to === 'closed' && !reason) {
@@ -88,7 +131,7 @@ export function ApplicationsPage() {
   const remove = async (app: Application) => {
     const ok = await confirm({
       title: 'Excluir candidatura?',
-      message: `${app.company}: ${app.role}. Isso não pode ser desfeito.`,
+      message: `${app.company} · ${app.role}. Isso não pode ser desfeito.`,
       confirmLabel: 'Excluir',
       destructive: true,
     });
@@ -99,8 +142,8 @@ export function ApplicationsPage() {
   };
 
   const save = async (fields: ApplicationFields) => {
-    const current = editing?.mode === 'edit' ? editing.app : undefined;
-    if (current) {
+    if (editing?.mode === 'edit') {
+      const current = editing.app;
       const statusPatch =
         fields.status !== current.status
           ? applicationStatusPatch(current, fields.status, new Date(), fields.closeReason)
@@ -112,144 +155,194 @@ export function ApplicationsPage() {
       });
       toast('Candidatura salva');
     } else {
-      const created = await store.applications.create(newApplication(fields, new Date()));
-      setColumn(created.status);
+      await store.applications.create(newApplication(fields, new Date()));
       toast('Candidatura criada');
     }
-    setEditing(null);
+    closeEditor();
   };
+
+  const viewProps = (app: Application) => ({
+    app,
+    now,
+    today,
+    onOpen: () => setEditing({ mode: 'edit', app }),
+    onMove: (to: ApplicationStatus) => void move(app, to),
+    onDelete: () => void remove(app),
+  });
+
+  const newButton = (
+    <button
+      type="button"
+      className="btn btn-primary"
+      onClick={() => setEditing({ mode: 'new', status: 'to_apply' })}
+    >
+      <Plus size={15} aria-hidden />
+      <span className="hide-mobile">Nova candidatura</span>
+      <span className="hide-desktop">Nova</span>
+    </button>
+  );
 
   return (
     <>
-      <div className="page-header">
-        <div>
-          <h1 className="page-title">Candidaturas</h1>
-          <p className="page-subtitle">
-            {applications.length === 1 ? '1 candidatura' : `${applications.length} candidaturas`}
-          </p>
-        </div>
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={() => setEditing({ mode: 'new' })}
-        >
-          <Plus size={18} aria-hidden />
-          Nova
-        </button>
-      </div>
+      <Topbar
+        crumbs={[
+          { label: 'Candidaturas', to: '/candidaturas', icon: <Briefcase size={14} aria-hidden /> },
+          { label: view === 'lista' ? 'Lista' : 'Quadro' },
+        ]}
+        actions={
+          <>
+            <div className="toggle" role="group" aria-label="Visualização">
+              <button
+                type="button"
+                aria-pressed={view === 'lista'}
+                onClick={() => setView('lista')}
+              >
+                <List size={14} aria-hidden />
+                <span className="hide-mobile">Lista</span>
+                <span className="sr-only hide-desktop">Lista</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={view === 'quadro'}
+                onClick={() => setView('quadro')}
+              >
+                <KanbanIcon size={14} aria-hidden />
+                <span className="hide-mobile">Quadro</span>
+                <span className="sr-only hide-desktop">Quadro</span>
+              </button>
+            </div>
+            {newButton}
+          </>
+        }
+      />
 
       {ready && applications.length === 0 ? (
         <EmptyState
-          icon={<Briefcase size={40} strokeWidth={1.5} aria-hidden />}
+          icon={<Briefcase size={32} strokeWidth={1.5} aria-hidden />}
           title="Nenhuma candidatura ainda"
-          action={
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => setEditing({ mode: 'new' })}
-            >
-              <Plus size={18} aria-hidden />
-              Adicionar candidatura
-            </button>
-          }
+          action={newButton}
         >
           Cadastre as vagas que você quer aplicar e acompanhe cada etapa até o fim.
         </EmptyState>
       ) : (
         <>
-          <div className="toolbar">
-            <label className="search">
-              <Search size={16} aria-hidden />
-              <span className="sr-only">Buscar candidaturas</span>
+          <div className="subbar">
+            <label className="filter-input">
+              <Search size={13} aria-hidden />
+              <span className="sr-only">Filtrar candidaturas por texto</span>
               <input
-                className="input"
                 type="search"
-                placeholder="Buscar empresa, vaga, anotações"
+                placeholder="Filtrar por empresa, vaga…"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
             </label>
-            {hasFilters && (
-              <button
-                type="button"
-                className="btn btn-plain btn-sm"
-                onClick={() => {
-                  setQuery('');
-                  setSources([]);
-                  setTypes([]);
-                }}
+            <FilterPill
+              name="Tipo"
+              allLabel="Todos os tipos"
+              icon={<Tag size={13} aria-hidden />}
+              options={APPLICATION_TYPES}
+              labels={APPLICATION_TYPE_LABELS}
+              selected={types}
+              onChange={setTypes}
+            />
+            <FilterPill
+              name="Fonte"
+              allLabel="Todas as fontes"
+              icon={<Globe size={13} aria-hidden />}
+              options={APPLICATION_SOURCES}
+              labels={APPLICATION_SOURCE_LABELS}
+              selected={sources}
+              onChange={setSources}
+            />
+            <div className="subbar-end">
+              <span className="hide-mobile">
+                {visible.length === applications.length
+                  ? `${applications.length} ${applications.length === 1 ? 'candidatura' : 'candidaturas'}`
+                  : `${visible.length} de ${applications.length}`}
+              </span>
+              <span
+                className="progress"
+                role="progressbar"
+                aria-label="Meta diária de candidaturas"
+                aria-valuenow={appliedToday}
+                aria-valuemin={0}
+                aria-valuemax={settings.dailyGoal}
               >
-                <X size={14} aria-hidden />
-                Limpar filtros
-              </button>
-            )}
-          </div>
-          <div className="filters">
-            <div className="chips" role="group" aria-label="Filtrar por tipo">
-              {APPLICATION_TYPES.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  className="chip"
-                  aria-pressed={types.includes(t)}
-                  onClick={() => setTypes((list) => toggle(list, t))}
-                >
-                  {APPLICATION_TYPE_LABELS[t]}
-                </button>
-              ))}
-              <span className="chips-sep" aria-hidden />
-              {APPLICATION_SOURCES.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  className="chip"
-                  aria-pressed={sources.includes(s)}
-                  onClick={() => setSources((list) => toggle(list, s))}
-                >
-                  {APPLICATION_SOURCE_LABELS[s]}
-                </button>
-              ))}
+                <span style={{ width: `${goalPercent}%` }} />
+              </span>
+              <span>
+                Hoje {appliedToday}/{settings.dailyGoal}
+              </span>
             </div>
           </div>
 
-          <Kanban
-            label="Quadro de candidaturas"
-            columns={COLUMNS}
-            items={visible}
-            getColumn={(app) => app.status}
-            activeColumn={column}
-            onActiveColumnChange={setColumn}
-            onMove={(app, to) => void move(app, to)}
-            renderCard={(app) => (
-              <ApplicationCard
-                app={app}
-                now={now}
-                today={today}
-                onOpen={() => setEditing({ mode: 'edit', app })}
-                onMove={(to) => void move(app, to)}
-                onDelete={() => void remove(app)}
+          {view === 'quadro' ? (
+            <div className="content">
+              <Kanban
+                label="Quadro de candidaturas"
+                columns={COLUMNS}
+                items={visible}
+                getColumn={(app) => app.status}
+                onMove={(app, to) => void move(app, to)}
+                onAdd={(status) => setEditing({ mode: 'new', status })}
+                addLabel="Nova candidatura"
+                renderCard={(app) => <ApplicationCard {...viewProps(app)} />}
               />
-            )}
-          />
+            </div>
+          ) : (
+            <div>
+              {APPLICATION_STATUSES.map((status) => {
+                const list = visible.filter((a) => a.status === status);
+                const isCollapsed = collapsed[status] ?? false;
+                return (
+                  <section key={status} aria-label={APPLICATION_STATUS_LABELS[status]}>
+                    <button
+                      type="button"
+                      className="list-group-header"
+                      aria-expanded={!isCollapsed}
+                      onClick={() => setCollapsed((c) => ({ ...c, [status]: !isCollapsed }))}
+                    >
+                      <ChevronDown
+                        size={14}
+                        className="chevron"
+                        style={{ transform: isCollapsed ? 'rotate(-90deg)' : undefined }}
+                        aria-hidden
+                      />
+                      <StatusIcon kind={APPLICATION_STATUS_ICON[status]} />
+                      {APPLICATION_STATUS_LABELS[status]}
+                      <span className="count">{list.length}</span>
+                    </button>
+                    {!isCollapsed &&
+                      (list.length === 0 ? (
+                        <p className="list-empty">{EMPTY_LABELS[status]}</p>
+                      ) : (
+                        list.map((app) => <ApplicationRow key={app.id} {...viewProps(app)} />)
+                      ))}
+                  </section>
+                );
+              })}
+            </div>
+          )}
         </>
       )}
 
       <ApplicationForm
         open={editing !== null}
         application={editing?.mode === 'edit' ? editing.app : undefined}
-        defaults={editing?.mode === 'new' ? { status: column } : undefined}
-        onClose={() => setEditing(null)}
+        defaults={editing?.mode === 'new' ? { status: editing.status } : undefined}
+        onClose={closeEditor}
         onSubmit={save}
         onDelete={
           editing?.mode === 'edit'
             ? async () => {
-                if (await remove(editing.app)) setEditing(null);
+                if (await remove(editing.app)) closeEditor();
               }
             : undefined
         }
       />
 
-      <CloseReasonSheet
+      <CloseReasonDialog
         open={closing !== null}
         company={closing?.company}
         onCancel={() => setClosing(null)}

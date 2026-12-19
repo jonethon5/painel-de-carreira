@@ -1,7 +1,13 @@
+import { Settings } from 'lucide-react';
+import { Topbar } from '../../components/Topbar';
+
 export function SettingsPage() {
   return (
-    <div className="page-header">
-      <h1 className="page-title">Ajustes</h1>
-    </div>
+    <>
+      <Topbar crumbs={[{ label: 'Ajustes', icon: <Settings size={14} aria-hidden /> }]} />
+      <div className="content">
+        <p className="muted">Em construção.</p>
+      </div>
+    </>
   );
 }

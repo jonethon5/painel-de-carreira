@@ -1,7 +1,7 @@
 import {
   DndContext,
   DragOverlay,
-  PointerSensor,
+  MouseSensor,
   pointerWithin,
   rectIntersection,
   useDraggable,
@@ -12,15 +12,14 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
-import { useState, type CSSProperties, type ReactNode } from 'react';
-import { SegmentedControl } from './SegmentedControl';
-import { useIsDesktop } from './useMediaQuery';
+import { Plus } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { StatusIcon, type StatusKind } from './StatusIcon';
 
 export interface KanbanColumn<S extends string> {
   id: S;
   label: string;
-  /** Rótulo curto para o seletor do celular. */
-  shortLabel?: string;
+  icon: StatusKind;
   emptyLabel?: string;
 }
 
@@ -31,9 +30,8 @@ interface KanbanProps<S extends string, T extends { id: string }> {
   getColumn: (item: T) => S;
   renderCard: (item: T) => ReactNode;
   onMove: (item: T, to: S) => void;
-  /** Coluna aberta no celular (controlada pela tela, para lembrar a escolha). */
-  activeColumn: S;
-  onActiveColumnChange: (column: S) => void;
+  onAdd?: (column: S) => void;
+  addLabel?: string;
 }
 
 // Primeiro onde o ponteiro está; se estiver fora de tudo, a maior interseção.
@@ -43,24 +41,22 @@ const collision: CollisionDetection = (args) => {
 };
 
 /**
- * Quadro Kanban. No PC mostra todas as colunas e aceita arrastar e soltar;
- * no celular mostra uma coluna por vez com um seletor no topo.
- * Em ambos, cada card também pode ser movido pelo menu (acessível por teclado).
+ * Quadro Kanban. Com mouse, os cards podem ser arrastados entre colunas.
+ * No toque, as colunas rolam para o lado e o card é movido pelo ícone de status
+ * ou pelo menu (que também atende o teclado).
  */
-export function Kanban<S extends string, T extends { id: string }>(props: KanbanProps<S, T>) {
-  const {
-    label,
-    columns,
-    items,
-    getColumn,
-    renderCard,
-    onMove,
-    activeColumn,
-    onActiveColumnChange,
-  } = props;
-  const isDesktop = useIsDesktop();
+export function Kanban<S extends string, T extends { id: string }>({
+  label,
+  columns,
+  items,
+  getColumn,
+  renderCard,
+  onMove,
+  onAdd,
+  addLabel = 'Adicionar',
+}: KanbanProps<S, T>) {
   const [draggingId, setDraggingId] = useState<string | null>(null);
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }));
+  const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 6 } }));
 
   const byColumn = new Map<S, T[]>(columns.map((c) => [c.id, []]));
   for (const item of items) byColumn.get(getColumn(item))?.push(item);
@@ -73,36 +69,6 @@ export function Kanban<S extends string, T extends { id: string }>(props: Kanban
     const to = event.over?.id as S | undefined;
     if (item && to && getColumn(item) !== to) onMove(item, to);
   };
-
-  if (!isDesktop) {
-    const current = columns.find((c) => c.id === activeColumn) ?? columns[0];
-    if (!current) return null;
-    const list = byColumn.get(current.id) ?? [];
-    return (
-      <div className="board" aria-label={label}>
-        <SegmentedControl
-          className="board-tabs"
-          label="Coluna"
-          value={current.id}
-          onChange={onActiveColumnChange}
-          options={columns.map((c) => ({
-            value: c.id,
-            label: c.shortLabel ?? c.label,
-            count: byColumn.get(c.id)?.length ?? 0,
-          }))}
-        />
-        <section className="column" aria-label={current.label}>
-          <div className="column-body">
-            {list.length === 0 ? (
-              <p className="column-empty">{current.emptyLabel ?? 'Nada aqui.'}</p>
-            ) : (
-              list.map((item) => <div key={item.id}>{renderCard(item)}</div>)
-            )}
-          </div>
-        </section>
-      </div>
-    );
-  }
 
   return (
     <DndContext
@@ -117,24 +83,25 @@ export function Kanban<S extends string, T extends { id: string }>(props: Kanban
         },
       }}
     >
-      <div
-        className="board"
-        aria-label={label}
-        style={{ '--cols': columns.length } as CSSProperties}
-      >
-        {columns.map((column) => (
-          <DroppableColumn
-            key={column.id}
-            column={column}
-            count={byColumn.get(column.id)?.length ?? 0}
-          >
-            {(byColumn.get(column.id) ?? []).map((item) => (
-              <DraggableCard key={item.id} id={item.id}>
-                {renderCard(item)}
-              </DraggableCard>
-            ))}
-          </DroppableColumn>
-        ))}
+      <div className="board" role="region" aria-label={label}>
+        {columns.map((column) => {
+          const list = byColumn.get(column.id) ?? [];
+          return (
+            <DroppableColumn
+              key={column.id}
+              column={column}
+              count={list.length}
+              onAdd={onAdd && (() => onAdd(column.id))}
+              addLabel={addLabel}
+            >
+              {list.map((item) => (
+                <DraggableCard key={item.id} id={item.id}>
+                  {renderCard(item)}
+                </DraggableCard>
+              ))}
+            </DroppableColumn>
+          );
+        })}
       </div>
       <DragOverlay dropAnimation={{ duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }}>
         {dragging ? <div className="card-overlay-wrap">{renderCard(dragging)}</div> : null}
@@ -146,24 +113,45 @@ export function Kanban<S extends string, T extends { id: string }>(props: Kanban
 function DroppableColumn<S extends string>({
   column,
   count,
+  onAdd,
+  addLabel,
   children,
 }: {
   column: KanbanColumn<S>;
   count: number;
+  onAdd?: () => void;
+  addLabel: string;
   children: ReactNode;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: column.id });
   return (
     <section ref={setNodeRef} className="column" data-over={isOver} aria-label={column.label}>
       <header className="column-header">
-        <h2 style={{ font: 'inherit' }}>{column.label}</h2>
+        <StatusIcon kind={column.icon} />
+        <h2>{column.label}</h2>
         <span className="count">{count}</span>
+        {onAdd && (
+          <button
+            type="button"
+            className="icon-btn icon-btn-sm"
+            aria-label={`${addLabel} em ${column.label}`}
+            onClick={onAdd}
+          >
+            <Plus size={15} aria-hidden />
+          </button>
+        )}
       </header>
       <div className="column-body">
         {count === 0 ? (
-          <p className="column-empty">{column.emptyLabel ?? 'Arraste cards para cá.'}</p>
+          <p className="column-empty">{column.emptyLabel ?? 'Nenhum item'}</p>
         ) : (
           children
+        )}
+        {onAdd && (
+          <button type="button" className="column-add" onClick={onAdd}>
+            <Plus size={14} aria-hidden />
+            {addLabel}
+          </button>
         )}
       </div>
     </section>
@@ -172,7 +160,7 @@ function DroppableColumn<S extends string>({
 
 function DraggableCard({ id, children }: { id: string; children: ReactNode }) {
   const { setNodeRef, listeners, isDragging } = useDraggable({ id });
-  // Só os eventos de ponteiro: o teclado usa o menu do cartão (evita botão dentro de botão).
+  // Só os eventos do mouse: o teclado e o toque usam o menu do cartão.
   return (
     <div ref={setNodeRef} {...listeners} data-dragging={isDragging} className="draggable">
       {children}

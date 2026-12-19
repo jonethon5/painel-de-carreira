@@ -1,7 +1,13 @@
+import { CalendarDays } from 'lucide-react';
+import { Topbar } from '../../components/Topbar';
+
 export function CalendarPage() {
   return (
-    <div className="page-header">
-      <h1 className="page-title">Calendário</h1>
-    </div>
+    <>
+      <Topbar crumbs={[{ label: 'Calendário', icon: <CalendarDays size={14} aria-hidden /> }]} />
+      <div className="content">
+        <p className="muted">Em construção.</p>
+      </div>
+    </>
   );
 }

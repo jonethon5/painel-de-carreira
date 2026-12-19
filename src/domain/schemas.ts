@@ -57,6 +57,7 @@ export const applicationFieldsSchema = z.object({
   referral: optionalText(120),
   closeReason: z.enum(CLOSE_REASONS).optional(),
   notes: optionalText(5000),
+  jobDescription: optionalText(20000),
 });
 
 export const applicationSchema = baseEntitySchema.extend({
