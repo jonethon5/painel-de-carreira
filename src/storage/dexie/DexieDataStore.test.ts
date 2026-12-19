@@ -97,3 +97,46 @@ describe('DexieDataStore', () => {
     expect(await store.tasks.list()).toHaveLength(1);
   });
 });
+
+describe('DexieDataStore: currículos e backup', () => {
+  it('guarda o arquivo, exporta no backup e restaura em outro aparelho', async () => {
+    const store = createStore();
+    const file = new Uint8Array([37, 80, 68, 70]).buffer;
+    const resume = await store.resumes.createWithFile(
+      { name: 'CV Node', fileName: 'cv.pdf', mimeType: 'application/pdf', size: 1 },
+      file,
+    );
+    expect(resume.size).toBe(4);
+    expect(new Uint8Array((await store.resumes.getFile(resume.id))!.data)).toEqual(
+      new Uint8Array(file),
+    );
+
+    const backup = await store.exportBackup(new Date());
+    expect(backup.resumeFiles).toHaveLength(1);
+
+    const other = createStore();
+    await other.importBackup(JSON.parse(JSON.stringify(backup)), 'replace');
+    const restored = await other.resumes.getFile(resume.id);
+    expect(new Uint8Array(restored!.data)).toEqual(new Uint8Array(file));
+  });
+
+  it('excluir o currículo apaga o arquivo', async () => {
+    const store = createStore();
+    const resume = await store.resumes.createWithFile(
+      { name: 'CV', fileName: 'cv.txt', mimeType: 'text/plain', size: 1 },
+      new Uint8Array([1]).buffer,
+    );
+    await store.resumes.remove(resume.id);
+    expect(await store.resumes.getFile(resume.id)).toBeUndefined();
+    const backup = await store.exportBackup(new Date());
+    expect(backup.resumeFiles).toHaveLength(0);
+  });
+
+  it('importação substituir troca tudo de uma vez', async () => {
+    const store = createStore();
+    await store.tasks.create(taskData);
+    const empty = await createStore().exportBackup(new Date());
+    await store.importBackup(empty, 'replace');
+    expect(await store.tasks.list()).toHaveLength(0);
+  });
+});

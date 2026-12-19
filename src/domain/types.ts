@@ -6,6 +6,8 @@ import type {
   backupSettingsSchema,
   baseEntitySchema,
   pinSchema,
+  resumeFileBackupSchema,
+  resumeSchema,
   settingsSchema,
   statusChangeSchema,
   taskFieldsSchema,
@@ -21,6 +23,9 @@ export type ApplicationFields = z.infer<typeof applicationFieldsSchema>;
 
 export type Task = z.infer<typeof taskSchema>;
 export type TaskFields = z.infer<typeof taskFieldsSchema>;
+
+export type Resume = z.infer<typeof resumeSchema>;
+export type ResumeFileBackup = z.infer<typeof resumeFileBackupSchema>;
 
 export type PinHash = z.infer<typeof pinSchema>;
 export type Settings = z.infer<typeof settingsSchema>;

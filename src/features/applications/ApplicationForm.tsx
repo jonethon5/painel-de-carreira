@@ -21,6 +21,7 @@ import {
   type WorkModel,
 } from '../../domain/enums';
 import type { Application, ApplicationFields } from '../../domain/types';
+import { ResumePicker } from '../resumes/ResumePicker';
 
 interface FormState {
   company: string;
@@ -39,6 +40,7 @@ interface FormState {
   closeReason: CloseReason | '';
   notes: string;
   jobDescription: string;
+  resumeId: string;
 }
 
 function toState(app: Application | undefined, defaults: Partial<FormState>): FormState {
@@ -59,6 +61,7 @@ function toState(app: Application | undefined, defaults: Partial<FormState>): Fo
     closeReason: app?.closeReason ?? '',
     notes: app?.notes ?? '',
     jobDescription: app?.jobDescription ?? '',
+    resumeId: app?.resumeId ?? '',
     ...defaults,
   };
 }
@@ -81,6 +84,7 @@ function toFields(state: FormState): unknown {
     closeReason: state.status === 'closed' ? emptyToUndefined(state.closeReason) : undefined,
     notes: emptyToUndefined(state.notes),
     jobDescription: emptyToUndefined(state.jobDescription),
+    resumeId: emptyToUndefined(state.resumeId),
   };
 }
 
@@ -151,139 +155,154 @@ function ApplicationFormContent({
         )
       }
     >
-      <form id={formId} className="form-grid" onSubmit={submit} noValidate>
-        <p className="form-section">Vaga</p>
-        <TextField
-          label="Empresa"
-          autoFocus={!application}
-          value={state.company}
-          onChange={set('company')}
-          error={errors.company}
-          autoComplete="off"
-          maxLength={120}
-          required
-        />
-        <TextField
-          label="Vaga"
-          value={state.role}
-          onChange={set('role')}
-          error={errors.role}
-          autoComplete="off"
-          maxLength={160}
-          required
-        />
-        <TextField
-          label="Link da vaga"
-          type="url"
-          inputMode="url"
-          placeholder="https://"
-          value={state.url}
-          onChange={set('url')}
-          error={errors.url}
-        />
-        <div className="form-row">
-          <SelectField
-            label="Fonte"
-            value={state.source}
-            onChange={set('source')}
-            options={APPLICATION_SOURCES}
-            labels={APPLICATION_SOURCE_LABELS}
-          />
-          <SelectField
-            label="Tipo"
-            value={state.type}
-            onChange={set('type')}
-            options={APPLICATION_TYPES}
-            labels={APPLICATION_TYPE_LABELS}
-          />
-        </div>
-        <div className="form-row">
-          <SelectField
-            label="Modelo"
-            value={state.workModel}
-            onChange={set('workModel')}
-            options={WORK_MODELS}
-            labels={WORK_MODEL_LABELS}
-          />
+      <form id={formId} className="form-columns" onSubmit={submit} noValidate>
+        <div className="form-grid">
+          <p className="form-section">Vaga</p>
           <TextField
-            label="Local"
-            value={state.location}
-            onChange={set('location')}
+            label="Empresa"
+            autoFocus={!application}
+            value={state.company}
+            onChange={set('company')}
+            error={errors.company}
+            autoComplete="off"
             maxLength={120}
-          />
-        </div>
-        <p className="form-section">Andamento</p>
-        <SelectField
-          label="Status"
-          value={state.status}
-          onChange={set('status')}
-          options={APPLICATION_STATUSES}
-          labels={APPLICATION_STATUS_LABELS}
-        />
-        {state.status === 'closed' && (
-          <SelectField
-            label="Motivo do encerramento"
-            value={state.closeReason}
-            placeholder="Escolha o motivo"
-            onChange={set('closeReason')}
-            options={CLOSE_REASONS}
-            labels={CLOSE_REASON_LABELS}
-            error={errors.closeReason}
-          />
-        )}
-        <TextField
-          label="Data da candidatura"
-          type="date"
-          value={state.appliedDate}
-          onChange={set('appliedDate')}
-          error={errors.appliedDate}
-          hint="Preenchida sozinha quando você marca como Aplicada."
-        />
-        <div className="form-row">
-          <TextField
-            label="Prazo (data)"
-            type="date"
-            value={state.deadlineDate}
-            onChange={set('deadlineDate')}
-            error={errors.deadlineDate}
+            required
           />
           <TextField
-            label="Prazo (hora)"
-            type="time"
-            value={state.deadlineTime}
-            onChange={set('deadlineTime')}
-            error={errors.deadlineTime}
+            label="Vaga"
+            value={state.role}
+            onChange={set('role')}
+            error={errors.role}
+            autoComplete="off"
+            maxLength={160}
+            required
+          />
+          <TextField
+            label="Link da vaga"
+            type="url"
+            inputMode="url"
+            placeholder="https://"
+            value={state.url}
+            onChange={set('url')}
+            error={errors.url}
+          />
+          <div className="form-row">
+            <SelectField
+              label="Fonte"
+              value={state.source}
+              onChange={set('source')}
+              options={APPLICATION_SOURCES}
+              labels={APPLICATION_SOURCE_LABELS}
+            />
+            <SelectField
+              label="Tipo"
+              value={state.type}
+              onChange={set('type')}
+              options={APPLICATION_TYPES}
+              labels={APPLICATION_TYPE_LABELS}
+            />
+          </div>
+          <div className="form-row">
+            <SelectField
+              label="Modelo"
+              value={state.workModel}
+              onChange={set('workModel')}
+              options={WORK_MODELS}
+              labels={WORK_MODEL_LABELS}
+            />
+            <TextField
+              label="Local"
+              value={state.location}
+              onChange={set('location')}
+              maxLength={120}
+            />
+          </div>
+
+          <p className="form-section">Andamento</p>
+          <div className="form-row">
+            <SelectField
+              label="Status"
+              value={state.status}
+              onChange={set('status')}
+              options={APPLICATION_STATUSES}
+              labels={APPLICATION_STATUS_LABELS}
+            />
+            <TextField
+              label="Data da candidatura"
+              type="date"
+              value={state.appliedDate}
+              onChange={set('appliedDate')}
+              error={errors.appliedDate}
+            />
+          </div>
+          {state.status === 'closed' && (
+            <SelectField
+              label="Motivo do encerramento"
+              value={state.closeReason}
+              placeholder="Escolha o motivo"
+              onChange={set('closeReason')}
+              options={CLOSE_REASONS}
+              labels={CLOSE_REASON_LABELS}
+              error={errors.closeReason}
+            />
+          )}
+          <div className="form-row">
+            <TextField
+              label="Prazo (data)"
+              type="date"
+              value={state.deadlineDate}
+              onChange={set('deadlineDate')}
+              error={errors.deadlineDate}
+            />
+            <TextField
+              label="Prazo (hora)"
+              type="time"
+              value={state.deadlineTime}
+              onChange={set('deadlineTime')}
+              error={errors.deadlineTime}
+            />
+          </div>
+          <span className="field-hint">
+            A data da candidatura é preenchida sozinha quando você marca como Aplicada.
+          </span>
+        </div>
+
+        <div className="form-grid">
+          <p className="form-section">Currículo</p>
+          <ResumePicker value={state.resumeId} onChange={set('resumeId')} />
+
+          <p className="form-section">Detalhes</p>
+          <div className="form-row">
+            <TextField
+              label="Pretensão informada"
+              value={state.salaryExpectation}
+              onChange={set('salaryExpectation')}
+              placeholder="Ex.: R$ 2.500"
+              maxLength={120}
+            />
+            <TextField
+              label="Indicação"
+              value={state.referral}
+              onChange={set('referral')}
+              placeholder="Quem indicou"
+              maxLength={120}
+            />
+          </div>
+          <TextAreaField
+            label="Anotações"
+            value={state.notes}
+            onChange={set('notes')}
+            maxLength={5000}
+          />
+          <TextAreaField
+            label="Descrição da vaga"
+            value={state.jobDescription}
+            onChange={set('jobDescription')}
+            maxLength={20000}
+            rows={7}
+            hint="Cole o texto do anúncio. Serve para comparar com o seu currículo."
           />
         </div>
-        <p className="form-section">Detalhes</p>
-        <TextField
-          label="Pretensão informada"
-          value={state.salaryExpectation}
-          onChange={set('salaryExpectation')}
-          placeholder="Ex.: R$ 2.500"
-          maxLength={120}
-        />
-        <TextField
-          label="Indicação"
-          value={state.referral}
-          onChange={set('referral')}
-          placeholder="Quem indicou"
-          maxLength={120}
-        />
-        <TextAreaField
-          label="Anotações"
-          value={state.notes}
-          onChange={set('notes')}
-          maxLength={5000}
-        />
-        <TextAreaField
-          label="Descrição da vaga"
-          value={state.jobDescription}
-          onChange={set('jobDescription')}
-          maxLength={20000}
-          rows={6}
-          hint="Cole o texto do anúncio. Serve para comparar com o seu currículo."
-        />
       </form>
     </Panel>
   );

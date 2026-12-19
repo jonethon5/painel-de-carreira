@@ -1174,20 +1174,30 @@ select.input {
 ------------------------------------------------------------------- */
 dialog.panel {
   position: fixed;
-  inset: 0 0 0 auto;
-  width: min(520px, 100vw);
+  inset: 0;
+  width: min(940px, calc(100vw - 48px));
   max-width: 100vw;
-  height: 100dvh;
+  height: min(880px, calc(100dvh - 48px));
   max-height: 100dvh;
-  margin: 0;
+  margin: auto;
   padding: 0;
-  border: 0;
-  border-left: 1px solid var(--border);
+  border: 1px solid var(--border);
+  border-radius: 12px;
   background: var(--bg);
   color: var(--text);
   box-shadow: var(--shadow-pop);
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+}
+
+@media (max-width: 699px) {
+  dialog.panel {
+    width: 100vw;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
 }
 
 dialog.panel:not([open]) {
@@ -1195,7 +1205,7 @@ dialog.panel:not([open]) {
 }
 
 dialog.panel[open] {
-  animation: panel-in 260ms var(--ease-out);
+  animation: pop-in 200ms var(--ease-out);
 }
 
 dialog.panel::backdrop,
@@ -1227,7 +1237,7 @@ dialog.modal::backdrop {
 .panel-body {
   flex: 1;
   overflow-y: auto;
-  padding: 16px;
+  padding: 20px 24px;
   overscroll-behavior: contain;
 }
 
@@ -1647,4 +1657,184 @@ dialog.palette::backdrop {
   .board {
     scrollbar-width: none;
   }
+}
+
+/* Formulário em duas colunas na janela grande */
+.form-columns {
+  display: grid;
+  gap: 14px;
+}
+
+@media (min-width: 760px) {
+  .form-columns {
+    grid-template-columns: 1fr 1fr;
+    gap: 28px;
+    align-items: start;
+  }
+}
+
+/* Escolha do currículo */
+.file-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+}
+
+.file-box .file-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.file-box .file-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-box .file-meta {
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.file-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Tabela (visão Lista) */
+.table-wrap {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 34px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.table th button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 4px;
+  margin: 0 -4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font-weight: inherit;
+}
+
+.table th button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.table th[aria-sort] button {
+  color: var(--text);
+}
+
+.table td {
+  height: 48px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.table tbody tr {
+  cursor: pointer;
+}
+
+.table tbody tr:hover {
+  background: var(--hover);
+}
+
+.table .cell-main {
+  white-space: normal;
+  min-width: 220px;
+}
+
+.table .company {
+  font-weight: 600;
+}
+
+.table .role {
+  color: var(--text-2);
+}
+
+.table .cell-actions {
+  width: 40px;
+  text-align: right;
+}
+
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.status-chip:hover {
+  border-color: var(--border-strong);
+}
+
+@media (max-width: 899px) {
+  .table .col-optional {
+    display: none;
+  }
+
+  .table td,
+  .table th {
+    padding: 6px 8px;
+  }
+
+  .table .cell-main {
+    min-width: 0;
+  }
+}
+
+/* Arrastar o fundo do quadro para rolar para o lado */
+.board[data-panning='true'] {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.board-pan {
+  cursor: grab;
+}
+
+.draggable {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }

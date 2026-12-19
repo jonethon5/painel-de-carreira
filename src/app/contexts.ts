@@ -1,11 +1,12 @@
 import { createContext, useContext } from 'react';
-import type { Application, Settings, Task } from '../domain/types';
+import type { Application, Resume, Settings, Task } from '../domain/types';
 import type { DataStore } from '../storage';
 
 export interface DataState {
   store: DataStore;
   applications: Application[];
   tasks: Task[];
+  resumes: Resume[];
   settings: Settings;
   ready: boolean;
 }

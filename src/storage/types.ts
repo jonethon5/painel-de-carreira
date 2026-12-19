@@ -4,6 +4,7 @@ import type {
   BaseEntity,
   EntityPatch,
   NewEntity,
+  Resume,
   Settings,
   Task,
 } from '../domain/types';
@@ -35,6 +36,18 @@ export interface EntityRepository<T extends BaseEntity> {
 export type ApplicationRepository = EntityRepository<Application>;
 export type TaskRepository = EntityRepository<Task>;
 
+/** Arquivo guardado de um currículo. */
+export interface StoredFile {
+  data: ArrayBuffer;
+  mimeType: string;
+}
+
+export interface ResumeRepository extends EntityRepository<Resume> {
+  /** Cria a versão do currículo e guarda o arquivo, tudo ou nada. */
+  createWithFile(data: NewEntity<Resume>, file: ArrayBuffer): Promise<Resume>;
+  getFile(id: string): Promise<StoredFile | undefined>;
+}
+
 export type SettingsPatch = Partial<Omit<Settings, 'updatedAt'>>;
 
 export interface SettingsRepository {
@@ -47,6 +60,7 @@ export interface SettingsRepository {
 export interface DataStore {
   applications: ApplicationRepository;
   tasks: TaskRepository;
+  resumes: ResumeRepository;
   settings: SettingsRepository;
   /** Monta o backup completo. */
   exportBackup(now: Date): Promise<BackupData>;

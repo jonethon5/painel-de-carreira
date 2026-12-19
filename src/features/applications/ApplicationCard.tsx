@@ -151,37 +151,3 @@ export function ApplicationCard(props: ApplicationViewProps) {
     </article>
   );
 }
-
-export function ApplicationRow(props: ApplicationViewProps) {
-  const { app, resumeName, onOpen } = props;
-  return (
-    <div className="list-row">
-      <button
-        type="button"
-        className="card-open"
-        onClick={onOpen}
-        aria-label={`Abrir ${app.company}, ${app.role}`}
-      />
-      <span className="row-start">
-        <StatusMenu {...props} />
-      </span>
-      <span className="row-title">
-        <span className="muted">{app.company} · </span>
-        {app.role}
-      </span>
-      <span className="row-end">
-        <span className="hide-mobile" style={{ display: 'contents' }}>
-          <ApplicationChips app={app} />
-          {resumeName && (
-            <span className="chip" title={`Currículo: ${resumeName}`}>
-              <FileText size={12} aria-hidden />
-              CV
-            </span>
-          )}
-        </span>
-        <DeadlineChip {...props} />
-        <Menu label={`Ações de ${app.company}`} items={actionItems(props)} />
-      </span>
-    </div>
-  );
-}

@@ -1,8 +1,14 @@
 import { liveQuery, type Table } from 'dexie';
 import type { z } from 'zod';
-import { buildBackup, planImport, type DataSnapshot } from '../../domain/backup';
+import {
+  buildBackup,
+  planImport,
+  resumeFilesToImport,
+  type DataSnapshot,
+} from '../../domain/backup';
+import { base64ToBytes, bytesToBase64 } from '../../domain/base64';
 import { mergeById } from '../../domain/merge';
-import { applicationSchema, settingsSchema, taskSchema } from '../../domain/schemas';
+import { applicationSchema, resumeSchema, settingsSchema, taskSchema } from '../../domain/schemas';
 import {
   DEFAULT_SETTINGS,
   type Application,
@@ -10,6 +16,7 @@ import {
   type BaseEntity,
   type EntityPatch,
   type NewEntity,
+  type Resume,
   type Settings,
   type Task,
 } from '../../domain/types';
@@ -17,11 +24,13 @@ import type {
   DataStore,
   EntityRepository,
   ImportMode,
+  ResumeRepository,
+  StoredFile,
   SettingsPatch,
   SettingsRepository,
   Unsubscribe,
 } from '../types';
-import { CareerDatabase, type SettingsRow } from './db';
+import { CareerDatabase, type ResumeFileRow, type SettingsRow } from './db';
 
 export interface StoreOptions {
   now?: () => Date;
@@ -35,13 +44,13 @@ function compact<T extends object>(value: T): T {
 
 class DexieEntityRepository<T extends BaseEntity> implements EntityRepository<T> {
   constructor(
-    private readonly table: Table<T, string>,
+    protected readonly table: Table<T, string>,
     private readonly schema: z.ZodType<T>,
-    private readonly now: () => Date,
-    private readonly newId: () => string,
+    protected readonly now: () => Date,
+    protected readonly newId: () => string,
   ) {}
 
-  private validate(value: unknown): T {
+  protected validate(value: unknown): T {
     return compact(this.schema.parse(value));
   }
 
@@ -105,6 +114,47 @@ class DexieEntityRepository<T extends BaseEntity> implements EntityRepository<T>
   }
 }
 
+class DexieResumeRepository extends DexieEntityRepository<Resume> implements ResumeRepository {
+  constructor(
+    table: Table<Resume, string>,
+    private readonly files: Table<ResumeFileRow, string>,
+    now: () => Date,
+    newId: () => string,
+  ) {
+    super(table, resumeSchema, now, newId);
+  }
+
+  async createWithFile(data: NewEntity<Resume>, file: ArrayBuffer): Promise<Resume> {
+    const stamp = this.now().toISOString();
+    const resume = this.validate({
+      ...data,
+      size: file.byteLength,
+      id: this.newId(),
+      createdAt: stamp,
+      updatedAt: stamp,
+    });
+    await this.table.db.transaction('rw', this.table, this.files, async () => {
+      await this.table.add(resume);
+      await this.files.put({ id: resume.id, data: file });
+    });
+    return resume;
+  }
+
+  async getFile(id: string): Promise<StoredFile | undefined> {
+    const resume = await this.get(id);
+    const row = await this.files.get(id);
+    return resume && row ? { data: row.data, mimeType: resume.mimeType } : undefined;
+  }
+
+  override async remove(id: string): Promise<void> {
+    await this.table.db.transaction('rw', this.table, this.files, async () => {
+      await super.remove(id);
+      // O arquivo é apagado de vez para liberar espaço; fica só a lápide do cadastro.
+      await this.files.delete(id);
+    });
+  }
+}
+
 const EPOCH = new Date(0).toISOString();
 
 class DexieSettingsRepository implements SettingsRepository {
@@ -152,6 +202,7 @@ class DexieSettingsRepository implements SettingsRepository {
 export class DexieDataStore implements DataStore {
   readonly applications: DexieEntityRepository<Application>;
   readonly tasks: DexieEntityRepository<Task>;
+  readonly resumes: DexieResumeRepository;
   readonly settings: DexieSettingsRepository;
 
   constructor(
@@ -162,6 +213,7 @@ export class DexieDataStore implements DataStore {
     const newId = options.newId ?? (() => crypto.randomUUID());
     this.applications = new DexieEntityRepository(db.applications, applicationSchema, now, newId);
     this.tasks = new DexieEntityRepository(db.tasks, taskSchema, now, newId);
+    this.resumes = new DexieResumeRepository(db.resumes, db.resumeFiles, now, newId);
     this.settings = new DexieSettingsRepository(db.settings, now);
   }
 
@@ -169,23 +221,36 @@ export class DexieDataStore implements DataStore {
     return {
       applications: await this.applications.exportAll(),
       tasks: await this.tasks.exportAll(),
+      resumes: await this.resumes.exportAll(),
       settings: await this.settings.get(),
     };
   }
 
   async exportBackup(now: Date): Promise<BackupData> {
-    return this.db.transaction(
+    const { db } = this;
+    return db.transaction(
       'r',
-      this.db.applications,
-      this.db.tasks,
-      this.db.settings,
-      async () => buildBackup(await this.snapshot(), now),
+      [db.applications, db.tasks, db.settings, db.resumes, db.resumeFiles],
+      async () => {
+        const snapshot = await this.snapshot();
+        const files = await db.resumeFiles.toArray();
+        const active = new Set(snapshot.resumes.filter((r) => !r.deletedAt).map((r) => r.id));
+        const resumeFiles = files
+          .filter((f) => active.has(f.id))
+          .map((f) => ({ id: f.id, dataBase64: bytesToBase64(new Uint8Array(f.data)) }));
+        return buildBackup(snapshot, resumeFiles, now);
+      },
     );
   }
 
   async importBackup(data: BackupData, mode: ImportMode): Promise<void> {
     const { db } = this;
-    await db.transaction('rw', db.applications, db.tasks, db.settings, async () => {
+    // Decodifica os arquivos antes de abrir a transação (falha aqui não altera nada).
+    const incomingFiles = new Map(
+      data.resumeFiles.map((f) => [f.id, base64ToBytes(f.dataBase64).buffer as ArrayBuffer]),
+    );
+    const tables = [db.applications, db.tasks, db.settings, db.resumes, db.resumeFiles];
+    await db.transaction('rw', tables, async () => {
       const next = planImport(await this.snapshot(), data, mode);
       await db.applications.clear();
       await db.applications.bulkPut(
@@ -193,15 +258,33 @@ export class DexieDataStore implements DataStore {
       );
       await db.tasks.clear();
       await db.tasks.bulkPut(next.tasks.map((t) => compact(taskSchema.parse(t))));
+      await db.resumes.clear();
+      await db.resumes.bulkPut(next.resumes.map((r) => compact(resumeSchema.parse(r))));
+      const fromBackup = resumeFilesToImport(next, data);
+      if (mode === 'replace') await db.resumeFiles.clear();
+      for (const resume of next.resumes) {
+        if (resume.deletedAt) await db.resumeFiles.delete(resume.id);
+      }
+      for (const id of fromBackup) {
+        const file = incomingFiles.get(id);
+        if (file) await db.resumeFiles.put({ id, data: file });
+      }
       await this.settings.save(this.settings.validate(next.settings));
     });
   }
 
   async removeDemoData(): Promise<void> {
     const { db } = this;
-    await db.transaction('rw', db.applications, db.tasks, async () => {
-      await db.applications.filter((a) => a.isDemo === true).delete();
-      await db.tasks.filter((t) => t.isDemo === true).delete();
-    });
+    await db.transaction(
+      'rw',
+      [db.applications, db.tasks, db.resumes, db.resumeFiles],
+      async () => {
+        await db.applications.filter((a) => a.isDemo === true).delete();
+        await db.tasks.filter((t) => t.isDemo === true).delete();
+        const demoResumes = await db.resumes.filter((r) => r.isDemo === true).primaryKeys();
+        await db.resumes.bulkDelete(demoResumes);
+        await db.resumeFiles.bulkDelete(demoResumes);
+      },
+    );
   }
 }

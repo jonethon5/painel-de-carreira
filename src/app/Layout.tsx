@@ -33,6 +33,8 @@ interface NavEntry {
   badge?: number;
   alert?: number;
   children?: SubItem[];
+  /** Outra rota que pertence a este grupo. */
+  also?: string;
 }
 
 const THEME_LABELS: Record<ThemePreference, string> = {
@@ -98,10 +100,12 @@ export function Layout() {
       label: 'Candidaturas',
       to: '/candidaturas',
       icon: Briefcase,
+      also: '/curriculos',
       badge: applications.filter((a) => a.status !== 'closed').length || undefined,
       children: [
         { label: 'Quadro', to: '/candidaturas?visao=quadro' },
         { label: 'Lista', to: '/candidaturas?visao=lista' },
+        { label: 'Currículos', to: '/curriculos' },
       ],
     },
     {
@@ -161,7 +165,8 @@ export function Layout() {
             {nav.map((entry) => {
               const open = expanded[entry.to] ?? false;
               const active = entry.children
-                ? location.pathname.startsWith(entry.to)
+                ? location.pathname.startsWith(entry.to) ||
+                  (entry.also !== undefined && location.pathname.startsWith(entry.also))
                 : isActive(location, entry.to);
               return (
                 <div key={entry.to}>

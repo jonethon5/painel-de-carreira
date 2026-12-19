@@ -1,16 +1,29 @@
 import { z } from 'zod';
 import { mergeById } from './merge';
 import { BACKUP_SCHEMA_VERSION, backupSchema } from './schemas';
-import type { Application, BackupData, BackupSettings, Settings, Task } from './types';
+import type {
+  Application,
+  BackupData,
+  BackupSettings,
+  Resume,
+  ResumeFileBackup,
+  Settings,
+  Task,
+} from './types';
 
 export interface DataSnapshot {
   applications: Application[];
   tasks: Task[];
+  resumes: Resume[];
   settings: Settings;
 }
 
 /** Monta o arquivo de backup. PIN e data do último backup ficam fora (são do aparelho). */
-export function buildBackup(snapshot: DataSnapshot, now: Date): BackupData {
+export function buildBackup(
+  snapshot: DataSnapshot,
+  resumeFiles: ResumeFileBackup[],
+  now: Date,
+): BackupData {
   const { dailyGoal, icsReminders, updatedAt } = snapshot.settings;
   return {
     schemaVersion: BACKUP_SCHEMA_VERSION,
@@ -18,6 +31,8 @@ export function buildBackup(snapshot: DataSnapshot, now: Date): BackupData {
     app: 'painel-de-carreira',
     applications: snapshot.applications,
     tasks: snapshot.tasks,
+    resumes: snapshot.resumes,
+    resumeFiles,
     settings: { dailyGoal, icsReminders, updatedAt },
   };
 }
@@ -33,6 +48,8 @@ export type ParseBackupResult = { ok: true; data: BackupData } | { ok: false; er
 const FIELD_NAMES: Record<string, string> = {
   applications: 'candidaturas',
   tasks: 'tarefas',
+  resumes: 'currículos',
+  resumeFiles: 'arquivos de currículo',
   settings: 'configurações',
   schemaVersion: 'versão do arquivo',
   exportedAt: 'data de exportação',
@@ -79,8 +96,12 @@ export function parseBackup(text: string): ParseBackupResult {
     return { ok: false, error: `Backup inválido. ${issues.join('; ')}${extra}.` };
   }
   const ids = (items: { id: string }[]) => new Set(items.map((i) => i.id)).size === items.length;
-  if (!ids(result.data.applications) || !ids(result.data.tasks)) {
+  if (!ids(result.data.applications) || !ids(result.data.tasks) || !ids(result.data.resumes)) {
     return { ok: false, error: 'Backup inválido: há registros com id repetido.' };
+  }
+  const resumeIds = new Set(result.data.resumes.map((r) => r.id));
+  if (result.data.resumeFiles.some((f) => !resumeIds.has(f.id))) {
+    return { ok: false, error: 'Backup inválido: há arquivo de currículo sem cadastro.' };
   }
   return { ok: true, data: result.data };
 }
@@ -89,6 +110,7 @@ export interface BackupSummary {
   exportedAt: string;
   applications: number;
   tasks: number;
+  resumes: number;
 }
 
 /** Quantos registros ativos o backup traz. */
@@ -97,6 +119,7 @@ export function summarizeBackup(data: BackupData): BackupSummary {
     exportedAt: data.exportedAt,
     applications: data.applications.filter((a) => !a.deletedAt).length,
     tasks: data.tasks.filter((t) => !t.deletedAt).length,
+    resumes: data.resumes.filter((r) => !r.deletedAt).length,
   };
 }
 
@@ -119,6 +142,7 @@ export function planImport(
     return {
       applications: incoming.applications,
       tasks: incoming.tasks,
+      resumes: incoming.resumes,
       settings: applyBackupSettings(current.settings, incoming.settings),
     };
   }
@@ -127,10 +151,22 @@ export function planImport(
   return {
     applications: mergeById(current.applications, incoming.applications),
     tasks: mergeById(current.tasks, incoming.tasks),
+    resumes: mergeById(current.resumes, incoming.resumes),
     settings: settingsAreNewer
       ? applyBackupSettings(current.settings, incoming.settings)
       : current.settings,
   };
+}
+
+/**
+ * Ids de currículo cujo arquivo deve vir do backup: os que ficaram com a versão
+ * do backup no resultado (substituir: todos; mesclar: os que venceram).
+ */
+export function resumeFilesToImport(result: DataSnapshot, incoming: BackupData): Set<string> {
+  const incomingById = new Map(incoming.resumes.map((r) => [r.id, r]));
+  return new Set(
+    result.resumes.filter((r) => !r.deletedAt && incomingById.get(r.id) === r).map((r) => r.id),
+  );
 }
 
 /** Dias desde o último backup, ou `null` se nunca houve backup. */

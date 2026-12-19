@@ -58,6 +58,8 @@ export const applicationFieldsSchema = z.object({
   closeReason: z.enum(CLOSE_REASONS).optional(),
   notes: optionalText(5000),
   jobDescription: optionalText(20000),
+  /** Versão do currículo usada nesta candidatura. */
+  resumeId: z.string().min(1).optional(),
 });
 
 export const applicationSchema = baseEntitySchema.extend({
@@ -82,6 +84,33 @@ export const taskFieldsSchema = z.object({
 });
 
 export const taskSchema = baseEntitySchema.extend(taskFieldsSchema.shape);
+
+/** Tipos de arquivo aceitos para currículo. */
+export const RESUME_MIME_TYPES = [
+  'application/pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/msword',
+  'application/vnd.oasis.opendocument.text',
+  'text/plain',
+] as const;
+
+/** Tamanho máximo de cada arquivo de currículo (5 MB). */
+export const RESUME_MAX_BYTES = 5 * 1024 * 1024;
+
+/** Uma versão do currículo (os bytes do arquivo ficam guardados à parte). */
+export const resumeSchema = baseEntitySchema.extend({
+  name: z.string().trim().min(1, 'Dê um nome para esta versão').max(120),
+  fileName: z.string().trim().min(1).max(255),
+  mimeType: z.enum(RESUME_MIME_TYPES),
+  size: z.number().int().min(1).max(RESUME_MAX_BYTES),
+  notes: optionalText(2000),
+});
+
+/** Arquivo de currículo dentro do backup, em base64. */
+export const resumeFileBackupSchema = z.object({
+  id: z.string().min(1),
+  dataBase64: z.string().max(Math.ceil((RESUME_MAX_BYTES * 4) / 3) + 8),
+});
 
 export const pinSchema = z.object({
   hash: z.string().min(1),
@@ -115,5 +144,7 @@ export const backupSchema = z.object({
   app: z.literal('painel-de-carreira').optional(),
   applications: z.array(applicationSchema),
   tasks: z.array(taskSchema),
+  resumes: z.array(resumeSchema).default([]),
+  resumeFiles: z.array(resumeFileBackupSchema).default([]),
   settings: backupSettingsSchema,
 });

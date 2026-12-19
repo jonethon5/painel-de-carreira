@@ -2,6 +2,7 @@ import {
   DndContext,
   DragOverlay,
   MouseSensor,
+  TouchSensor,
   pointerWithin,
   rectIntersection,
   useDraggable,
@@ -13,7 +14,7 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core';
 import { Plus } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { StatusIcon, type StatusKind } from './StatusIcon';
 
 export interface KanbanColumn<S extends string> {
@@ -56,7 +57,36 @@ export function Kanban<S extends string, T extends { id: string }>({
   addLabel = 'Adicionar',
 }: KanbanProps<S, T>) {
   const [draggingId, setDraggingId] = useState<string | null>(null);
-  const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 6 } }));
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    // No toque: segurar o card por um instante para arrastar; deslizar rápido continua rolando.
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
+  );
+  const boardRef = useRef<HTMLDivElement>(null);
+  const pan = useRef<{ x: number; scroll: number; id: number } | null>(null);
+  const [panning, setPanning] = useState(false);
+
+  // Arrastar o fundo do quadro com o mouse rola as colunas para o lado (como no Trello).
+  const onPanStart = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== 'mouse' || event.button !== 0) return;
+    const target = event.target as HTMLElement;
+    if (target.closest('.draggable, button, a, input, select, textarea')) return;
+    const board = boardRef.current;
+    if (!board || board.scrollWidth <= board.clientWidth) return;
+    pan.current = { x: event.clientX, scroll: board.scrollLeft, id: event.pointerId };
+    board.setPointerCapture(event.pointerId);
+    setPanning(true);
+  };
+  const onPanMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const state = pan.current;
+    if (!state || !boardRef.current) return;
+    boardRef.current.scrollLeft = state.scroll - (event.clientX - state.x);
+  };
+  const onPanEnd = () => {
+    if (pan.current) boardRef.current?.releasePointerCapture(pan.current.id);
+    pan.current = null;
+    setPanning(false);
+  };
 
   const byColumn = new Map<S, T[]>(columns.map((c) => [c.id, []]));
   for (const item of items) byColumn.get(getColumn(item))?.push(item);
@@ -83,7 +113,17 @@ export function Kanban<S extends string, T extends { id: string }>({
         },
       }}
     >
-      <div className="board" role="region" aria-label={label}>
+      <div
+        ref={boardRef}
+        className="board board-pan"
+        role="region"
+        aria-label={label}
+        data-panning={panning}
+        onPointerDown={onPanStart}
+        onPointerMove={onPanMove}
+        onPointerUp={onPanEnd}
+        onPointerCancel={onPanEnd}
+      >
         {columns.map((column) => {
           const list = byColumn.get(column.id) ?? [];
           return (

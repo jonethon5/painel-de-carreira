@@ -1,6 +1,6 @@
 import {
   Briefcase,
-  ChevronDown,
+  CircleDot,
   Globe,
   Kanban as KanbanIcon,
   List,
@@ -15,7 +15,6 @@ import { useToday } from '../../app/useNow';
 import { EmptyState } from '../../components/EmptyState';
 import { FilterPill } from '../../components/FilterPill';
 import { Kanban, type KanbanColumn } from '../../components/Kanban';
-import { StatusIcon } from '../../components/StatusIcon';
 import { Topbar } from '../../components/Topbar';
 import {
   applicationStatusPatch,
@@ -35,7 +34,8 @@ import {
   type CloseReason,
 } from '../../domain/enums';
 import type { Application, ApplicationFields } from '../../domain/types';
-import { ApplicationCard, ApplicationRow } from './ApplicationCard';
+import { ApplicationCard } from './ApplicationCard';
+import { ApplicationTable } from './ApplicationTable';
 import { ApplicationForm } from './ApplicationForm';
 import { CloseReasonDialog } from './CloseReasonDialog';
 import { APPLICATION_STATUS_ICON } from './presentation';
@@ -70,7 +70,7 @@ type Editing =
 type View = 'quadro' | 'lista';
 
 export function ApplicationsPage() {
-  const { store, applications, settings, ready } = useData();
+  const { store, applications, resumes, settings, ready } = useData();
   const { now, today } = useToday();
   const confirm = useConfirm();
   const toast = useToast();
@@ -82,7 +82,8 @@ export function ApplicationsPage() {
   const [types, setTypes] = useState<ApplicationType[]>([]);
   const [editingState, setEditing] = useState<Editing>(null);
   const [closing, setClosing] = useState<Application | null>(null);
-  const [collapsed, setCollapsed] = useState<Partial<Record<ApplicationStatus, boolean>>>({});
+  const [statuses, setStatuses] = useState<ApplicationStatus[]>([]);
+  const resumeNames = useMemo(() => new Map(resumes.map((r) => [r.id, r.name])), [resumes]);
 
   // Links vindos da busca (Ctrl+K): ?abrir=<id> e ?novo=1 abrem o painel.
   const openId = params.get('abrir');
@@ -107,8 +108,13 @@ export function ApplicationsPage() {
   };
 
   const visible = useMemo(
-    () => sortApplications(filterApplications(applications, { query, sources, types })),
-    [applications, query, sources, types],
+    () =>
+      sortApplications(
+        filterApplications(applications, { query, sources, types }).filter(
+          (a) => statuses.length === 0 || statuses.includes(a.status),
+        ),
+      ),
+    [applications, query, sources, types, statuses],
   );
   const appliedToday = applications.filter((a) => a.appliedDate === today).length;
   const goalPercent = Math.min(100, Math.round((appliedToday / settings.dailyGoal) * 100));
@@ -165,6 +171,7 @@ export function ApplicationsPage() {
     app,
     now,
     today,
+    resumeName: app.resumeId ? resumeNames.get(app.resumeId) : undefined,
     onOpen: () => setEditing({ mode: 'edit', app }),
     onMove: (to: ApplicationStatus) => void move(app, to),
     onDelete: () => void remove(app),
@@ -238,6 +245,15 @@ export function ApplicationsPage() {
               />
             </label>
             <FilterPill
+              name="Status"
+              allLabel="Todos os status"
+              icon={<CircleDot size={13} aria-hidden />}
+              options={APPLICATION_STATUSES}
+              labels={APPLICATION_STATUS_LABELS}
+              selected={statuses}
+              onChange={setStatuses}
+            />
+            <FilterPill
               name="Tipo"
               allLabel="Todos os tipos"
               icon={<Tag size={13} aria-hidden />}
@@ -281,7 +297,7 @@ export function ApplicationsPage() {
             <div className="content">
               <Kanban
                 label="Quadro de candidaturas"
-                columns={COLUMNS}
+                columns={statuses.length ? COLUMNS.filter((c) => statuses.includes(c.id)) : COLUMNS}
                 items={visible}
                 getColumn={(app) => app.status}
                 onMove={(app, to) => void move(app, to)}
@@ -291,38 +307,15 @@ export function ApplicationsPage() {
               />
             </div>
           ) : (
-            <div>
-              {APPLICATION_STATUSES.map((status) => {
-                const list = visible.filter((a) => a.status === status);
-                const isCollapsed = collapsed[status] ?? false;
-                return (
-                  <section key={status} aria-label={APPLICATION_STATUS_LABELS[status]}>
-                    <button
-                      type="button"
-                      className="list-group-header"
-                      aria-expanded={!isCollapsed}
-                      onClick={() => setCollapsed((c) => ({ ...c, [status]: !isCollapsed }))}
-                    >
-                      <ChevronDown
-                        size={14}
-                        className="chevron"
-                        style={{ transform: isCollapsed ? 'rotate(-90deg)' : undefined }}
-                        aria-hidden
-                      />
-                      <StatusIcon kind={APPLICATION_STATUS_ICON[status]} />
-                      {APPLICATION_STATUS_LABELS[status]}
-                      <span className="count">{list.length}</span>
-                    </button>
-                    {!isCollapsed &&
-                      (list.length === 0 ? (
-                        <p className="list-empty">{EMPTY_LABELS[status]}</p>
-                      ) : (
-                        list.map((app) => <ApplicationRow key={app.id} {...viewProps(app)} />)
-                      ))}
-                  </section>
-                );
-              })}
-            </div>
+            <ApplicationTable
+              applications={visible}
+              now={now}
+              today={today}
+              resumeNames={resumeNames}
+              onOpen={(app) => setEditing({ mode: 'edit', app })}
+              onMove={(app, to) => void move(app, to)}
+              onDelete={(app) => void remove(app)}
+            />
           )}
         </>
       )}
