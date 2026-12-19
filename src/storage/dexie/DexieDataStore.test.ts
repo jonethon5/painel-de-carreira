@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { newTopic } from '../../domain/learning';
 import type { NewEntity, Task } from '../../domain/types';
 import { makeTask } from '../../test/factories';
@@ -83,12 +83,12 @@ describe('DexieDataStore', () => {
   it('watch avisa a lista atual e as mudanças', async () => {
     const seen: number[] = [];
     const stop = store.tasks.watch((items) => seen.push(items.length));
-    await new Promise((r) => setTimeout(r, 20));
-    await store.tasks.create(taskData);
-    await new Promise((r) => setTimeout(r, 50));
-    stop();
+    // Espera a primeira resposta em vez de um tempo fixo (abrir o banco varia).
+    await vi.waitFor(() => expect(seen.length).toBeGreaterThan(0));
     expect(seen[0]).toBe(0);
-    expect(seen.at(-1)).toBe(1);
+    await store.tasks.create(taskData);
+    await vi.waitFor(() => expect(seen.at(-1)).toBe(1));
+    stop();
   });
 
   it('remove apenas os dados de demonstração', async () => {
