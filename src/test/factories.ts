@@ -1,4 +1,4 @@
-import type { Application, Task } from '../domain/types';
+import type { Application, Task, Topic } from '../domain/types';
 
 let counter = 0;
 const nextId = () => `id-${++counter}`;
@@ -37,4 +37,22 @@ export function makeTask(overrides: Partial<Task> = {}): Task {
 /** Data local (fuso de São Paulo nos testes). */
 export function at(localDateTime: string): Date {
   return new Date(localDateTime);
+}
+
+export function makeTopic(overrides: Partial<Topic> = {}): Topic {
+  return {
+    id: nextId(),
+    createdAt: '2026-12-01T12:00:00.000Z',
+    updatedAt: '2026-12-01T12:00:00.000Z',
+    trackId: 'java',
+    title: 'for-each',
+    order: 0,
+    status: 'not_started',
+    solvedAlone: false,
+    explainedAlone: false,
+    links: [],
+    questions: [],
+    reviewStep: 0,
+    ...overrides,
+  };
 }

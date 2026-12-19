@@ -5,16 +5,24 @@ import type {
   Application,
   BackupData,
   BackupSettings,
+  Gap,
+  Mistake,
   Resume,
   ResumeFileBackup,
   Settings,
   Task,
+  Topic,
+  Track,
 } from './types';
 
 export interface DataSnapshot {
   applications: Application[];
   tasks: Task[];
   resumes: Resume[];
+  tracks: Track[];
+  topics: Topic[];
+  mistakes: Mistake[];
+  gaps: Gap[];
   settings: Settings;
 }
 
@@ -33,6 +41,10 @@ export function buildBackup(
     tasks: snapshot.tasks,
     resumes: snapshot.resumes,
     resumeFiles,
+    tracks: snapshot.tracks,
+    topics: snapshot.topics,
+    mistakes: snapshot.mistakes,
+    gaps: snapshot.gaps,
     settings: { dailyGoal, icsReminders, updatedAt },
   };
 }
@@ -50,6 +62,10 @@ const FIELD_NAMES: Record<string, string> = {
   tasks: 'tarefas',
   resumes: 'currículos',
   resumeFiles: 'arquivos de currículo',
+  tracks: 'trilhas',
+  topics: 'tópicos',
+  mistakes: 'diário de erros',
+  gaps: 'lacunas',
   settings: 'configurações',
   schemaVersion: 'versão do arquivo',
   exportedAt: 'data de exportação',
@@ -96,7 +112,8 @@ export function parseBackup(text: string): ParseBackupResult {
     return { ok: false, error: `Backup inválido. ${issues.join('; ')}${extra}.` };
   }
   const ids = (items: { id: string }[]) => new Set(items.map((i) => i.id)).size === items.length;
-  if (!ids(result.data.applications) || !ids(result.data.tasks) || !ids(result.data.resumes)) {
+  const { applications, tasks, resumes, tracks, topics, mistakes, gaps } = result.data;
+  if (![applications, tasks, resumes, tracks, topics, mistakes, gaps].every(ids)) {
     return { ok: false, error: 'Backup inválido: há registros com id repetido.' };
   }
   const resumeIds = new Set(result.data.resumes.map((r) => r.id));
@@ -111,6 +128,10 @@ export interface BackupSummary {
   applications: number;
   tasks: number;
   resumes: number;
+  tracks: number;
+  topics: number;
+  mistakes: number;
+  gaps: number;
 }
 
 /** Quantos registros ativos o backup traz. */
@@ -120,6 +141,10 @@ export function summarizeBackup(data: BackupData): BackupSummary {
     applications: data.applications.filter((a) => !a.deletedAt).length,
     tasks: data.tasks.filter((t) => !t.deletedAt).length,
     resumes: data.resumes.filter((r) => !r.deletedAt).length,
+    tracks: data.tracks.filter((t) => !t.deletedAt).length,
+    topics: data.topics.filter((t) => !t.deletedAt).length,
+    mistakes: data.mistakes.filter((m) => !m.deletedAt).length,
+    gaps: data.gaps.filter((g) => !g.deletedAt).length,
   };
 }
 
@@ -143,6 +168,10 @@ export function planImport(
       applications: incoming.applications,
       tasks: incoming.tasks,
       resumes: incoming.resumes,
+      tracks: incoming.tracks,
+      topics: incoming.topics,
+      mistakes: incoming.mistakes,
+      gaps: incoming.gaps,
       settings: applyBackupSettings(current.settings, incoming.settings),
     };
   }
@@ -152,6 +181,10 @@ export function planImport(
     applications: mergeById(current.applications, incoming.applications),
     tasks: mergeById(current.tasks, incoming.tasks),
     resumes: mergeById(current.resumes, incoming.resumes),
+    tracks: mergeById(current.tracks, incoming.tracks),
+    topics: mergeById(current.topics, incoming.topics),
+    mistakes: mergeById(current.mistakes, incoming.mistakes),
+    gaps: mergeById(current.gaps, incoming.gaps),
     settings: settingsAreNewer
       ? applyBackupSettings(current.settings, incoming.settings)
       : current.settings,

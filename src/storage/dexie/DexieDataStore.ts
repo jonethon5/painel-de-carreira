@@ -8,17 +8,30 @@ import {
 } from '../../domain/backup';
 import { base64ToBytes, bytesToBase64 } from '../../domain/base64';
 import { mergeById } from '../../domain/merge';
-import { applicationSchema, resumeSchema, settingsSchema, taskSchema } from '../../domain/schemas';
+import {
+  applicationSchema,
+  gapSchema,
+  mistakeSchema,
+  resumeSchema,
+  settingsSchema,
+  taskSchema,
+  topicSchema,
+  trackSchema,
+} from '../../domain/schemas';
 import {
   DEFAULT_SETTINGS,
   type Application,
   type BackupData,
   type BaseEntity,
   type EntityPatch,
+  type Gap,
+  type Mistake,
   type NewEntity,
   type Resume,
   type Settings,
   type Task,
+  type Topic,
+  type Track,
 } from '../../domain/types';
 import type {
   DataStore,
@@ -203,6 +216,10 @@ export class DexieDataStore implements DataStore {
   readonly applications: DexieEntityRepository<Application>;
   readonly tasks: DexieEntityRepository<Task>;
   readonly resumes: DexieResumeRepository;
+  readonly tracks: DexieEntityRepository<Track>;
+  readonly topics: DexieEntityRepository<Topic>;
+  readonly mistakes: DexieEntityRepository<Mistake>;
+  readonly gaps: DexieEntityRepository<Gap>;
   readonly settings: DexieSettingsRepository;
 
   constructor(
@@ -214,6 +231,10 @@ export class DexieDataStore implements DataStore {
     this.applications = new DexieEntityRepository(db.applications, applicationSchema, now, newId);
     this.tasks = new DexieEntityRepository(db.tasks, taskSchema, now, newId);
     this.resumes = new DexieResumeRepository(db.resumes, db.resumeFiles, now, newId);
+    this.tracks = new DexieEntityRepository(db.tracks, trackSchema, now, newId);
+    this.topics = new DexieEntityRepository(db.topics, topicSchema, now, newId);
+    this.mistakes = new DexieEntityRepository(db.mistakes, mistakeSchema, now, newId);
+    this.gaps = new DexieEntityRepository(db.gaps, gapSchema, now, newId);
     this.settings = new DexieSettingsRepository(db.settings, now);
   }
 
@@ -222,25 +243,31 @@ export class DexieDataStore implements DataStore {
       applications: await this.applications.exportAll(),
       tasks: await this.tasks.exportAll(),
       resumes: await this.resumes.exportAll(),
+      tracks: await this.tracks.exportAll(),
+      topics: await this.topics.exportAll(),
+      mistakes: await this.mistakes.exportAll(),
+      gaps: await this.gaps.exportAll(),
       settings: await this.settings.get(),
     };
   }
 
+  /** Tabelas de registros comuns (sem configurações e arquivos). */
+  private get entityTables() {
+    const { db } = this;
+    return [db.applications, db.tasks, db.resumes, db.tracks, db.topics, db.mistakes, db.gaps];
+  }
+
   async exportBackup(now: Date): Promise<BackupData> {
     const { db } = this;
-    return db.transaction(
-      'r',
-      [db.applications, db.tasks, db.settings, db.resumes, db.resumeFiles],
-      async () => {
-        const snapshot = await this.snapshot();
-        const files = await db.resumeFiles.toArray();
-        const active = new Set(snapshot.resumes.filter((r) => !r.deletedAt).map((r) => r.id));
-        const resumeFiles = files
-          .filter((f) => active.has(f.id))
-          .map((f) => ({ id: f.id, dataBase64: bytesToBase64(new Uint8Array(f.data)) }));
-        return buildBackup(snapshot, resumeFiles, now);
-      },
-    );
+    return db.transaction('r', [...this.entityTables, db.settings, db.resumeFiles], async () => {
+      const snapshot = await this.snapshot();
+      const files = await db.resumeFiles.toArray();
+      const active = new Set(snapshot.resumes.filter((r) => !r.deletedAt).map((r) => r.id));
+      const resumeFiles = files
+        .filter((f) => active.has(f.id))
+        .map((f) => ({ id: f.id, dataBase64: bytesToBase64(new Uint8Array(f.data)) }));
+      return buildBackup(snapshot, resumeFiles, now);
+    });
   }
 
   async importBackup(data: BackupData, mode: ImportMode): Promise<void> {
@@ -249,7 +276,7 @@ export class DexieDataStore implements DataStore {
     const incomingFiles = new Map(
       data.resumeFiles.map((f) => [f.id, base64ToBytes(f.dataBase64).buffer as ArrayBuffer]),
     );
-    const tables = [db.applications, db.tasks, db.settings, db.resumes, db.resumeFiles];
+    const tables = [...this.entityTables, db.settings, db.resumeFiles];
     await db.transaction('rw', tables, async () => {
       const next = planImport(await this.snapshot(), data, mode);
       await db.applications.clear();
@@ -260,6 +287,14 @@ export class DexieDataStore implements DataStore {
       await db.tasks.bulkPut(next.tasks.map((t) => compact(taskSchema.parse(t))));
       await db.resumes.clear();
       await db.resumes.bulkPut(next.resumes.map((r) => compact(resumeSchema.parse(r))));
+      await db.tracks.clear();
+      await db.tracks.bulkPut(next.tracks.map((t) => compact(trackSchema.parse(t))));
+      await db.topics.clear();
+      await db.topics.bulkPut(next.topics.map((t) => compact(topicSchema.parse(t))));
+      await db.mistakes.clear();
+      await db.mistakes.bulkPut(next.mistakes.map((m) => compact(mistakeSchema.parse(m))));
+      await db.gaps.clear();
+      await db.gaps.bulkPut(next.gaps.map((g) => compact(gapSchema.parse(g))));
       const fromBackup = resumeFilesToImport(next, data);
       if (mode === 'replace') await db.resumeFiles.clear();
       for (const resume of next.resumes) {
@@ -275,16 +310,16 @@ export class DexieDataStore implements DataStore {
 
   async removeDemoData(): Promise<void> {
     const { db } = this;
-    await db.transaction(
-      'rw',
-      [db.applications, db.tasks, db.resumes, db.resumeFiles],
-      async () => {
-        await db.applications.filter((a) => a.isDemo === true).delete();
-        await db.tasks.filter((t) => t.isDemo === true).delete();
-        const demoResumes = await db.resumes.filter((r) => r.isDemo === true).primaryKeys();
-        await db.resumes.bulkDelete(demoResumes);
-        await db.resumeFiles.bulkDelete(demoResumes);
-      },
-    );
+    await db.transaction('rw', [...this.entityTables, db.resumeFiles], async () => {
+      await db.applications.filter((a) => a.isDemo === true).delete();
+      await db.tasks.filter((t) => t.isDemo === true).delete();
+      await db.tracks.filter((t) => t.isDemo === true).delete();
+      await db.topics.filter((t) => t.isDemo === true).delete();
+      await db.mistakes.filter((m) => m.isDemo === true).delete();
+      await db.gaps.filter((g) => g.isDemo === true).delete();
+      const demoResumes = await db.resumes.filter((r) => r.isDemo === true).primaryKeys();
+      await db.resumes.bulkDelete(demoResumes);
+      await db.resumeFiles.bulkDelete(demoResumes);
+    });
   }
 }

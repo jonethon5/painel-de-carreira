@@ -103,3 +103,45 @@ export const RECURRENCE_LABELS: Record<Recurrence, string> = {
   daily: 'Todo dia',
   weekly: 'Toda semana',
 };
+
+export const TOPIC_STATUSES = ['not_started', 'studying', 'practicing', 'mastered'] as const;
+export type TopicStatus = (typeof TOPIC_STATUSES)[number];
+export const TOPIC_STATUS_LABELS: Record<TopicStatus, string> = {
+  not_started: 'Não iniciado',
+  studying: 'Estudando',
+  practicing: 'Praticando',
+  mastered: 'Dominado',
+};
+
+export const LINK_KINDS = ['ai', 'video', 'course', 'article', 'docs', 'other'] as const;
+export type LinkKind = (typeof LINK_KINDS)[number];
+export const LINK_KIND_LABELS: Record<LinkKind, string> = {
+  ai: 'Conversa com IA',
+  video: 'Vídeo',
+  course: 'Curso',
+  article: 'Artigo',
+  docs: 'Documentação',
+  other: 'Outro',
+};
+
+export const TRACK_COLORS = [
+  'blue',
+  'purple',
+  'green',
+  'yellow',
+  'orange',
+  'pink',
+  'red',
+  'gray',
+] as const;
+export type TrackColor = (typeof TRACK_COLORS)[number];
+export const TRACK_COLOR_LABELS: Record<TrackColor, string> = {
+  blue: 'Azul',
+  purple: 'Roxo',
+  green: 'Verde',
+  yellow: 'Amarelo',
+  orange: 'Laranja',
+  pink: 'Rosa',
+  red: 'Vermelho',
+  gray: 'Cinza',
+};

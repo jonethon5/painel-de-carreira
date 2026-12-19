@@ -4,9 +4,12 @@ import {
   APPLICATION_STATUSES,
   APPLICATION_TYPES,
   CLOSE_REASONS,
+  LINK_KINDS,
   RECURRENCES,
   TASK_CATEGORIES,
   TASK_STATUSES,
+  TOPIC_STATUSES,
+  TRACK_COLORS,
   WORK_MODELS,
 } from './enums';
 
@@ -81,9 +84,102 @@ export const taskFieldsSchema = z.object({
   reviewOf: z.string().min(1).optional(),
   /** Próxima ocorrência já gerada (evita duplicar ao concluir de novo). */
   nextOccurrenceId: z.string().min(1).optional(),
+  /** Tópico de estudo ligado a esta tarefa. */
+  topicId: z.string().min(1).optional(),
 });
 
 export const taskSchema = baseEntitySchema.extend(taskFieldsSchema.shape);
+
+/** Trilha de estudo: uma linguagem ou tecnologia (Java, SQL, Spring…). */
+export const trackFieldsSchema = z.object({
+  name: z.string().trim().min(1, 'Dê um nome para a trilha').max(60),
+  description: optionalText(500),
+  color: z.enum(TRACK_COLORS),
+  /** Linguagem que você já sabe, usada nas comparações (ex.: JavaScript / Node). */
+  compareWith: optionalText(60),
+});
+
+export const trackSchema = baseEntitySchema.extend({
+  ...trackFieldsSchema.shape,
+  order: z.number().int().min(0),
+});
+
+export const studyLinkSchema = z.object({
+  id: z.string().min(1).max(100),
+  kind: z.enum(LINK_KINDS),
+  /** Nome da conversa, do vídeo, do curso… */
+  label: z.string().trim().min(1, 'Dê um nome para a fonte').max(200),
+  url: z
+    .url({ protocol: /^https?$/, message: 'Link inválido' })
+    .max(2000)
+    .optional(),
+});
+
+export const reviewQuestionSchema = z.object({
+  id: z.string().min(1).max(100),
+  question: z.string().trim().min(1, 'Escreva a pergunta').max(500),
+  /** Resposta escrita por você, escondida na revisão. */
+  answer: optionalText(3000),
+});
+
+/** Etapas da revisão espaçada: dias até a próxima revisão. */
+export const REVIEW_STEPS = [1, 3, 7, 21] as const;
+
+/** Um tópico de estudo, preenchido no ciclo: palpite → exercício → explicação → revisões. */
+export const topicSchema = baseEntitySchema.extend({
+  trackId: z.string().min(1),
+  title: z.string().trim().min(1, 'Dê um nome para o tópico').max(160),
+  order: z.number().int().min(0),
+  status: z.enum(TOPIC_STATUSES),
+  /** Antes de estudar: o que você acha que é. */
+  guess: optionalText(1000),
+  exercise: optionalText(5000),
+  attempt: optionalText(20000),
+  solvedAlone: z.boolean(),
+  /** Com as suas palavras, sem olhar. */
+  explanation: optionalText(5000),
+  explainedAlone: z.boolean(),
+  oneLiner: optionalText(300),
+  whenToUse: optionalText(1000),
+  example: optionalText(20000),
+  compareExample: optionalText(20000),
+  usedAt: optionalText(2000),
+  notes: optionalText(5000),
+  /** Resposta do Claude guardada só para conferir; não é o seu conhecimento. */
+  reference: optionalText(30000),
+  links: z.array(studyLinkSchema).max(30),
+  questions: z.array(reviewQuestionSchema).max(30),
+  /** Próxima etapa da revisão espaçada (índice em REVIEW_STEPS; no fim, manutenção). */
+  reviewStep: z.number().int().min(0).max(REVIEW_STEPS.length),
+  reviewDue: localDateSchema.optional(),
+  lastReviewedAt: instantSchema.optional(),
+  masteredAt: instantSchema.optional(),
+});
+
+/** Diário de erros: um erro real e a causa. */
+export const mistakeFieldsSchema = z.object({
+  title: z.string().trim().min(1, 'Descreva o erro').max(200),
+  cause: optionalText(2000),
+  fix: optionalText(2000),
+  code: optionalText(5000),
+  date: localDateSchema,
+  trackId: z.string().min(1).optional(),
+  topicId: z.string().min(1).optional(),
+});
+
+export const mistakeSchema = baseEntitySchema.extend(mistakeFieldsSchema.shape);
+
+/** Lacuna: algo que você usa mas não sabe explicar. */
+export const gapFieldsSchema = z.object({
+  title: z.string().trim().min(1, 'Descreva a lacuna').max(200),
+  context: optionalText(1000),
+  trackId: z.string().min(1).optional(),
+  /** Tópico criado para estudar esta lacuna. */
+  topicId: z.string().min(1).optional(),
+  resolvedAt: instantSchema.optional(),
+});
+
+export const gapSchema = baseEntitySchema.extend(gapFieldsSchema.shape);
 
 /** Tipos de arquivo aceitos para currículo. */
 export const RESUME_MIME_TYPES = [
@@ -146,5 +242,9 @@ export const backupSchema = z.object({
   tasks: z.array(taskSchema),
   resumes: z.array(resumeSchema).default([]),
   resumeFiles: z.array(resumeFileBackupSchema).default([]),
+  tracks: z.array(trackSchema).default([]),
+  topics: z.array(topicSchema).default([]),
+  mistakes: z.array(mistakeSchema).default([]),
+  gaps: z.array(gapSchema).default([]),
   settings: backupSettingsSchema,
 });

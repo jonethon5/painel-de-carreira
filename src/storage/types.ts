@@ -2,11 +2,15 @@ import type {
   Application,
   BackupData,
   BaseEntity,
+  Gap,
+  Mistake,
   EntityPatch,
   NewEntity,
   Resume,
   Settings,
   Task,
+  Topic,
+  Track,
 } from '../domain/types';
 
 /**
@@ -61,6 +65,10 @@ export interface DataStore {
   applications: ApplicationRepository;
   tasks: TaskRepository;
   resumes: ResumeRepository;
+  tracks: EntityRepository<Track>;
+  topics: EntityRepository<Topic>;
+  mistakes: EntityRepository<Mistake>;
+  gaps: EntityRepository<Gap>;
   settings: SettingsRepository;
   /** Monta o backup completo. */
   exportBackup(now: Date): Promise<BackupData>;

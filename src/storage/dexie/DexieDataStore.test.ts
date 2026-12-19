@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { newTopic } from '../../domain/learning';
 import type { NewEntity, Task } from '../../domain/types';
 import { makeTask } from '../../test/factories';
 import { CareerDatabase } from './db';
@@ -130,6 +131,27 @@ describe('DexieDataStore: currículos e backup', () => {
     expect(await store.resumes.getFile(resume.id)).toBeUndefined();
     const backup = await store.exportBackup(new Date());
     expect(backup.resumeFiles).toHaveLength(0);
+  });
+
+  it('leva trilhas, tópicos, erros e lacunas no backup', async () => {
+    const store = createStore();
+    const track = await store.tracks.create({ name: 'Java', color: 'orange', order: 0 });
+    const topic = await store.topics.create(newTopic(track.id, 'for-each', 0));
+    await store.mistakes.create({
+      title: 'char + char soma números',
+      date: '2026-12-19',
+      trackId: track.id,
+      topicId: topic.id,
+    });
+    await store.gaps.create({ title: 'Event loop' });
+
+    const backup = await store.exportBackup(new Date());
+    const other = createStore();
+    await other.importBackup(JSON.parse(JSON.stringify(backup)), 'replace');
+    expect((await other.topics.list()).map((t) => t.title)).toEqual(['for-each']);
+    expect(await other.tracks.list()).toHaveLength(1);
+    expect((await other.mistakes.list())[0]?.topicId).toBe(topic.id);
+    expect(await other.gaps.list()).toHaveLength(1);
   });
 
   it('importação substituir troca tudo de uma vez', async () => {

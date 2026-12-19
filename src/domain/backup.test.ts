@@ -36,7 +36,17 @@ function makeResume(overrides: Partial<Resume> = {}): Resume {
 }
 
 function snapshot(overrides: Partial<DataSnapshot> = {}): DataSnapshot {
-  return { applications: [], tasks: [], resumes: [], settings, ...overrides };
+  return {
+    applications: [],
+    tasks: [],
+    resumes: [],
+    tracks: [],
+    topics: [],
+    mistakes: [],
+    gaps: [],
+    settings,
+    ...overrides,
+  };
 }
 
 describe('backup: exportar e validar', () => {
@@ -63,6 +73,10 @@ describe('backup: exportar e validar', () => {
         applications: 1,
         tasks: 1,
         resumes: 1,
+        tracks: 0,
+        topics: 0,
+        mistakes: 0,
+        gaps: 0,
       });
     }
   });

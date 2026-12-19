@@ -1,5 +1,14 @@
 import { createContext, useContext } from 'react';
-import type { Application, Resume, Settings, Task } from '../domain/types';
+import type {
+  Application,
+  Gap,
+  Mistake,
+  Resume,
+  Settings,
+  Task,
+  Topic,
+  Track,
+} from '../domain/types';
 import type { DataStore } from '../storage';
 
 export interface DataState {
@@ -7,6 +16,10 @@ export interface DataState {
   applications: Application[];
   tasks: Task[];
   resumes: Resume[];
+  tracks: Track[];
+  topics: Topic[];
+  mistakes: Mistake[];
+  gaps: Gap[];
   settings: Settings;
   ready: boolean;
 }

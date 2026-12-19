@@ -5,13 +5,22 @@ import type {
   backupSchema,
   backupSettingsSchema,
   baseEntitySchema,
+  gapFieldsSchema,
+  gapSchema,
+  mistakeFieldsSchema,
+  mistakeSchema,
   pinSchema,
   resumeFileBackupSchema,
   resumeSchema,
+  reviewQuestionSchema,
   settingsSchema,
   statusChangeSchema,
+  studyLinkSchema,
   taskFieldsSchema,
   taskSchema,
+  topicSchema,
+  trackFieldsSchema,
+  trackSchema,
 } from './schemas';
 
 export type BaseEntity = z.infer<typeof baseEntitySchema>;
@@ -26,6 +35,16 @@ export type TaskFields = z.infer<typeof taskFieldsSchema>;
 
 export type Resume = z.infer<typeof resumeSchema>;
 export type ResumeFileBackup = z.infer<typeof resumeFileBackupSchema>;
+
+export type Track = z.infer<typeof trackSchema>;
+export type TrackFields = z.infer<typeof trackFieldsSchema>;
+export type Topic = z.infer<typeof topicSchema>;
+export type StudyLink = z.infer<typeof studyLinkSchema>;
+export type ReviewQuestion = z.infer<typeof reviewQuestionSchema>;
+export type Mistake = z.infer<typeof mistakeSchema>;
+export type MistakeFields = z.infer<typeof mistakeFieldsSchema>;
+export type Gap = z.infer<typeof gapSchema>;
+export type GapFields = z.infer<typeof gapFieldsSchema>;
 
 export type PinHash = z.infer<typeof pinSchema>;
 export type Settings = z.infer<typeof settingsSchema>;

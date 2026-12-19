@@ -2,9 +2,13 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   DEFAULT_SETTINGS,
   type Application,
+  type Gap,
+  type Mistake,
   type Resume,
   type Settings,
   type Task,
+  type Topic,
+  type Track,
 } from '../domain/types';
 import type { DataStore } from '../storage';
 import { DataContext } from './contexts';
@@ -16,6 +20,10 @@ export function DataProvider({ store, children }: { store: DataStore; children: 
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [resumes, setResumes] = useState<Resume[] | null>(null);
+  const [tracks, setTracks] = useState<Track[] | null>(null);
+  const [topics, setTopics] = useState<Topic[] | null>(null);
+  const [mistakes, setMistakes] = useState<Mistake[] | null>(null);
+  const [gaps, setGaps] = useState<Gap[] | null>(null);
 
   useEffect(() => {
     const stops = [
@@ -23,21 +31,29 @@ export function DataProvider({ store, children }: { store: DataStore; children: 
       store.tasks.watch(setTasks),
       store.settings.watch(setSettings),
       store.resumes.watch(setResumes),
+      store.tracks.watch(setTracks),
+      store.topics.watch(setTopics),
+      store.mistakes.watch(setMistakes),
+      store.gaps.watch(setGaps),
     ];
     return () => stops.forEach((stop) => stop());
   }, [store]);
 
-  const value = useMemo(
-    () => ({
+  const value = useMemo(() => {
+    const lists = [applications, tasks, resumes, tracks, topics, mistakes, gaps];
+    return {
       store,
       applications: applications ?? [],
       tasks: tasks ?? [],
       resumes: resumes ?? [],
+      tracks: tracks ?? [],
+      topics: topics ?? [],
+      mistakes: mistakes ?? [],
+      gaps: gaps ?? [],
       settings: settings ?? INITIAL_SETTINGS,
-      ready: applications !== null && tasks !== null && settings !== null && resumes !== null,
-    }),
-    [store, applications, tasks, settings, resumes],
-  );
+      ready: settings !== null && lists.every((list) => list !== null),
+    };
+  }, [store, applications, tasks, settings, resumes, tracks, topics, mistakes, gaps]);
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }
