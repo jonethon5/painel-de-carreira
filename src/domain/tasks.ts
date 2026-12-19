@@ -1,3 +1,4 @@
+import { normalizeSearch } from './applications';
 import { addDaysToLocalDate, daysBetween } from './dates';
 import type { TaskStatus } from './enums';
 import { taskFieldsSchema } from './schemas';
@@ -94,4 +95,78 @@ export function parseTags(input: string): string[] {
     if (tags.length === 20) break;
   }
   return tags;
+}
+
+/** Resultado de mudar o status: o que gravar na tarefa e, se for o caso, a próxima ocorrência. */
+export interface TaskStatusChange {
+  patch: EntityPatch<Task>;
+  next: NewEntity<Task> | null;
+}
+
+/**
+ * Mudança de status completa. Ao concluir uma tarefa recorrente, já devolve a
+ * próxima ocorrência para ser criada (uma vez só: reabrir e concluir de novo não duplica).
+ */
+export function planTaskStatusChange(
+  task: Task,
+  to: TaskStatus,
+  now: Date,
+  today: string,
+): TaskStatusChange {
+  const patch = taskStatusPatch(task, to, now);
+  const next = to === 'done' && task.status !== 'done' ? nextOccurrence(task, today) : null;
+  return { patch, next };
+}
+
+/** Dias que uma tarefa concluída continua visível no quadro. */
+export const DONE_VISIBLE_DAYS = 7;
+
+/**
+ * No quadro, a coluna "Feito" mostra só o que foi concluído nos últimos dias,
+ * para não crescer sem fim com as tarefas diárias. A lista mostra tudo.
+ */
+export function visibleOnBoard(task: Task, now: Date): boolean {
+  if (task.status !== 'done' || !task.completedAt) return true;
+  const limit = now.getTime() - DONE_VISIBLE_DAYS * 86_400_000;
+  return new Date(task.completedAt).getTime() >= limit;
+}
+
+/** Texto que a busca considera. */
+export function taskSearchText(task: Task): string {
+  return [task.title, task.description, ...task.tags].filter(Boolean).join(' ');
+}
+
+export interface TaskFilters {
+  query: string;
+  categories: string[];
+  statuses: string[];
+}
+
+export function filterTasks(tasks: Task[], filters: TaskFilters): Task[] {
+  const query = normalizeSearch(filters.query);
+  return tasks.filter((task) => {
+    if (filters.categories.length && !filters.categories.includes(task.category)) return false;
+    if (filters.statuses.length && !filters.statuses.includes(task.status)) return false;
+    if (query && !normalizeSearch(taskSearchText(task)).includes(query)) return false;
+    return true;
+  });
+}
+
+/** Chave de ordenação pela entrega: sem data vai para o fim. */
+export function taskDueKey(task: Pick<Task, 'dueDate' | 'dueTime'>): string {
+  return task.dueDate ? `${task.dueDate}${task.dueTime ?? '23:59'}` : '9999';
+}
+
+/**
+ * Ordem padrão: pendentes pela entrega mais próxima; concluídas no fim,
+ * das mais recentes para as mais antigas.
+ */
+export function sortTasks(tasks: Task[]): Task[] {
+  return [...tasks].sort((a, b) => {
+    const doneA = a.status === 'done';
+    const doneB = b.status === 'done';
+    if (doneA !== doneB) return doneA ? 1 : -1;
+    if (doneA) return (b.completedAt ?? '').localeCompare(a.completedAt ?? '');
+    return taskDueKey(a).localeCompare(taskDueKey(b)) || b.updatedAt.localeCompare(a.updatedAt);
+  });
 }

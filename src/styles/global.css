@@ -1838,3 +1838,45 @@ dialog.palette::backdrop {
   user-select: none;
   -webkit-touch-callout: none;
 }
+
+/* Tarefas */
+.card[data-done] .card-title,
+.table tr[data-done] .company {
+  color: var(--text-3);
+  text-decoration: line-through;
+  text-decoration-color: var(--text-3);
+}
+
+.table .desc {
+  display: -webkit-box;
+  max-width: 420px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.board-note {
+  margin-top: 12px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

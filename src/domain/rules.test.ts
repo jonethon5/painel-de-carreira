@@ -8,7 +8,17 @@ import {
   reachedInterview,
 } from './applications';
 import { mergeById } from './merge';
-import { newTask, nextOccurrence, parseTags, reviewTask, taskStatusPatch } from './tasks';
+import {
+  filterTasks,
+  newTask,
+  nextOccurrence,
+  parseTags,
+  planTaskStatusChange,
+  reviewTask,
+  sortTasks,
+  taskStatusPatch,
+  visibleOnBoard,
+} from './tasks';
 
 const NOW = at('2026-12-19T10:00:00');
 
@@ -164,5 +174,64 @@ describe('mesclar por id', () => {
       .map((t) => t.title)
       .sort();
     expect(titles).toEqual(['backup novo', 'local novo', 'só no backup']);
+  });
+});
+
+describe('tarefas: mudança de status, quadro, filtro e ordem', () => {
+  const now = at('2026-12-19T10:00:00');
+
+  it('concluir tarefa recorrente devolve a próxima ocorrência', () => {
+    const task = makeTask({ recurrence: 'weekly', dueDate: '2026-12-19' });
+    const { patch, next } = planTaskStatusChange(task, 'done', now, '2026-12-19');
+    expect(patch.status).toBe('done');
+    expect(patch.completedAt).toBe(now.toISOString());
+    expect(next?.dueDate).toBe('2026-12-26');
+    expect(next?.status).toBe('todo');
+  });
+
+  it('não gera próxima ao concluir tarefa simples, ao reabrir ou se já gerou', () => {
+    expect(planTaskStatusChange(makeTask(), 'done', now, '2026-12-19').next).toBeNull();
+    const done = makeTask({ recurrence: 'daily', dueDate: '2026-12-19', status: 'done' });
+    expect(planTaskStatusChange(done, 'todo', now, '2026-12-19').next).toBeNull();
+    const generated = makeTask({
+      recurrence: 'daily',
+      dueDate: '2026-12-19',
+      nextOccurrenceId: 'x',
+    });
+    expect(planTaskStatusChange(generated, 'done', now, '2026-12-19').next).toBeNull();
+  });
+
+  it('o quadro esconde concluídas há mais de 7 dias', () => {
+    expect(visibleOnBoard(makeTask(), now)).toBe(true);
+    const recent = makeTask({
+      status: 'done',
+      completedAt: at('2026-12-13T10:00:00').toISOString(),
+    });
+    const old = makeTask({ status: 'done', completedAt: at('2026-12-11T10:00:00').toISOString() });
+    expect(visibleOnBoard(recent, now)).toBe(true);
+    expect(visibleOnBoard(old, now)).toBe(false);
+  });
+
+  it('filtra por texto sem acento, tags, categoria e status', () => {
+    const tasks = [
+      makeTask({ title: 'Exercícios de laço', tags: ['java'], category: 'exercise' }),
+      makeTask({ title: 'Ler sobre SQL', category: 'study', status: 'done' }),
+    ];
+    const base = { query: '', categories: [], statuses: [] };
+    expect(filterTasks(tasks, { ...base, query: 'exercicios' })).toHaveLength(1);
+    expect(filterTasks(tasks, { ...base, query: 'JAVA' })).toHaveLength(1);
+    expect(filterTasks(tasks, { ...base, categories: ['study'] })[0]?.title).toBe('Ler sobre SQL');
+    expect(filterTasks(tasks, { ...base, statuses: ['todo', 'doing'] })).toHaveLength(1);
+  });
+
+  it('ordena pendentes pela entrega, sem data depois e concluídas no fim', () => {
+    const sorted = sortTasks([
+      makeTask({ title: 'feita', status: 'done', completedAt: '2026-12-18T10:00:00.000Z' }),
+      makeTask({ title: 'sem data' }),
+      makeTask({ title: 'sexta', dueDate: '2026-12-25' }),
+      makeTask({ title: 'hoje cedo', dueDate: '2026-12-19', dueTime: '08:00' }),
+      makeTask({ title: 'hoje', dueDate: '2026-12-19' }),
+    ]);
+    expect(sorted.map((t) => t.title)).toEqual(['hoje cedo', 'hoje', 'sexta', 'sem data', 'feita']);
   });
 });
