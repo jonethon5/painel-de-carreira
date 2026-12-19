@@ -5,6 +5,12 @@ import { ResumesPage } from '../features/resumes/ResumesPage';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { TasksPage } from '../features/tasks/TasksPage';
+import { GapsPage } from '../features/learning/GapsPage';
+import { LearningPage } from '../features/learning/LearningPage';
+import { MistakesPage } from '../features/learning/MistakesPage';
+import { ReviewPage } from '../features/learning/ReviewPage';
+import { TopicPage } from '../features/learning/TopicPage';
+import { TrackPage } from '../features/learning/TrackPage';
 import { Layout } from './Layout';
 
 export function AppRoutes() {
@@ -15,6 +21,12 @@ export function AppRoutes() {
         <Route path="candidaturas" element={<ApplicationsPage />} />
         <Route path="curriculos" element={<ResumesPage />} />
         <Route path="tarefas" element={<TasksPage />} />
+        <Route path="aprendizado" element={<LearningPage />} />
+        <Route path="aprendizado/trilha/:trackId" element={<TrackPage />} />
+        <Route path="aprendizado/topico/:topicId" element={<TopicPage />} />
+        <Route path="aprendizado/revisao" element={<ReviewPage />} />
+        <Route path="aprendizado/lacunas" element={<GapsPage />} />
+        <Route path="aprendizado/erros" element={<MistakesPage />} />
         <Route path="calendario" element={<CalendarPage />} />
         <Route path="ajustes" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

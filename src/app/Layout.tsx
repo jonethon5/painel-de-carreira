@@ -2,6 +2,7 @@ import {
   Briefcase,
   CalendarDays,
   ChevronRight,
+  GraduationCap,
   HardDrive,
   Home,
   ListChecks,
@@ -20,10 +21,12 @@ import { LayoutContext } from './layoutContext';
 import { getThemePreference, setThemePreference, type ThemePreference } from './theme';
 import { useToday } from './useNow';
 import { collectAlerts } from '../domain/alerts';
+import { dueTopics } from '../domain/learning';
 
 interface SubItem {
   label: string;
   to: string;
+  badge?: number;
 }
 
 interface NavEntry {
@@ -59,14 +62,15 @@ function isActive(location: { pathname: string }, to: string): boolean {
 }
 
 export function Layout() {
-  const { applications, tasks } = useData();
-  const { now } = useToday();
+  const { applications, tasks, topics } = useData();
+  const { now, today } = useToday();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [theme, setTheme] = useState<ThemePreference>(getThemePreference);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({
     '/candidaturas': true,
+    '/aprendizado': true,
   });
 
   // Ctrl+K / Cmd+K abre a busca em qualquer tela.
@@ -99,6 +103,20 @@ export function Layout() {
       to: '/tarefas',
       icon: ListChecks,
       badge: tasks.filter((t) => t.status !== 'done').length || undefined,
+    },
+    {
+      label: 'Aprendizado',
+      to: '/aprendizado',
+      icon: GraduationCap,
+      children: [
+        {
+          label: 'Revisão de hoje',
+          to: '/aprendizado/revisao',
+          badge: dueTopics(topics, today).length || undefined,
+        },
+        { label: 'Lacunas', to: '/aprendizado/lacunas' },
+        { label: 'Diário de erros', to: '/aprendizado/erros' },
+      ],
     },
     { label: 'Calendário', to: '/calendario', icon: CalendarDays },
   ];
@@ -193,6 +211,9 @@ export function Layout() {
                             aria-current={childActive ? 'page' : undefined}
                           >
                             <span className="label">{child.label}</span>
+                            {child.badge !== undefined && (
+                              <span className="badge">{child.badge}</span>
+                            )}
                           </Link>
                         );
                       })}

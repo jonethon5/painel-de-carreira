@@ -1,9 +1,11 @@
 import {
   Briefcase,
   CalendarDays,
+  GraduationCap,
   Home,
   ListChecks,
   Plus,
+  Repeat,
   Search,
   Settings,
   type LucideIcon,
@@ -12,7 +14,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useData } from '../../app/contexts';
 import { normalizeSearch } from '../../domain/applications';
-import { APPLICATION_STATUS_LABELS, TASK_STATUS_LABELS } from '../../domain/enums';
+import {
+  APPLICATION_STATUS_LABELS,
+  TASK_STATUS_LABELS,
+  TOPIC_STATUS_LABELS,
+} from '../../domain/enums';
 
 interface Result {
   id: string;
@@ -35,17 +41,31 @@ const ACTIONS: Result[] = [
   { id: 'g-home', group: 'Ir para', title: 'Início', icon: Home, to: '/' },
   { id: 'g-apps', group: 'Ir para', title: 'Candidaturas', icon: Briefcase, to: '/candidaturas' },
   { id: 'g-tasks', group: 'Ir para', title: 'Tarefas', icon: ListChecks, to: '/tarefas' },
+  {
+    id: 'g-learn',
+    group: 'Ir para',
+    title: 'Aprendizado',
+    icon: GraduationCap,
+    to: '/aprendizado',
+  },
+  {
+    id: 'g-review',
+    group: 'Ir para',
+    title: 'Revisão de hoje',
+    icon: Repeat,
+    to: '/aprendizado/revisao',
+  },
   { id: 'g-cal', group: 'Ir para', title: 'Calendário', icon: CalendarDays, to: '/calendario' },
   { id: 'g-settings', group: 'Ir para', title: 'Ajustes e backup', icon: Settings, to: '/ajustes' },
 ];
 
 const MAX_PER_GROUP = 8;
 
-/** Busca global (Ctrl+K): candidaturas, tarefas, ações e páginas. */
+/** Busca global (Ctrl+K): candidaturas, tarefas, tópicos de estudo, ações e páginas. */
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const { applications, tasks } = useData();
+  const { applications, tasks, topics, tracks } = useData();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
@@ -85,8 +105,20 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         icon: ListChecks,
         to: `/tarefas?abrir=${t.id}`,
       }));
-    return [...apps, ...found, ...actions];
-  }, [query, applications, tasks]);
+    const trackNames = new Map(tracks.map((t) => [t.id, t.name]));
+    const studied = topics
+      .filter((t) => matches(t.title, t.oneLiner, t.explanation, trackNames.get(t.trackId)))
+      .slice(0, MAX_PER_GROUP)
+      .map<Result>((t) => ({
+        id: `topic-${t.id}`,
+        group: 'Aprendizado',
+        title: t.title,
+        hint: `${trackNames.get(t.trackId) ?? ''} · ${TOPIC_STATUS_LABELS[t.status]}`,
+        icon: GraduationCap,
+        to: `/aprendizado/topico/${t.id}`,
+      }));
+    return [...apps, ...found, ...studied, ...actions];
+  }, [query, applications, tasks, topics, tracks]);
 
   const close = () => {
     setQuery('');

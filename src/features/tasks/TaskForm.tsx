@@ -55,6 +55,7 @@ function toFields(state: TaskFormState, task: Task | undefined): unknown {
     completedAt: task?.completedAt,
     reviewOf: task?.reviewOf,
     nextOccurrenceId: task?.nextOccurrenceId,
+    topicId: task?.topicId,
   };
 }
 

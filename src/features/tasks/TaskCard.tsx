@@ -1,5 +1,7 @@
-import { CalendarClock, Repeat } from 'lucide-react';
+import { CalendarClock, GraduationCap, Repeat } from 'lucide-react';
 import type { CSSProperties } from 'react';
+import { Link } from 'react-router-dom';
+import { useData } from '../../app/contexts';
 import { Menu } from '../../components/Menu';
 import { StatusIcon } from '../../components/StatusIcon';
 import { formatDeadline } from '../../domain/dates';
@@ -83,6 +85,24 @@ export function RecurrenceChip({ task }: { task: Task }) {
   );
 }
 
+/** Link para o tópico de estudo que gerou a tarefa. */
+export function TopicChip({ task }: { task: Task }) {
+  const { topics } = useData();
+  const topic = task.topicId ? topics.find((t) => t.id === task.topicId) : undefined;
+  if (!topic) return null;
+  return (
+    <Link
+      to={`/aprendizado/topico/${topic.id}`}
+      className="chip chip-link"
+      title={`Abrir o tópico ${topic.title}`}
+      onClick={(e) => e.stopPropagation()}
+    >
+      <GraduationCap size={12} aria-hidden />
+      {topic.title}
+    </Link>
+  );
+}
+
 export function TaskCard(props: TaskViewProps) {
   const { task, onOpen } = props;
   return (
@@ -100,8 +120,9 @@ export function TaskCard(props: TaskViewProps) {
         </span>
       </div>
       <h3 className="card-title">{task.title}</h3>
-      {(task.tags.length > 0 || task.recurrence !== 'none') && (
+      {(task.tags.length > 0 || task.recurrence !== 'none' || task.topicId) && (
         <div className="card-meta">
+          <TopicChip task={task} />
           <RecurrenceChip task={task} />
           {task.tags.map((tag) => (
             <span key={tag} className="chip">
