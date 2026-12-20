@@ -5540,3 +5540,27 @@ dialog.palette::backdrop {
   border-style: solid;
   color: var(--text);
 }
+
+/* ---------- Exercícios extras do tópico ---------- */
+
+.extra-exercise {
+  display: grid;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.extra-exercise-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.extra-exercise-head .lesson-sub {
+  margin: 0;
+}
+
+.extra-exercise-add {
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}

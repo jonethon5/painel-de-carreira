@@ -33,10 +33,12 @@ import {
   materialPrompt,
   reviewStepLabel,
   solutionCheckPrompt,
+  solvedAnyAlone,
 } from '../../domain/learning';
 import { REVIEW_STEPS, reviewQuestionSchema, studyLinkSchema } from '../../domain/schemas';
 import type { EntityPatch, Mistake, Topic, Track } from '../../domain/types';
 import { AutoField } from './AutoField';
+import { ExtraExercises } from './ExtraExercises';
 import { MaterialsList } from './MaterialsList';
 import { MistakeForm } from './MistakeForm';
 import { StudySources } from './StudySources';
@@ -185,8 +187,9 @@ function TopicLesson({ topic, track }: { topic: Topic; track: Track | undefined 
               </button>
               <StudyTimer />
             </div>
+            {(topic.exercises?.length ?? 0) > 0 && <h3 className="lesson-sub">Exercício 1</h3>}
             <AutoField
-              label="Exercício"
+              label="Enunciado"
               value={topic.exercise}
               onSave={(exercise) => save({ exercise })}
               rows={3}
@@ -219,6 +222,12 @@ function TopicLesson({ topic, track }: { topic: Topic; track: Track | undefined 
                 Copiar pedido para conferir a solução
               </button>
             </div>
+            <ExtraExercises
+              topic={topic}
+              track={track}
+              save={save}
+              copyPrompt={(text) => void actions.copyPrompt(text)}
+            />
           </section>
 
           <section className="lesson-section">
@@ -396,7 +405,7 @@ function TopicLesson({ topic, track }: { topic: Topic; track: Track | undefined 
               {[
                 ['Explicação escrita', Boolean(topic.explanation?.trim())],
                 ['Explicou sem olhar', topic.explainedAlone],
-                ['Exercício sem ajuda', topic.solvedAlone],
+                ['Exercício sem ajuda', solvedAnyAlone(topic)],
               ].map(([label, done]) => (
                 <li key={String(label)} data-done={done || undefined}>
                   {done ? <Check size={13} aria-hidden /> : <X size={13} aria-hidden />}

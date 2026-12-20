@@ -34,20 +34,29 @@ export function nextOrder(items: readonly { order: number }[]): number {
   return items.reduce((max, item) => Math.max(max, item.order + 1), 0);
 }
 
+type MasteryFields = Pick<Topic, 'explanation' | 'explainedAlone' | 'solvedAlone' | 'exercises'>;
+
+/** Resolveu sem ajuda o primeiro exercício ou algum dos outros. */
+export function solvedAnyAlone(topic: Pick<Topic, 'solvedAlone' | 'exercises'>): boolean {
+  return topic.solvedAlone || (topic.exercises ?? []).some((e) => e.solvedAlone);
+}
+
+/** Quantos exercícios o tópico tem com alguma solução escrita. */
+export function exercisesAttempted(topic: Pick<Topic, 'attempt' | 'exercises'>): number {
+  const extra = (topic.exercises ?? []).filter((e) => e.attempt?.trim()).length;
+  return (topic.attempt?.trim() ? 1 : 0) + extra;
+}
+
 /** O que ainda falta para poder marcar como "Dominado". Vazio = pode. */
-export function masteryBlockers(
-  topic: Pick<Topic, 'explanation' | 'explainedAlone' | 'solvedAlone'>,
-): string[] {
+export function masteryBlockers(topic: MasteryFields): string[] {
   const missing: string[] = [];
   if (!topic.explanation?.trim()) missing.push('Escrever a explicação com as suas palavras');
   if (!topic.explainedAlone) missing.push('Explicar sem olhar');
-  if (!topic.solvedAlone) missing.push('Resolver um exercício sem ajuda');
+  if (!solvedAnyAlone(topic)) missing.push('Resolver um exercício sem ajuda');
   return missing;
 }
 
-export function canMaster(
-  topic: Pick<Topic, 'explanation' | 'explainedAlone' | 'solvedAlone'>,
-): boolean {
+export function canMaster(topic: MasteryFields): boolean {
   return masteryBlockers(topic).length === 0;
 }
 
@@ -178,7 +187,7 @@ export interface CycleStep {
 export function cycleSteps(topic: Topic): CycleStep[] {
   return [
     { key: 'guess', label: 'Palpite', done: Boolean(topic.guess?.trim()) },
-    { key: 'exercise', label: 'Exercício', done: Boolean(topic.attempt?.trim()) },
+    { key: 'exercise', label: 'Exercício', done: exercisesAttempted(topic) > 0 },
     {
       key: 'explanation',
       label: 'Explicação',
@@ -208,6 +217,30 @@ export function exercisePrompt(track: Track | undefined, topic: Topic): string {
   return lines.join('\n');
 }
 
+/**
+ * Pedido para o Claude: mais um exercício, num cenário diferente dos que você já fez.
+ */
+export function nextExercisePrompt(track: Track | undefined, topic: Topic): string {
+  const language = track?.name ?? 'programação';
+  const compare = compareLanguage(track);
+  const done = [topic.exercise, ...(topic.exercises ?? []).map((e) => e.statement)]
+    .map((s) => s?.trim())
+    .filter((s): s is string => Boolean(s));
+  const lines = [`Estou estudando ${language}: ${topic.title}.`];
+  if (compare) lines.push(`Já programo em ${compare}.`);
+  if (done.length > 0) {
+    lines.push('', 'Já fiz estes exercícios:');
+    done.forEach((statement, i) => lines.push(`${i + 1}. ${statement.replace(/\s+/g, ' ')}`));
+  }
+  lines.push(
+    '',
+    'Me passe 1 exercício novo sobre esse tópico, num cenário diferente dos anteriores',
+    '(outro tipo de dado, um caso real de back-end ou um caso de borda). Uns 15 minutos.',
+    'NÃO mostre a solução: quero tentar sozinho primeiro.',
+  );
+  return lines.join('\n');
+}
+
 /** Pedido para o Claude: corrigir a sua explicação, sem reescrever por você. */
 export function explanationCheckPrompt(track: Track | undefined, topic: Topic): string {
   const language = track?.name ?? 'programação';
@@ -222,18 +255,25 @@ export function explanationCheckPrompt(track: Track | undefined, topic: Topic): 
   ].join('\n');
 }
 
-/** Pedido para o Claude: conferir a sua solução do exercício. */
-export function solutionCheckPrompt(track: Track | undefined, topic: Topic): string {
+/** Pedido para o Claude: conferir a sua solução de um exercício (o primeiro, por padrão). */
+export function solutionCheckPrompt(
+  track: Track | undefined,
+  topic: Topic,
+  exercise: { statement?: string; attempt?: string } = {
+    statement: topic.exercise,
+    attempt: topic.attempt,
+  },
+): string {
   const language = track?.name ?? 'programação';
   return [
     `Estou estudando ${language}: ${topic.title}.`,
     '',
     'Exercício:',
-    topic.exercise?.trim() || '(sem enunciado)',
+    exercise.statement?.trim() || '(sem enunciado)',
     '',
     'Minha solução:',
     '```',
-    topic.attempt?.trim() ?? '',
+    exercise.attempt?.trim() ?? '',
     '```',
     '',
     'Diga se está correta e aponte os problemas, mas não me dê a solução pronta.',

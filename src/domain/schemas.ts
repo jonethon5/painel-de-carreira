@@ -137,6 +137,14 @@ export const reviewQuestionSchema = z.object({
   answer: optionalText(3000),
 });
 
+/** Exercício extra do tópico (o primeiro fica nos campos do próprio tópico). */
+export const topicExerciseSchema = z.object({
+  id: z.string().min(1).max(100),
+  statement: optionalText(5000),
+  attempt: optionalText(20000),
+  solvedAlone: z.boolean(),
+});
+
 /** Etapas da revisão espaçada: dias até a próxima revisão. */
 export const REVIEW_STEPS = [1, 3, 7, 21] as const;
 
@@ -151,6 +159,8 @@ export const topicSchema = baseEntitySchema.extend({
   exercise: optionalText(5000),
   attempt: optionalText(20000),
   solvedAlone: z.boolean(),
+  /** Mais exercícios, em cenários diferentes. Registros antigos não têm. */
+  exercises: z.array(topicExerciseSchema).max(30).optional(),
   /** Com as suas palavras, sem olhar. */
   explanation: optionalText(5000),
   explainedAlone: z.boolean(),

@@ -6,13 +6,17 @@ import {
   dueTopics,
   explanationCheckPrompt,
   exercisePrompt,
+  exercisesAttempted,
   masteryBlockers,
   materialPrompt,
   newTopic,
+  nextExercisePrompt,
   nextOrder,
   openStudyTask,
   reviewForecast,
   reviewOutcome,
+  solutionCheckPrompt,
+  solvedAnyAlone,
   studyAgenda,
   topicEditPatch,
   topicStatusPatch,
@@ -246,5 +250,65 @@ describe('reviewForecast', () => {
       { date: '2026-12-22', count: 0 },
       { date: '2026-12-23', count: 0 },
     ]);
+  });
+});
+
+describe('aprendizado: vários exercícios no mesmo tópico', () => {
+  const extra = (statement: string, attempt?: string, solvedAlone = false) => ({
+    id: statement,
+    statement,
+    attempt,
+    solvedAlone,
+  });
+
+  it('um exercício extra resolvido sem ajuda libera o Dominado', () => {
+    const topic = makeTopic({
+      ...ready,
+      solvedAlone: false,
+      exercises: [extra('somar pares'), extra('filtrar nomes', 'for (...)', true)],
+    });
+    expect(solvedAnyAlone(topic)).toBe(true);
+    expect(masteryBlockers(topic)).toEqual([]);
+    expect(canMaster(topic)).toBe(true);
+  });
+
+  it('extras sem "Resolvi sem ajuda" não liberam', () => {
+    const topic = makeTopic({ ...ready, solvedAlone: false, exercises: [extra('a', 'x')] });
+    expect(canMaster(topic)).toBe(false);
+  });
+
+  it('conta as soluções escritas e marca o passo Exercício no ciclo', () => {
+    const topic = makeTopic({ exercises: [extra('a', 'código'), extra('b', '  ')] });
+    expect(exercisesAttempted(topic)).toBe(1);
+    expect(cycleSteps(topic).find((s) => s.key === 'exercise')?.done).toBe(true);
+    expect(exercisesAttempted(makeTopic({ attempt: 'x', exercises: [extra('a', 'y')] }))).toBe(2);
+  });
+
+  it('pedido de outro exercício lista os anteriores e pede cenário diferente', () => {
+    const topic = makeTopic({
+      title: 'for-each',
+      exercise: 'Somar os números\nde uma lista',
+      exercises: [extra('Contar nomes com A'), extra('   ')],
+    });
+    const prompt = nextExercisePrompt(java, topic);
+    expect(prompt).toContain('Estou estudando Java: for-each.');
+    expect(prompt).toContain('1. Somar os números de uma lista');
+    expect(prompt).toContain('2. Contar nomes com A');
+    expect(prompt).not.toContain('3.');
+    expect(prompt).toContain('cenário diferente');
+    expect(prompt).toContain('NÃO mostre a solução');
+  });
+
+  it('pedido de outro exercício sem nenhum anterior não mostra a lista', () => {
+    expect(nextExercisePrompt(java, makeTopic())).not.toContain('Já fiz');
+  });
+
+  it('confere a solução do exercício escolhido', () => {
+    const topic = makeTopic({ exercise: 'primeiro', attempt: 'um' });
+    const prompt = solutionCheckPrompt(java, topic, extra('segundo', 'dois'));
+    expect(prompt).toContain('segundo');
+    expect(prompt).toContain('dois');
+    expect(prompt).not.toContain('primeiro');
+    expect(solutionCheckPrompt(java, topic)).toContain('primeiro');
   });
 });

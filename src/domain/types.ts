@@ -27,6 +27,7 @@ import type {
   studyLinkSchema,
   taskFieldsSchema,
   taskSchema,
+  topicExerciseSchema,
   topicSchema,
   trackFieldsSchema,
   trackSchema,
@@ -51,6 +52,7 @@ export type Track = z.infer<typeof trackSchema>;
 export type TrackFields = z.infer<typeof trackFieldsSchema>;
 export type Topic = z.infer<typeof topicSchema>;
 export type StudyLink = z.infer<typeof studyLinkSchema>;
+export type TopicExercise = z.infer<typeof topicExerciseSchema>;
 export type ReviewQuestion = z.infer<typeof reviewQuestionSchema>;
 export type Mistake = z.infer<typeof mistakeSchema>;
 export type MistakeFields = z.infer<typeof mistakeFieldsSchema>;
