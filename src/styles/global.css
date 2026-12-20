@@ -5451,3 +5451,34 @@ dialog.palette::backdrop {
     max-height: 420px;
   }
 }
+
+/* ---------- Ajustes: meta diária ---------- */
+
+.goal-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+}
+
+.goal-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.goal-field .input {
+  width: 64px;
+  text-align: right;
+}
+
+.goal-presets {
+  display: flex;
+  gap: 4px;
+}
+
+.goal-presets .btn[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}

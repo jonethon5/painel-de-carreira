@@ -7,6 +7,7 @@ import { BackupCard } from '../backup/BackupCard';
 import { toLocalDate } from '../../domain/dates';
 import { buildDemoPlan } from '../../domain/demo';
 import { loadDemoData } from '../../storage/demo';
+import { GoalCard } from './GoalCard';
 
 export function SettingsPage() {
   const data = useData();
@@ -22,6 +23,8 @@ export function SettingsPage() {
     data.topics,
     data.mistakes,
     data.gaps,
+    data.disciplines,
+    data.assessments,
   ].some((list) => list.some((item) => item.isDemo));
 
   const load = async () => {
@@ -59,6 +62,7 @@ export function SettingsPage() {
     <>
       <Topbar crumbs={[{ label: 'Ajustes', icon: <Settings size={14} aria-hidden /> }]} />
       <div className="content content-narrow settings">
+        <GoalCard />
         <BackupCard />
         <AlertsCard />
         <section className="settings-card">
@@ -83,7 +87,7 @@ export function SettingsPage() {
             </button>
           )}
         </section>
-        <p className="muted">PIN e meta diária chegam nas próximas etapas.</p>
+        <p className="muted">O PIN para proteger o app chega na próxima etapa.</p>
       </div>
     </>
   );
