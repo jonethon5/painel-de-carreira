@@ -1,11 +1,16 @@
 import {
+  Award,
   Briefcase,
+  CalendarCheck,
   ClipboardCopy,
   Flame,
+  GraduationCap,
   Home,
   ListChecks,
+  ListTodo,
   MessagesSquare,
   Repeat,
+  School,
   Target,
 } from 'lucide-react';
 import { useMemo } from 'react';
@@ -29,9 +34,11 @@ import {
   resolvePeriod,
   todayTasks,
 } from '../../domain/dashboard';
+import { deadlineTone, timeLeftLabel } from '../../domain/college';
 import { formatDeadline } from '../../domain/dates';
 import { closeReasonBreakdown, studyRecommendations } from '../../domain/insights';
 import { dueTopics } from '../../domain/learning';
+import { collegeSnapshot, learningSnapshot, submissionsInPeriod } from '../../domain/overview';
 import { DEADLINE_KIND_LABELS, deadlineHref } from '../alerts/deadlineLinks';
 import { ApplicationsChart } from './ApplicationsChart';
 import { CloseReasonsCard } from './CloseReasonsCard';
@@ -102,6 +109,15 @@ export function DashboardPage() {
   const trackById = useMemo(() => new Map(tracks.map((t) => [t.id, t])), [tracks]);
   const day = todayTasks(tasks, today);
   const reviews = dueTopics(topics, today).length;
+  const college = useMemo(
+    () => collegeSnapshot(disciplines, assessments, now),
+    [disciplines, assessments, now],
+  );
+  const learning = learningSnapshot(topics);
+  const submitted = submissionsInPeriod(assessments, period);
+  const hasCollege = disciplines.length > 0;
+  const tasksLeftToday = day.total - day.done;
+  const nextCollege = college.next;
   const goal = settings.dailyGoal;
   const totals = periodTotals(chartDays, goal);
   const phrase = periodPhrase(period);
@@ -148,10 +164,12 @@ export function DashboardPage() {
           <div className="dash-toolbar dash-toolbar-top">
             <PeriodPicker period={period} today={today} onChange={setPeriod} />
             <span className="muted">
-              Vale para a página toda, menos Em andamento, Prazos e Estudar agora.
+              Vale para a primeira fileira e os gráficos. A fileira Agora, os Prazos e o Estudar
+              agora mostram o momento atual.
             </span>
           </div>
 
+          <h2 className="tiles-heading">No período</h2>
           <div className="tiles">
             <Tile
               to="/candidaturas"
@@ -190,32 +208,89 @@ export function DashboardPage() {
               label={`${funnel.interviews === 1 ? 'chegou' : 'chegaram'} a entrevista · ${funnel.interviewRate}% das enviadas`}
             />
             <Tile
-              to="/candidaturas"
-              icon={<Briefcase size={16} aria-hidden />}
-              value={current.active}
-              label="em andamento agora"
-            />
-            <Tile
               to="/tarefas"
               icon={<ListChecks size={16} aria-hidden />}
               value={totals.tasksDone}
+              label={`tarefas feitas ${phrase}`}
+            />
+            <Tile
+              to="/aprendizado/revisao"
+              icon={<Repeat size={16} aria-hidden />}
+              value={totals.reviews}
+              label={`revisões feitas ${phrase}`}
+            />
+            {hasCollege && (
+              <Tile
+                to="/faculdade"
+                icon={<CalendarCheck size={16} aria-hidden />}
+                value={submitted}
+                label={`${submitted === 1 ? 'entrega' : 'entregas'} na faculdade ${phrase}`}
+              />
+            )}
+          </div>
+
+          <h2 className="tiles-heading">Agora</h2>
+          <div className="tiles">
+            <Tile
+              to="/candidaturas"
+              icon={<Briefcase size={16} aria-hidden />}
+              value={current.active}
+              label="candidaturas em andamento"
+            />
+            <Tile
+              to="/tarefas"
+              icon={<ListTodo size={16} aria-hidden />}
+              value={tasksLeftToday}
               label={
                 day.overdue > 0
-                  ? `tarefas feitas ${phrase} · ${day.overdue} atrasada${day.overdue === 1 ? '' : 's'}`
-                  : `tarefas feitas ${phrase}`
+                  ? `tarefas para hoje · ${day.overdue} atrasada${day.overdue === 1 ? '' : 's'}`
+                  : `tarefas para hoje${day.done > 0 ? ` · ${day.done} já feita${day.done === 1 ? '' : 's'}` : ''}`
               }
               highlight={day.overdue > 0}
             />
             <Tile
               to="/aprendizado/revisao"
               icon={<Repeat size={16} aria-hidden />}
-              value={totals.reviews}
-              label={
-                reviews > 0
-                  ? `revisões feitas ${phrase} · ${reviews} para hoje`
-                  : `revisões feitas ${phrase}`
-              }
+              value={reviews}
+              label={reviews === 1 ? 'revisão para hoje' : 'revisões para hoje'}
               highlight={reviews > 0}
+            />
+            {hasCollege && (
+              <Tile
+                to={nextCollege ? `/faculdade/${nextCollege.discipline.id}` : '/faculdade'}
+                icon={<School size={16} aria-hidden />}
+                value={college.pending}
+                label={
+                  nextCollege
+                    ? `${college.pending === 1 ? 'pendência' : 'pendências'} na faculdade · ${nextCollege.assessment.title} ${timeLeftLabel(nextCollege.assessment, now)}`
+                    : 'pendências na faculdade'
+                }
+                highlight={
+                  nextCollege !== undefined && deadlineTone(nextCollege.closes, now) === 'critical'
+                }
+              />
+            )}
+            {hasCollege && (
+              <Tile
+                to="/faculdade"
+                icon={<Award size={16} aria-hidden />}
+                value={
+                  college.average === null
+                    ? '—'
+                    : college.average.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
+                }
+                label={
+                  college.engagement !== null
+                    ? `média parcial na faculdade · aulas ${college.engagement}%`
+                    : 'média parcial na faculdade'
+                }
+              />
+            )}
+            <Tile
+              to="/aprendizado"
+              icon={<GraduationCap size={16} aria-hidden />}
+              value={`${learning.percent}%`}
+              label={`do aprendizado dominado · ${learning.mastered} de ${learning.topics} tópicos`}
             />
           </div>
 
@@ -253,12 +328,19 @@ export function DashboardPage() {
             </div>
 
             <div className="dash-side">
-              <section>
-                <h2 className="section-title">Prazos</h2>
+              <section className="dash-side-card">
+                <h2 className="dash-card-title">
+                  Prazos
+                  <span className="muted">
+                    {deadlines.length > 0
+                      ? `${deadlines.length} · atrasados e próximos 7 dias`
+                      : ''}
+                  </span>
+                </h2>
                 {deadlines.length === 0 ? (
                   <p className="agenda-empty">Nenhum prazo nos próximos 7 dias.</p>
                 ) : (
-                  <ul className="agenda">
+                  <ul className="agenda dash-side-scroll">
                     {deadlines.map((item) => {
                       const late = item.at.getTime() < now.getTime();
                       return (

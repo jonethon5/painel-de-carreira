@@ -11,15 +11,18 @@ interface StudyNowCardProps {
 /** Sugestões de estudo pelas suas dificuldades (revisões, erros e lacunas). */
 export function StudyNowCard({ items, tracks }: StudyNowCardProps) {
   return (
-    <section>
-      <h2 className="section-title">O que estudar agora</h2>
+    <section className="dash-side-card">
+      <h2 className="dash-card-title">
+        O que estudar agora
+        {items.length > 0 && <span className="muted">{items.length} sugestões</span>}
+      </h2>
       {items.length === 0 ? (
         <p className="agenda-empty">
           <Sparkles size={14} aria-hidden /> Sem pendências: nenhuma revisão atrasada, erro repetido
           ou lacuna aberta.
         </p>
       ) : (
-        <ul className="agenda study-now">
+        <ul className="agenda study-now dash-side-scroll">
           {items.map((item) => {
             const track = item.trackId ? tracks.get(item.trackId) : undefined;
             return (

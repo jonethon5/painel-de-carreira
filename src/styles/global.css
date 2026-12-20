@@ -5370,3 +5370,84 @@ dialog.palette::backdrop {
     display: none;
   }
 }
+
+/* ---------- Início: fileiras de KPIs e colunas laterais do mesmo tamanho ---------- */
+
+.tiles-heading {
+  margin: 18px 0 8px;
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.dash-toolbar-top + .tiles-heading {
+  margin-top: 4px;
+}
+
+.dash-side-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.dash-side-card .dash-card-title {
+  flex: none;
+  margin-bottom: 10px;
+}
+
+.dash-side-card .agenda {
+  border: 0;
+  border-radius: 0;
+}
+
+.dash-side-card .agenda a {
+  padding-right: 4px;
+  padding-left: 4px;
+}
+
+.dash-side-scroll {
+  flex: 1;
+  min-height: 0;
+  margin-right: -10px;
+  padding-right: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.dash-side-card .agenda-empty {
+  border-style: dashed;
+}
+
+@media (min-width: 1100px) {
+  .dash-grid {
+    align-items: stretch;
+  }
+
+  /*
+   * A coluna da direita não define a altura: ela acompanha a da esquerda e
+   * divide o espaço em duas partes iguais, com rolagem dentro de cada uma.
+   */
+  .dash-side {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 16px;
+    contain: size;
+  }
+}
+
+@media (max-width: 1099px) {
+  .dash-side {
+    gap: 16px;
+  }
+
+  .dash-side-card {
+    max-height: 420px;
+  }
+}
