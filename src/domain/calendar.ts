@@ -7,37 +7,44 @@ import {
   toLocalDate,
   weekDays,
 } from './dates';
+import type { CollegeData } from './alerts';
+import { isRequired } from './college';
 import type { TaskCategory } from './enums';
 import type { Application, Task } from './types';
 
 export type CalendarView = 'mes' | 'semana';
 
-/** Um item no calendário: prazo de candidatura ou tarefa com data. */
+/** Cor do item: categoria da tarefa, 'application' para vagas e 'college' para a faculdade. */
+export type CalendarColor = TaskCategory | 'college';
+
+/** Um item no calendário: prazo de candidatura, tarefa com data ou prazo da faculdade. */
 export interface CalendarItem {
-  kind: 'application' | 'task';
+  kind: 'application' | 'task' | 'assessment';
   id: string;
   title: string;
   date: string;
   time?: string;
-  /** Cor no calendário; prazos de candidatura usam 'application'. */
-  category: TaskCategory;
-  /** Tarefa concluída ou candidatura encerrada. */
+  category: CalendarColor;
+  /** Tarefa concluída, candidatura encerrada ou avaliação entregue. */
   done: boolean;
   /** Ainda em aberto e o prazo já passou. */
   late: boolean;
+  /** Disciplina, quando é da faculdade. */
+  disciplineId?: string;
 }
 
 export interface CalendarOptions {
   /** Mostrar tarefas concluídas e candidaturas encerradas. */
   showDone: boolean;
   now: Date;
+  college?: CollegeData;
 }
 
 /** Itens do calendário em ordem: por dia, sem hora antes (dia todo), depois por hora. */
 export function calendarItems(
   applications: Application[],
   tasks: Task[],
-  { showDone, now }: CalendarOptions,
+  { showDone, now, college }: CalendarOptions,
 ): CalendarItem[] {
   const items: CalendarItem[] = [];
   const isLate = (done: boolean, date: string, time?: string) =>
@@ -72,6 +79,27 @@ export function calendarItems(
       done,
       late: isLate(done, task.dueDate, task.dueTime),
     });
+  }
+  if (college) {
+    const names = new Map(college.disciplines.map((d) => [d.id, d.name]));
+    for (const assessment of college.assessments) {
+      const name = names.get(assessment.disciplineId);
+      // 2ª chamada, exame e recuperação só aparecem se você marcou que vai fazer.
+      if (!name || !assessment.closesDate || !isRequired(assessment)) continue;
+      const done = assessment.submittedDate !== undefined;
+      if (done && !showDone) continue;
+      items.push({
+        kind: 'assessment',
+        id: assessment.id,
+        title: `${assessment.title} · ${name}`,
+        date: assessment.closesDate,
+        time: assessment.closesTime,
+        category: 'college',
+        done,
+        late: isLate(done, assessment.closesDate, assessment.closesTime),
+        disciplineId: assessment.disciplineId,
+      });
+    }
   }
   return items.sort(
     (a, b) =>

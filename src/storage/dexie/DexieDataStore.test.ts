@@ -156,6 +156,32 @@ describe('DexieDataStore: currículos e backup', () => {
     expect(await other.gaps.list()).toHaveLength(1);
   });
 
+  it('leva disciplinas, avaliações e o curso no backup', async () => {
+    const store = createStore();
+    await store.settings.update({ college: { course: 'ADS', phase: 'Fase II' } });
+    const discipline = await store.disciplines.create({ name: 'Web', status: 'in_progress' });
+    await store.assessments.create({
+      disciplineId: discipline.id,
+      kind: 'exam',
+      type: 'objective',
+      title: 'Prova Objetiva',
+      call: 'regular',
+      weight: 30,
+      closesDate: '2027-01-18',
+      closesTime: '22:00',
+    });
+
+    const backup = await store.exportBackup(new Date());
+    const other = createStore();
+    await other.importBackup(JSON.parse(JSON.stringify(backup)), 'replace');
+    expect((await other.disciplines.list()).map((d) => d.name)).toEqual(['Web']);
+    expect((await other.assessments.list())[0]).toMatchObject({
+      disciplineId: discipline.id,
+      closesTime: '22:00',
+    });
+    expect((await other.settings.get()).college).toEqual({ course: 'ADS', phase: 'Fase II' });
+  });
+
   it('importação substituir troca tudo de uma vez', async () => {
     const store = createStore();
     await store.tasks.create(taskData);
@@ -179,6 +205,10 @@ describe('dados de exemplo', () => {
     expect(linked.length).toBeGreaterThan(0);
     expect(linked.every((t) => topics.some((tp) => tp.id === t.topicId))).toBe(true);
     expect(await store.applications.list()).not.toHaveLength(0);
+    const disciplines = await store.disciplines.list();
+    const assessments = await store.assessments.list();
+    expect(assessments.length).toBeGreaterThan(0);
+    expect(assessments.every((a) => disciplines.some((d) => d.id === a.disciplineId))).toBe(true);
 
     // Um tópico do usuário criado dentro de uma trilha de exemplo sai junto com ela.
     await store.topics.create(newTopic(tracks[0]!.id, 'Meu tópico', 99));
@@ -189,5 +219,7 @@ describe('dados de exemplo', () => {
     expect(await store.applications.list()).toHaveLength(0);
     expect(await store.mistakes.list()).toHaveLength(0);
     expect(await store.gaps.list()).toHaveLength(0);
+    expect(await store.disciplines.list()).toHaveLength(0);
+    expect(await store.assessments.list()).toHaveLength(0);
   });
 });

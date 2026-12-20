@@ -7,7 +7,7 @@ import {
   lastNDays,
   toLocalDate,
 } from './dates';
-import { type DeadlineItem, openDeadlines } from './alerts';
+import { type CollegeData, type DeadlineItem, openDeadlines } from './alerts';
 import { dueTopics } from './learning';
 import type { Application, Task, Topic } from './types';
 
@@ -109,10 +109,13 @@ export function dashboardDeadlines(
   applications: Application[],
   tasks: Task[],
   now: Date,
+  college?: CollegeData,
   days = 7,
 ): DeadlineItem[] {
   const limit = now.getTime() + days * 86_400_000;
-  return openDeadlines(applications, tasks).filter((item) => item.at.getTime() <= limit);
+  return openDeadlines(applications, tasks, college, now).filter(
+    (item) => item.at.getTime() <= limit,
+  );
 }
 
 export interface SummaryInput {

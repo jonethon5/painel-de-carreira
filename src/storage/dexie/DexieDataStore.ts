@@ -10,6 +10,8 @@ import { base64ToBytes, bytesToBase64 } from '../../domain/base64';
 import { mergeById } from '../../domain/merge';
 import {
   applicationSchema,
+  assessmentSchema,
+  disciplineSchema,
   gapSchema,
   mistakeSchema,
   resumeSchema,
@@ -21,8 +23,10 @@ import {
 import {
   DEFAULT_SETTINGS,
   type Application,
+  type Assessment,
   type BackupData,
   type BaseEntity,
+  type Discipline,
   type EntityPatch,
   type Gap,
   type Mistake,
@@ -220,6 +224,8 @@ export class DexieDataStore implements DataStore {
   readonly topics: DexieEntityRepository<Topic>;
   readonly mistakes: DexieEntityRepository<Mistake>;
   readonly gaps: DexieEntityRepository<Gap>;
+  readonly disciplines: DexieEntityRepository<Discipline>;
+  readonly assessments: DexieEntityRepository<Assessment>;
   readonly settings: DexieSettingsRepository;
 
   constructor(
@@ -235,6 +241,8 @@ export class DexieDataStore implements DataStore {
     this.topics = new DexieEntityRepository(db.topics, topicSchema, now, newId);
     this.mistakes = new DexieEntityRepository(db.mistakes, mistakeSchema, now, newId);
     this.gaps = new DexieEntityRepository(db.gaps, gapSchema, now, newId);
+    this.disciplines = new DexieEntityRepository(db.disciplines, disciplineSchema, now, newId);
+    this.assessments = new DexieEntityRepository(db.assessments, assessmentSchema, now, newId);
     this.settings = new DexieSettingsRepository(db.settings, now);
   }
 
@@ -247,6 +255,8 @@ export class DexieDataStore implements DataStore {
       topics: await this.topics.exportAll(),
       mistakes: await this.mistakes.exportAll(),
       gaps: await this.gaps.exportAll(),
+      disciplines: await this.disciplines.exportAll(),
+      assessments: await this.assessments.exportAll(),
       settings: await this.settings.get(),
     };
   }
@@ -254,7 +264,17 @@ export class DexieDataStore implements DataStore {
   /** Tabelas de registros comuns (sem configurações e arquivos). */
   private get entityTables() {
     const { db } = this;
-    return [db.applications, db.tasks, db.resumes, db.tracks, db.topics, db.mistakes, db.gaps];
+    return [
+      db.applications,
+      db.tasks,
+      db.resumes,
+      db.tracks,
+      db.topics,
+      db.mistakes,
+      db.gaps,
+      db.disciplines,
+      db.assessments,
+    ];
   }
 
   async exportBackup(now: Date): Promise<BackupData> {
@@ -295,6 +315,10 @@ export class DexieDataStore implements DataStore {
       await db.mistakes.bulkPut(next.mistakes.map((m) => compact(mistakeSchema.parse(m))));
       await db.gaps.clear();
       await db.gaps.bulkPut(next.gaps.map((g) => compact(gapSchema.parse(g))));
+      await db.disciplines.clear();
+      await db.disciplines.bulkPut(next.disciplines.map((d) => compact(disciplineSchema.parse(d))));
+      await db.assessments.clear();
+      await db.assessments.bulkPut(next.assessments.map((a) => compact(assessmentSchema.parse(a))));
       const fromBackup = resumeFilesToImport(next, data);
       if (mode === 'replace') await db.resumeFiles.clear();
       for (const resume of next.resumes) {
@@ -319,6 +343,14 @@ export class DexieDataStore implements DataStore {
       await db.topics.filter((t) => t.isDemo === true || demoTracks.has(t.trackId)).delete();
       await db.mistakes.filter((m) => m.isDemo === true).delete();
       await db.gaps.filter((g) => g.isDemo === true).delete();
+      // Avaliações de uma disciplina de exemplo saem junto com ela.
+      const demoDisciplines = new Set(
+        await db.disciplines.filter((d) => d.isDemo === true).primaryKeys(),
+      );
+      await db.disciplines.bulkDelete([...demoDisciplines]);
+      await db.assessments
+        .filter((a) => a.isDemo === true || demoDisciplines.has(a.disciplineId))
+        .delete();
       const demoResumes = await db.resumes.filter((r) => r.isDemo === true).primaryKeys();
       await db.resumes.bulkDelete(demoResumes);
       await db.resumeFiles.bulkDelete(demoResumes);

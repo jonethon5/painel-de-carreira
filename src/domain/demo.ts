@@ -5,6 +5,8 @@ import { newTopic } from './learning';
 import type {
   Application,
   ApplicationFields,
+  Assessment,
+  Discipline,
   Gap,
   Mistake,
   NewEntity,
@@ -30,6 +32,9 @@ export interface DemoPlan {
     data: Omit<NewEntity<Mistake>, 'trackId' | 'topicId'>;
   }[];
   gaps: { trackKey?: string; data: Omit<NewEntity<Gap>, 'trackId' | 'topicId'> }[];
+  disciplines: { key: string; data: NewEntity<Discipline> }[];
+  /** Avaliações e trabalhos; `disciplineKey` liga à disciplina do exemplo. */
+  assessments: { disciplineKey: string; data: Omit<NewEntity<Assessment>, 'disciplineId'> }[];
 }
 
 const demo = { isDemo: true } as const;
@@ -579,6 +584,163 @@ export function buildDemoPlan(today: string, now: Date): DemoPlan {
         data: {
           title: 'Diferença entre == e equals em Java',
           resolvedAt: now.toISOString(),
+          ...demo,
+        },
+      },
+    ],
+
+    disciplines: [
+      {
+        key: 'ed',
+        data: {
+          name: 'Estrutura de Dados',
+          code: '100200',
+          block: 'A',
+          phase: 'Fase de exemplo',
+          startDate: day(-60),
+          endDate: day(-14),
+          status: 'extended',
+          ...demo,
+        },
+      },
+      {
+        key: 'es',
+        data: {
+          name: 'Engenharia de Software',
+          code: '100300',
+          block: 'B',
+          phase: 'Fase de exemplo',
+          startDate: day(-30),
+          endDate: day(30),
+          status: 'in_progress',
+          ...demo,
+        },
+      },
+      {
+        key: 'bd',
+        data: {
+          name: 'Banco de Dados',
+          code: '100100',
+          phase: 'Fase anterior',
+          status: 'done',
+          finalGrade: 92,
+          ...demo,
+        },
+      },
+      {
+        key: 'redes',
+        data: { name: 'Redes de Computadores', code: '100400', status: 'upcoming', ...demo },
+      },
+    ],
+
+    assessments: [
+      {
+        disciplineKey: 'ed',
+        data: {
+          kind: 'exam',
+          type: 'apol',
+          title: 'APOL 1',
+          call: 'regular',
+          weight: 15,
+          opensDate: day(-60),
+          closesDate: day(-20),
+          submittedDate: day(-25),
+          grade: 90,
+          ...demo,
+        },
+      },
+      {
+        disciplineKey: 'ed',
+        data: {
+          kind: 'exam',
+          type: 'apol',
+          title: 'APOL 2',
+          call: 'regular',
+          weight: 15,
+          opensDate: day(-40),
+          closesDate: day(-20),
+          submittedDate: day(-21),
+          grade: 80,
+          ...demo,
+        },
+      },
+      {
+        disciplineKey: 'ed',
+        data: {
+          kind: 'exam',
+          type: 'objective',
+          title: 'Prova Objetiva',
+          call: 'regular',
+          weight: 30,
+          attempts: 3,
+          opensDate: day(-19),
+          closesDate: day(2),
+          closesTime: '22:00',
+          modality: 'online',
+          ...demo,
+        },
+      },
+      {
+        disciplineKey: 'ed',
+        data: {
+          kind: 'exam',
+          type: 'objective',
+          title: 'Prova Objetiva (2ª chamada)',
+          call: 'second_call',
+          weight: 30,
+          opensDate: day(5),
+          closesDate: day(19),
+          hasCost: true,
+          ...demo,
+        },
+      },
+      {
+        disciplineKey: 'ed',
+        data: {
+          kind: 'exam',
+          type: 'final_exam',
+          title: 'Exame',
+          call: 'final_exam',
+          weight: 100,
+          opensDate: day(26),
+          closesDate: day(38),
+          ...demo,
+        },
+      },
+      {
+        disciplineKey: 'ed',
+        data: {
+          kind: 'assignment',
+          type: 'practical',
+          title: 'Trabalho Prático 1',
+          opensDate: day(-50),
+          closesDate: day(-18),
+          submittedDate: day(-19),
+          grade: 100,
+          ...demo,
+        },
+      },
+      {
+        disciplineKey: 'es',
+        data: {
+          kind: 'exam',
+          type: 'apol',
+          title: 'APOL 1',
+          call: 'regular',
+          weight: 15,
+          opensDate: day(-10),
+          closesDate: day(6),
+          ...demo,
+        },
+      },
+      {
+        disciplineKey: 'es',
+        data: {
+          kind: 'assignment',
+          type: 'project',
+          title: 'Trabalho em grupo: documento de requisitos',
+          opensDate: day(-5),
+          closesDate: day(25),
           ...demo,
         },
       },

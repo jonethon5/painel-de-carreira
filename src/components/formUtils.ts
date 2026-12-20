@@ -15,3 +15,11 @@ export function issuesToErrors(
   }
   return errors;
 }
+
+/** Número digitado (aceita vírgula): undefined se vazio, NaN se não for número. */
+export function parseNumber(value: string): number | undefined {
+  const trimmed = value.trim().replace(',', '.');
+  if (trimmed === '') return undefined;
+  const n = Number(trimmed);
+  return Number.isFinite(n) ? n : Number.NaN;
+}

@@ -1,6 +1,8 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ApplicationsPage } from '../features/applications/ApplicationsPage';
 import { CalendarPage } from '../features/calendar/CalendarPage';
+import { CollegePage } from '../features/college/CollegePage';
+import { DisciplinePage } from '../features/college/DisciplinePage';
 import { ResumesPage } from '../features/resumes/ResumesPage';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
@@ -27,6 +29,8 @@ export function AppRoutes() {
         <Route path="aprendizado/revisao" element={<ReviewPage />} />
         <Route path="aprendizado/lacunas" element={<GapsPage />} />
         <Route path="aprendizado/erros" element={<MistakesPage />} />
+        <Route path="faculdade" element={<CollegePage />} />
+        <Route path="faculdade/:disciplineId" element={<DisciplinePage />} />
         <Route path="calendario" element={<CalendarPage />} />
         <Route path="ajustes" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

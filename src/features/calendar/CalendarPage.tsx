@@ -4,6 +4,7 @@ import {
   CalendarRange,
   ChevronLeft,
   ChevronRight,
+  School,
   Plus,
 } from 'lucide-react';
 import { type CSSProperties, useMemo, useState } from 'react';
@@ -14,6 +15,7 @@ import { Topbar } from '../../components/Topbar';
 import {
   calendarItems,
   calendarTitle,
+  type CalendarColor,
   type CalendarItem,
   type CalendarView,
   itemsByDate,
@@ -28,12 +30,23 @@ import { useTaskActions } from '../tasks/useTaskActions';
 
 type Editing = { mode: 'new'; defaults: Partial<TaskFormState> } | { mode: 'edit'; task: Task };
 
+const CALENDAR_COLOR: Record<CalendarColor, string> = {
+  ...CATEGORY_COLOR,
+  college: 'var(--c-orange)',
+};
+const COLOR_LABELS: Record<CalendarColor, string> = {
+  ...TASK_CATEGORY_LABELS,
+  application: 'Candidatura',
+  college: 'Faculdade',
+};
+const LEGEND: CalendarColor[] = [...TASK_CATEGORIES, 'college'];
+
 const WEEKDAYS = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
 const MONTH_CELL_ITEMS = 3;
 const LOCAL_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function CalendarPage() {
-  const { applications, tasks } = useData();
+  const { applications, tasks, disciplines, assessments } = useData();
   const { now, today } = useToday();
   const actions = useTaskActions();
   const navigate = useNavigate();
@@ -54,13 +67,24 @@ export function CalendarPage() {
   const select = (date: string) => setParam({ data: date });
 
   const byDate = useMemo(
-    () => itemsByDate(calendarItems(applications, tasks, { showDone, now })),
-    [applications, tasks, showDone, now],
+    () =>
+      itemsByDate(
+        calendarItems(applications, tasks, {
+          showDone,
+          now,
+          college: { disciplines, assessments },
+        }),
+      ),
+    [applications, tasks, disciplines, assessments, showDone, now],
   );
 
   const open = (item: CalendarItem) => {
     if (item.kind === 'application') {
       void navigate(`/candidaturas?abrir=${item.id}`);
+      return;
+    }
+    if (item.kind === 'assessment') {
+      void navigate(`/faculdade/${item.disciplineId ?? ''}`);
       return;
     }
     const task = tasks.find((t) => t.id === item.id);
@@ -141,13 +165,10 @@ export function CalendarPage() {
         </div>
         <div className="subbar-end">
           <ul className="cal-legend" aria-label="Cores por categoria">
-            {TASK_CATEGORIES.map((category) => (
-              <li key={category}>
-                <span
-                  className="dot"
-                  style={{ '--dot': CATEGORY_COLOR[category] } as CSSProperties}
-                />
-                {TASK_CATEGORY_LABELS[category]}
+            {LEGEND.map((color) => (
+              <li key={color}>
+                <span className="dot" style={{ '--dot': CALENDAR_COLOR[color] } as CSSProperties} />
+                {COLOR_LABELS[color]}
               </li>
             ))}
           </ul>
@@ -409,14 +430,13 @@ function ItemButton({
   ]
     .filter(Boolean)
     .join(' ');
-  const kindLabel =
-    item.kind === 'application' ? 'Prazo da vaga' : TASK_CATEGORY_LABELS[item.category];
+  const kindLabel = item.kind === 'application' ? 'Prazo da vaga' : COLOR_LABELS[item.category];
   const state = item.done ? ', concluída' : item.late ? ', atrasada' : '';
   return (
     <button
       type="button"
       className={classes}
-      style={{ '--dot': CATEGORY_COLOR[item.category] } as CSSProperties}
+      style={{ '--dot': CALENDAR_COLOR[item.category] } as CSSProperties}
       title={`${kindLabel}: ${item.title}${item.time ? ` às ${item.time}` : ''}`}
       aria-label={`${kindLabel}: ${item.title}${item.time ? `, ${item.time}` : ''}${state}`}
       onClick={(e) => {
@@ -426,6 +446,8 @@ function ItemButton({
     >
       {item.kind === 'application' ? (
         <Briefcase size={11} className="cal-item-icon" aria-hidden />
+      ) : item.kind === 'assessment' ? (
+        <School size={11} className="cal-item-icon" aria-hidden />
       ) : (
         <span className="dot" aria-hidden />
       )}

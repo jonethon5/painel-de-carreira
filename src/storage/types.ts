@@ -1,7 +1,9 @@
 import type {
   Application,
+  Assessment,
   BackupData,
   BaseEntity,
+  Discipline,
   Gap,
   Mistake,
   EntityPatch,
@@ -69,6 +71,8 @@ export interface DataStore {
   topics: EntityRepository<Topic>;
   mistakes: EntityRepository<Mistake>;
   gaps: EntityRepository<Gap>;
+  disciplines: EntityRepository<Discipline>;
+  assessments: EntityRepository<Assessment>;
   settings: SettingsRepository;
   /** Monta o backup completo. */
   exportBackup(now: Date): Promise<BackupData>;

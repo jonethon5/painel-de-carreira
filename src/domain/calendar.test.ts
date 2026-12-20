@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { at, makeApplication, makeTask } from '../test/factories';
+import { at, makeApplication, makeAssessment, makeDiscipline, makeTask } from '../test/factories';
 import { calendarItems, calendarTitle, itemsByDate, shiftAnchor } from './calendar';
 
 const now = at('2026-12-19T12:00:00');
@@ -41,6 +41,44 @@ describe('calendarItems', () => {
       [true, false],
       [true, false],
     ]);
+  });
+
+  it('mostra os prazos da faculdade que contam, com o nome da disciplina', () => {
+    const college = {
+      disciplines: [makeDiscipline({ id: 'web', name: 'Web' })],
+      assessments: [
+        makeAssessment({
+          disciplineId: 'web',
+          title: 'Prova',
+          closesDate: '2027-01-18',
+          closesTime: '22:00',
+        }),
+        makeAssessment({
+          disciplineId: 'web',
+          title: '2ª',
+          call: 'second_call',
+          closesDate: '2027-01-18',
+        }),
+        makeAssessment({
+          disciplineId: 'web',
+          title: 'Feita',
+          closesDate: '2026-12-10',
+          submittedDate: '2026-12-09',
+        }),
+      ],
+    };
+    const items = calendarItems([], [], { showDone: false, now, college });
+    expect(items).toEqual([
+      expect.objectContaining({
+        kind: 'assessment',
+        title: 'Prova · Web',
+        category: 'college',
+        disciplineId: 'web',
+        late: false,
+      }),
+    ]);
+    const all = calendarItems([], [], { showDone: true, now, college });
+    expect(all.map((i) => i.title)).toEqual(['Feita · Web', 'Prova · Web']);
   });
 
   it('agrupa por dia', () => {

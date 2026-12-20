@@ -30,4 +30,13 @@ export async function loadDemoData(store: DataStore, plan: DemoPlan): Promise<vo
   for (const { trackKey, data } of plan.gaps) {
     await store.gaps.create({ ...data, trackId: idOf(trackIds, trackKey) });
   }
+  const disciplineIds = new Map<string, string>();
+  for (const { key, data } of plan.disciplines) {
+    disciplineIds.set(key, (await store.disciplines.create(data)).id);
+  }
+  for (const { disciplineKey, data } of plan.assessments) {
+    const disciplineId = disciplineIds.get(disciplineKey);
+    if (!disciplineId) throw new Error(`Disciplina de exemplo inexistente: ${disciplineKey}`);
+    await store.assessments.create({ ...data, disciplineId });
+  }
 }

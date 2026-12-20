@@ -1,4 +1,12 @@
-import type { Application, Gap, Mistake, Task, Topic } from '../domain/types';
+import type {
+  Application,
+  Assessment,
+  Discipline,
+  Gap,
+  Mistake,
+  Task,
+  Topic,
+} from '../domain/types';
 
 let counter = 0;
 const nextId = () => `id-${++counter}`;
@@ -74,6 +82,31 @@ export function makeGap(overrides: Partial<Gap> = {}): Gap {
     createdAt: '2026-12-01T12:00:00.000Z',
     updatedAt: '2026-12-01T12:00:00.000Z',
     title: 'Lacuna',
+    ...overrides,
+  };
+}
+
+export function makeDiscipline(overrides: Partial<Discipline> = {}): Discipline {
+  return {
+    id: nextId(),
+    createdAt: '2026-12-01T12:00:00.000Z',
+    updatedAt: '2026-12-01T12:00:00.000Z',
+    name: 'Algoritmos',
+    status: 'in_progress',
+    ...overrides,
+  };
+}
+
+export function makeAssessment(overrides: Partial<Assessment> = {}): Assessment {
+  return {
+    id: nextId(),
+    createdAt: '2026-12-01T12:00:00.000Z',
+    updatedAt: '2026-12-01T12:00:00.000Z',
+    disciplineId: 'disc-1',
+    kind: 'exam',
+    type: 'objective',
+    title: 'Prova Objetiva',
+    call: 'regular',
     ...overrides,
   };
 }

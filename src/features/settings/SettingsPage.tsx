@@ -40,7 +40,7 @@ export function SettingsPage() {
     const ok = await confirm({
       title: 'Remover os dados de exemplo?',
       message:
-        'Saem as candidaturas, tarefas, trilhas, tópicos, erros e lacunas de exemplo. Os seus dados ficam como estão.',
+        'Saem as candidaturas, tarefas, trilhas, tópicos, erros, lacunas e disciplinas de exemplo. Os seus dados ficam como estão.',
       confirmLabel: 'Remover exemplo',
       destructive: true,
     });
@@ -66,8 +66,8 @@ export function SettingsPage() {
           </h2>
           <p className="muted">
             Preenche todas as abas com dados fictícios (candidaturas, tarefas, trilhas de Java, SQL
-            e React, revisões, erros e lacunas) para você ver como tudo funciona. Ficam marcados
-            como exemplo e saem com um clique, sem mexer nos seus dados.
+            e React, revisões, erros, lacunas e disciplinas da faculdade) para você ver como tudo
+            funciona. Ficam marcados como exemplo e saem com um clique, sem mexer nos seus dados.
           </p>
           {hasDemo ? (
             <button type="button" className="btn btn-danger" disabled={busy} onClick={remove}>

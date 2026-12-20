@@ -3,8 +3,10 @@ import { mergeById } from './merge';
 import { BACKUP_SCHEMA_VERSION, backupSchema } from './schemas';
 import type {
   Application,
+  Assessment,
   BackupData,
   BackupSettings,
+  Discipline,
   Gap,
   Mistake,
   Resume,
@@ -23,6 +25,8 @@ export interface DataSnapshot {
   topics: Topic[];
   mistakes: Mistake[];
   gaps: Gap[];
+  disciplines: Discipline[];
+  assessments: Assessment[];
   settings: Settings;
 }
 
@@ -32,7 +36,7 @@ export function buildBackup(
   resumeFiles: ResumeFileBackup[],
   now: Date,
 ): BackupData {
-  const { dailyGoal, icsReminders, updatedAt } = snapshot.settings;
+  const { dailyGoal, icsReminders, college, updatedAt } = snapshot.settings;
   return {
     schemaVersion: BACKUP_SCHEMA_VERSION,
     exportedAt: now.toISOString(),
@@ -45,7 +49,9 @@ export function buildBackup(
     topics: snapshot.topics,
     mistakes: snapshot.mistakes,
     gaps: snapshot.gaps,
-    settings: { dailyGoal, icsReminders, updatedAt },
+    disciplines: snapshot.disciplines,
+    assessments: snapshot.assessments,
+    settings: { dailyGoal, icsReminders, college, updatedAt },
   };
 }
 
@@ -66,6 +72,8 @@ const FIELD_NAMES: Record<string, string> = {
   topics: 'tópicos',
   mistakes: 'diário de erros',
   gaps: 'lacunas',
+  disciplines: 'disciplinas',
+  assessments: 'avaliações e trabalhos',
   settings: 'configurações',
   schemaVersion: 'versão do arquivo',
   exportedAt: 'data de exportação',
@@ -112,8 +120,10 @@ export function parseBackup(text: string): ParseBackupResult {
     return { ok: false, error: `Backup inválido. ${issues.join('; ')}${extra}.` };
   }
   const ids = (items: { id: string }[]) => new Set(items.map((i) => i.id)).size === items.length;
-  const { applications, tasks, resumes, tracks, topics, mistakes, gaps } = result.data;
-  if (![applications, tasks, resumes, tracks, topics, mistakes, gaps].every(ids)) {
+  const { applications, tasks, resumes, tracks, topics, mistakes, gaps, disciplines, assessments } =
+    result.data;
+  const lists = [applications, tasks, resumes, tracks, topics, mistakes, gaps];
+  if (![...lists, disciplines, assessments].every(ids)) {
     return { ok: false, error: 'Backup inválido: há registros com id repetido.' };
   }
   const resumeIds = new Set(result.data.resumes.map((r) => r.id));
@@ -132,6 +142,8 @@ export interface BackupSummary {
   topics: number;
   mistakes: number;
   gaps: number;
+  disciplines: number;
+  assessments: number;
 }
 
 /** Quantos registros ativos o backup traz. */
@@ -145,6 +157,8 @@ export function summarizeBackup(data: BackupData): BackupSummary {
     topics: data.topics.filter((t) => !t.deletedAt).length,
     mistakes: data.mistakes.filter((m) => !m.deletedAt).length,
     gaps: data.gaps.filter((g) => !g.deletedAt).length,
+    disciplines: data.disciplines.filter((d) => !d.deletedAt).length,
+    assessments: data.assessments.filter((a) => !a.deletedAt).length,
   };
 }
 
@@ -172,6 +186,8 @@ export function planImport(
       topics: incoming.topics,
       mistakes: incoming.mistakes,
       gaps: incoming.gaps,
+      disciplines: incoming.disciplines,
+      assessments: incoming.assessments,
       settings: applyBackupSettings(current.settings, incoming.settings),
     };
   }
@@ -185,6 +201,8 @@ export function planImport(
     topics: mergeById(current.topics, incoming.topics),
     mistakes: mergeById(current.mistakes, incoming.mistakes),
     gaps: mergeById(current.gaps, incoming.gaps),
+    disciplines: mergeById(current.disciplines, incoming.disciplines),
+    assessments: mergeById(current.assessments, incoming.assessments),
     settings: settingsAreNewer
       ? applyBackupSettings(current.settings, incoming.settings)
       : current.settings,

@@ -1,6 +1,8 @@
 import Dexie, { type Table } from 'dexie';
 import type {
   Application,
+  Assessment,
+  Discipline,
   Gap,
   Mistake,
   Resume,
@@ -26,6 +28,8 @@ export class CareerDatabase extends Dexie {
   topics!: Table<Topic, string>;
   mistakes!: Table<Mistake, string>;
   gaps!: Table<Gap, string>;
+  disciplines!: Table<Discipline, string>;
+  assessments!: Table<Assessment, string>;
 
   constructor(name = 'painel-de-carreira') {
     super(name);
@@ -43,6 +47,10 @@ export class CareerDatabase extends Dexie {
       topics: 'id, trackId, reviewDue, updatedAt',
       mistakes: 'id, trackId, topicId, updatedAt',
       gaps: 'id, updatedAt',
+    });
+    this.version(4).stores({
+      disciplines: 'id, status, updatedAt',
+      assessments: 'id, disciplineId, closesDate, updatedAt',
     });
   }
 }

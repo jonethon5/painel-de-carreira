@@ -8,6 +8,7 @@ import {
   ListChecks,
   Monitor,
   Moon,
+  School,
   Search,
   Settings,
   Sun,
@@ -22,6 +23,7 @@ import { LayoutContext } from './layoutContext';
 import { getThemePreference, setThemePreference, type ThemePreference } from './theme';
 import { useToday } from './useNow';
 import { collectAlerts } from '../domain/alerts';
+import { isActiveDiscipline, isPending, sortDisciplines } from '../domain/college';
 import { dueTopics } from '../domain/learning';
 
 interface SubItem {
@@ -63,7 +65,7 @@ function isActive(location: { pathname: string }, to: string): boolean {
 }
 
 export function Layout() {
-  const { applications, tasks, topics } = useData();
+  const { applications, tasks, topics, disciplines, assessments } = useData();
   const { now, today } = useToday();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -86,9 +88,13 @@ export function Layout() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const alerts = useMemo(() => collectAlerts(applications, tasks, now), [applications, tasks, now]);
+  const alerts = useMemo(
+    () => collectAlerts(applications, tasks, now, { disciplines, assessments }),
+    [applications, tasks, disciplines, assessments, now],
+  );
   const urgent = alerts.overdue.length + alerts.today.length;
 
+  const activeIds = new Set(disciplines.filter((d) => d.status !== 'done').map((d) => d.id));
   const nav: NavEntry[] = [
     { label: 'Início', to: '/', icon: Home, alert: urgent || undefined },
     {
@@ -118,6 +124,18 @@ export function Layout() {
         { label: 'Lacunas', to: '/aprendizado/lacunas' },
         { label: 'Diário de erros', to: '/aprendizado/erros' },
       ],
+    },
+    {
+      label: 'Faculdade',
+      to: '/faculdade',
+      icon: School,
+      badge:
+        assessments.filter((a) => isPending(a, now) && activeIds.has(a.disciplineId)).length ||
+        undefined,
+      children: sortDisciplines(disciplines.filter(isActiveDiscipline)).map((d) => ({
+        label: d.name,
+        to: `/faculdade/${d.id}`,
+      })),
     },
     { label: 'Calendário', to: '/calendario', icon: CalendarDays },
   ];

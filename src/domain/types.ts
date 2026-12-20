@@ -2,9 +2,14 @@ import type { z } from 'zod';
 import type {
   applicationFieldsSchema,
   applicationSchema,
+  assessmentFieldsSchema,
+  assessmentSchema,
   backupSchema,
   backupSettingsSchema,
   baseEntitySchema,
+  collegeSchema,
+  disciplineFieldsSchema,
+  disciplineSchema,
   gapFieldsSchema,
   gapSchema,
   mistakeFieldsSchema,
@@ -45,6 +50,12 @@ export type Mistake = z.infer<typeof mistakeSchema>;
 export type MistakeFields = z.infer<typeof mistakeFieldsSchema>;
 export type Gap = z.infer<typeof gapSchema>;
 export type GapFields = z.infer<typeof gapFieldsSchema>;
+
+export type Discipline = z.infer<typeof disciplineSchema>;
+export type DisciplineFields = z.infer<typeof disciplineFieldsSchema>;
+export type Assessment = z.infer<typeof assessmentSchema>;
+export type AssessmentFields = z.infer<typeof assessmentFieldsSchema>;
+export type College = z.infer<typeof collegeSchema>;
 
 export type PinHash = z.infer<typeof pinSchema>;
 export type Settings = z.infer<typeof settingsSchema>;

@@ -3,8 +3,14 @@ import {
   APPLICATION_SOURCES,
   APPLICATION_STATUSES,
   APPLICATION_TYPES,
+  ASSESSMENT_CALLS,
+  ASSESSMENT_KINDS,
+  ASSESSMENT_TYPES,
   CLOSE_REASONS,
+  DISCIPLINE_BLOCKS,
+  DISCIPLINE_STATUSES,
   LINK_KINDS,
+  MODALITIES,
   RECURRENCES,
   TASK_CATEGORIES,
   TASK_STATUSES,
@@ -189,6 +195,81 @@ export const gapFieldsSchema = z.object({
 
 export const gapSchema = baseEntitySchema.extend(gapFieldsSchema.shape);
 
+/** Nota de 0 a 100. */
+const gradeSchema = z
+  .number({ error: 'Digite um número' })
+  .min(0, 'A nota vai de 0 a 100')
+  .max(100, 'A nota vai de 0 a 100');
+
+/** Disciplina do curso. */
+export const disciplineFieldsSchema = z.object({
+  name: z.string().trim().min(1, 'Informe o nome da disciplina').max(160),
+  /** Código no AVA (ex.: 953071). */
+  code: optionalText(30),
+  /** Unidade temática de aprendizagem. */
+  uta: optionalText(120),
+  block: z.enum(DISCIPLINE_BLOCKS).optional(),
+  /** Fase do curso (ex.: Fase II 2026). */
+  phase: optionalText(60),
+  startDate: localDateSchema.optional(),
+  endDate: localDateSchema.optional(),
+  status: z.enum(DISCIPLINE_STATUSES),
+  /** Nota final, para as concluídas (0 a 100). */
+  finalGrade: gradeSchema.optional(),
+  /** Link da disciplina no AVA. */
+  url: z
+    .url({ protocol: /^https?$/, message: 'Link inválido' })
+    .max(2000)
+    .optional(),
+  notes: optionalText(5000),
+});
+
+export const disciplineSchema = baseEntitySchema.extend(disciplineFieldsSchema.shape);
+
+/** Avaliação (prova) ou trabalho de uma disciplina. */
+export const assessmentFieldsSchema = z.object({
+  disciplineId: z.string().min(1),
+  kind: z.enum(ASSESSMENT_KINDS),
+  type: z.enum(ASSESSMENT_TYPES),
+  title: z.string().trim().min(1, 'Informe o título').max(160),
+  /** Só para avaliações. */
+  call: z.enum(ASSESSMENT_CALLS).optional(),
+  /** Peso na nota da disciplina, em %. */
+  weight: z
+    .number({ error: 'Digite um número' })
+    .min(0, 'Mínimo 0%')
+    .max(100, 'Máximo 100%')
+    .optional(),
+  opensDate: localDateSchema.optional(),
+  opensTime: localTimeSchema.optional(),
+  closesDate: localDateSchema.optional(),
+  closesTime: localTimeSchema.optional(),
+  attempts: z
+    .number({ error: 'Digite um número' })
+    .int('Use um número inteiro')
+    .min(1, 'Mínimo 1')
+    .max(20, 'Máximo 20')
+    .optional(),
+  /** Dia em que você entregou ou fez. */
+  submittedDate: localDateSchema.optional(),
+  grade: gradeSchema.optional(),
+  /** Exige solicitação e pagamento (2ª chamada, recuperação). */
+  hasCost: z.boolean().optional(),
+  modality: z.enum(MODALITIES).optional(),
+  /** Para chamadas que não são a regular: você decidiu fazer esta. */
+  willTake: z.boolean().optional(),
+  notes: optionalText(5000),
+});
+
+export const assessmentSchema = baseEntitySchema.extend(assessmentFieldsSchema.shape);
+
+/** Dados do curso, mostrados no topo da aba Faculdade. */
+export const collegeSchema = z.object({
+  institution: optionalText(120),
+  course: optionalText(160),
+  phase: optionalText(60),
+});
+
 /** Tipos de arquivo aceitos para currículo. */
 export const RESUME_MIME_TYPES = [
   'application/pdf',
@@ -227,6 +308,7 @@ export const settingsSchema = z.object({
   /** Minutos antes do prazo para os lembretes do .ics. */
   icsReminders: z.array(z.number().int().min(0).max(20160)).max(5),
   updatedAt: instantSchema,
+  college: collegeSchema.optional(),
   /** Específico do aparelho: não vai no backup. */
   lastBackupAt: instantSchema.optional(),
   /** Específico do aparelho: não vai no backup. */
@@ -237,6 +319,7 @@ export const settingsSchema = z.object({
 export const backupSettingsSchema = settingsSchema.pick({
   dailyGoal: true,
   icsReminders: true,
+  college: true,
   updatedAt: true,
 });
 
@@ -254,5 +337,7 @@ export const backupSchema = z.object({
   topics: z.array(topicSchema).default([]),
   mistakes: z.array(mistakeSchema).default([]),
   gaps: z.array(gapSchema).default([]),
+  disciplines: z.array(disciplineSchema).default([]),
+  assessments: z.array(assessmentSchema).default([]),
   settings: backupSettingsSchema,
 });

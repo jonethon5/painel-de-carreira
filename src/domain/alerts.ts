@@ -1,24 +1,42 @@
+import { closesAt, isPending } from './college';
 import { deadlineInstant, toLocalDate } from './dates';
 import type { TaskCategory } from './enums';
-import type { Application, Task } from './types';
+import type { Application, Assessment, Discipline, Task } from './types';
 
-/** Um prazo, venha de uma candidatura ou de uma tarefa. */
+/** Dados da faculdade que geram prazos. */
+export interface CollegeData {
+  disciplines: Discipline[];
+  assessments: Assessment[];
+}
+
+/** Um prazo: candidatura, tarefa ou avaliação/trabalho da faculdade. */
 export interface DeadlineItem {
-  kind: 'application' | 'task';
+  kind: 'application' | 'task' | 'assessment';
   id: string;
   title: string;
   date: string;
   time?: string;
   /** Instante em que vence (fim do dia quando não há hora). */
   at: Date;
-  /** Categoria para cor no calendário; candidaturas usam 'application'. */
-  category: TaskCategory;
+  /** Categoria para cor; candidaturas usam 'application' e a faculdade 'college'. */
+  category: TaskCategory | 'college';
+  /** Disciplina, quando é da faculdade. */
+  disciplineId?: string;
 }
 
 const HOUR_MS = 3_600_000;
 
-/** Prazos em aberto: tarefas não concluídas e candidaturas não encerradas. */
-export function openDeadlines(applications: Application[], tasks: Task[]): DeadlineItem[] {
+/**
+ * Prazos em aberto: tarefas não concluídas, candidaturas não encerradas e
+ * avaliações/trabalhos pendentes de disciplinas não concluídas.
+ */
+export function openDeadlines(
+  applications: Application[],
+  tasks: Task[],
+  college?: CollegeData,
+  /** Avaliações expiradas não são mais prazo: a chance passou. */
+  now: Date = new Date(),
+): DeadlineItem[] {
   const items: DeadlineItem[] = [];
   for (const app of applications) {
     if (app.status === 'closed' || !app.deadlineDate) continue;
@@ -44,6 +62,26 @@ export function openDeadlines(applications: Application[], tasks: Task[]): Deadl
       category: task.category,
     });
   }
+  if (college) {
+    const active = new Map(
+      college.disciplines.filter((d) => d.status !== 'done').map((d) => [d.id, d]),
+    );
+    for (const assessment of college.assessments) {
+      const discipline = active.get(assessment.disciplineId);
+      const at = closesAt(assessment);
+      if (!discipline || !at || !assessment.closesDate || !isPending(assessment, now)) continue;
+      items.push({
+        kind: 'assessment',
+        id: assessment.id,
+        title: `${assessment.title} · ${discipline.name}`,
+        date: assessment.closesDate,
+        time: assessment.closesTime,
+        at,
+        category: 'college',
+        disciplineId: discipline.id,
+      });
+    }
+  }
   return items.sort((a, b) => a.at.getTime() - b.at.getTime());
 }
 
@@ -56,10 +94,15 @@ export interface AlertSummary {
   next24h: DeadlineItem[];
 }
 
-export function collectAlerts(applications: Application[], tasks: Task[], now: Date): AlertSummary {
+export function collectAlerts(
+  applications: Application[],
+  tasks: Task[],
+  now: Date,
+  college?: CollegeData,
+): AlertSummary {
   const today = toLocalDate(now);
   const summary: AlertSummary = { overdue: [], today: [], next24h: [] };
-  for (const item of openDeadlines(applications, tasks)) {
+  for (const item of openDeadlines(applications, tasks, college, now)) {
     const diff = item.at.getTime() - now.getTime();
     if (diff < 0) summary.overdue.push(item);
     else if (item.date === today) summary.today.push(item);

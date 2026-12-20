@@ -33,6 +33,8 @@ export function BackupBanner() {
     data.topics,
     data.mistakes,
     data.gaps,
+    data.disciplines,
+    data.assessments,
   ]);
   if (!data.ready || dismissed || !shouldWarnBackup(data.settings.lastBackupAt, hasData, now)) {
     return null;

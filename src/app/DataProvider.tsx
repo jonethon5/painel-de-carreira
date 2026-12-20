@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   DEFAULT_SETTINGS,
   type Application,
+  type Assessment,
+  type Discipline,
   type Gap,
   type Mistake,
   type Resume,
@@ -24,6 +26,8 @@ export function DataProvider({ store, children }: { store: DataStore; children: 
   const [topics, setTopics] = useState<Topic[] | null>(null);
   const [mistakes, setMistakes] = useState<Mistake[] | null>(null);
   const [gaps, setGaps] = useState<Gap[] | null>(null);
+  const [disciplines, setDisciplines] = useState<Discipline[] | null>(null);
+  const [assessments, setAssessments] = useState<Assessment[] | null>(null);
 
   useEffect(() => {
     const stops = [
@@ -35,12 +39,24 @@ export function DataProvider({ store, children }: { store: DataStore; children: 
       store.topics.watch(setTopics),
       store.mistakes.watch(setMistakes),
       store.gaps.watch(setGaps),
+      store.disciplines.watch(setDisciplines),
+      store.assessments.watch(setAssessments),
     ];
     return () => stops.forEach((stop) => stop());
   }, [store]);
 
   const value = useMemo(() => {
-    const lists = [applications, tasks, resumes, tracks, topics, mistakes, gaps];
+    const lists = [
+      applications,
+      tasks,
+      resumes,
+      tracks,
+      topics,
+      mistakes,
+      gaps,
+      disciplines,
+      assessments,
+    ];
     return {
       store,
       applications: applications ?? [],
@@ -50,10 +66,24 @@ export function DataProvider({ store, children }: { store: DataStore; children: 
       topics: topics ?? [],
       mistakes: mistakes ?? [],
       gaps: gaps ?? [],
+      disciplines: disciplines ?? [],
+      assessments: assessments ?? [],
       settings: settings ?? INITIAL_SETTINGS,
       ready: settings !== null && lists.every((list) => list !== null),
     };
-  }, [store, applications, tasks, settings, resumes, tracks, topics, mistakes, gaps]);
+  }, [
+    store,
+    applications,
+    tasks,
+    settings,
+    resumes,
+    tracks,
+    topics,
+    mistakes,
+    gaps,
+    disciplines,
+    assessments,
+  ]);
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;
 }

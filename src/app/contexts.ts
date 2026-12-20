@@ -1,6 +1,8 @@
 import { createContext, useContext } from 'react';
 import type {
   Application,
+  Assessment,
+  Discipline,
   Gap,
   Mistake,
   Resume,
@@ -20,6 +22,8 @@ export interface DataState {
   topics: Topic[];
   mistakes: Mistake[];
   gaps: Gap[];
+  disciplines: Discipline[];
+  assessments: Assessment[];
   settings: Settings;
   ready: boolean;
 }

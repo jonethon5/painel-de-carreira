@@ -45,6 +45,8 @@ function snapshot(overrides: Partial<DataSnapshot> = {}): DataSnapshot {
     topics: [],
     mistakes: [],
     gaps: [],
+    disciplines: [],
+    assessments: [],
     settings,
     ...overrides,
   };
@@ -78,6 +80,8 @@ describe('backup: exportar e validar', () => {
         topics: 0,
         mistakes: 0,
         gaps: 0,
+        disciplines: 0,
+        assessments: 0,
       });
     }
   });

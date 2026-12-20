@@ -29,6 +29,7 @@ import {
   resolvePeriod,
   todayTasks,
 } from '../../domain/dashboard';
+import type { DeadlineItem } from '../../domain/alerts';
 import { formatDeadline } from '../../domain/dates';
 import { closeReasonBreakdown, studyRecommendations } from '../../domain/insights';
 import { dueTopics } from '../../domain/learning';
@@ -39,9 +40,26 @@ import { PeriodPicker } from './PeriodPicker';
 import { ResultsCard } from './ResultsCard';
 import { StudyNowCard } from './StudyNowCard';
 
+const KIND_LABELS: Record<DeadlineItem['kind'], string> = {
+  application: 'Vaga',
+  task: 'Tarefa',
+  assessment: 'Faculdade',
+};
+
 export function DashboardPage() {
-  const { applications, tasks, topics, tracks, mistakes, gaps, resumes, settings, ready } =
-    useData();
+  const {
+    applications,
+    tasks,
+    topics,
+    tracks,
+    mistakes,
+    gaps,
+    resumes,
+    disciplines,
+    assessments,
+    settings,
+    ready,
+  } = useData();
   const { now, today } = useToday();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
@@ -79,8 +97,8 @@ export function DashboardPage() {
   /** Situação atual, sem o filtro de período (para os indicadores do topo). */
   const current = useMemo(() => applicationFunnel(applications), [applications]);
   const deadlines = useMemo(
-    () => dashboardDeadlines(applications, tasks, now),
-    [applications, tasks, now],
+    () => dashboardDeadlines(applications, tasks, now, { disciplines, assessments }),
+    [applications, tasks, disciplines, assessments, now],
   );
   const reasons = useMemo(() => closeReasonBreakdown(inPeriod), [inPeriod]);
   const recommendations = useMemo(
@@ -255,14 +273,16 @@ export function DashboardPage() {
                             to={
                               item.kind === 'application'
                                 ? `/candidaturas?abrir=${item.id}`
-                                : `/tarefas?abrir=${item.id}`
+                                : item.kind === 'assessment'
+                                  ? `/faculdade/${item.disciplineId ?? ''}`
+                                  : `/tarefas?abrir=${item.id}`
                             }
                           >
                             <span className={`agenda-date${late ? ' is-late' : ''}`}>
                               {late ? 'Atrasado' : formatDeadline(item.date, item.time, today)}
                             </span>
                             <span className={`agenda-kind kind-${item.kind}`}>
-                              {item.kind === 'application' ? 'Vaga' : 'Tarefa'}
+                              {KIND_LABELS[item.kind]}
                             </span>
                             <span className="agenda-title">{item.title}</span>
                           </Link>

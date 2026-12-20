@@ -24,6 +24,8 @@ const COUNT_LABELS: [keyof Omit<BackupSummary, 'exportedAt'>, string, string][] 
   ['topics', 'tópico', 'tópicos'],
   ['mistakes', 'erro', 'erros'],
   ['gaps', 'lacuna', 'lacunas'],
+  ['disciplines', 'disciplina', 'disciplinas'],
+  ['assessments', 'avaliação ou trabalho', 'avaliações e trabalhos'],
 ];
 
 function describeCounts(summary: Omit<BackupSummary, 'exportedAt'>): string {
@@ -71,6 +73,8 @@ export function BackupCard() {
     topics: data.topics.length,
     mistakes: data.mistakes.length,
     gaps: data.gaps.length,
+    disciplines: data.disciplines.length,
+    assessments: data.assessments.length,
   };
 
   const download = async () => {

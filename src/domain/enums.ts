@@ -145,3 +145,62 @@ export const TRACK_COLOR_LABELS: Record<TrackColor, string> = {
   red: 'Vermelho',
   gray: 'Cinza',
 };
+
+// ---------- Faculdade ----------
+
+/** Situação da disciplina, nos mesmos termos do AVA. */
+export const DISCIPLINE_STATUSES = ['in_progress', 'extended', 'upcoming', 'done'] as const;
+export type DisciplineStatus = (typeof DISCIPLINE_STATUSES)[number];
+export const DISCIPLINE_STATUS_LABELS: Record<DisciplineStatus, string> = {
+  in_progress: 'Em andamento',
+  extended: 'Prazo estendido',
+  upcoming: 'Pendente ou futura',
+  done: 'Concluída',
+};
+
+export const DISCIPLINE_BLOCKS = ['A', 'B', 'C'] as const;
+export type DisciplineBlock = (typeof DISCIPLINE_BLOCKS)[number];
+
+/** Avaliação (prova) ou trabalho. */
+export const ASSESSMENT_KINDS = ['exam', 'assignment'] as const;
+export type AssessmentKind = (typeof ASSESSMENT_KINDS)[number];
+
+export const EXAM_TYPES = [
+  'apol',
+  'objective',
+  'discursive',
+  'final_exam',
+  'recovery',
+  'other_exam',
+] as const;
+export const ASSIGNMENT_TYPES = ['practical', 'project', 'other_assignment'] as const;
+export const ASSESSMENT_TYPES = [...EXAM_TYPES, ...ASSIGNMENT_TYPES] as const;
+export type AssessmentType = (typeof ASSESSMENT_TYPES)[number];
+export const ASSESSMENT_TYPE_LABELS: Record<AssessmentType, string> = {
+  apol: 'APOL Objetiva',
+  objective: 'Prova Objetiva',
+  discursive: 'Prova Discursiva',
+  final_exam: 'Exame',
+  recovery: 'Recuperação',
+  other_exam: 'Outra avaliação',
+  practical: 'Atividade prática',
+  project: 'Trabalho',
+  other_assignment: 'Outro trabalho',
+};
+
+/** Chamada da avaliação. Fora a regular, as outras só valem se você precisar ou pedir. */
+export const ASSESSMENT_CALLS = ['regular', 'second_call', 'final_exam', 'recovery'] as const;
+export type AssessmentCall = (typeof ASSESSMENT_CALLS)[number];
+export const ASSESSMENT_CALL_LABELS: Record<AssessmentCall, string> = {
+  regular: 'Regular',
+  second_call: '2ª chamada / Substitutiva',
+  final_exam: 'Exame',
+  recovery: 'Recuperação',
+};
+
+export const MODALITIES = ['online', 'onsite'] as const;
+export type Modality = (typeof MODALITIES)[number];
+export const MODALITY_LABELS: Record<Modality, string> = {
+  online: 'Online (AVA)',
+  onsite: 'Presencial (polo)',
+};

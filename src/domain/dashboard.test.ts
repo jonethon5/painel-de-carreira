@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { at, makeApplication, makeTask, makeTopic } from '../test/factories';
+import {
+  at,
+  makeApplication,
+  makeAssessment,
+  makeDiscipline,
+  makeTask,
+  makeTopic,
+} from '../test/factories';
 import {
   applicationFunnel,
   applicationStreak,
@@ -112,6 +119,29 @@ describe('dashboardDeadlines', () => {
       now,
     );
     expect(items.map((i) => i.title)).toEqual(['atrasada', 'semana']);
+  });
+
+  it('inclui provas e trabalhos pendentes da faculdade, sem os que expiraram ou não contam', () => {
+    const now = at('2026-12-19T09:00');
+    const web = makeDiscipline({ id: 'web', name: 'Web' });
+    const done = makeDiscipline({ id: 'old', name: 'Antiga', status: 'done' });
+    const items = dashboardDeadlines([], [], now, {
+      disciplines: [web, done],
+      assessments: [
+        makeAssessment({ disciplineId: 'web', title: 'Trabalho', closesDate: '2026-12-22' }),
+        makeAssessment({ disciplineId: 'web', title: 'Expirou', closesDate: '2026-12-10' }),
+        makeAssessment({
+          disciplineId: 'web',
+          title: '2ª chamada',
+          call: 'second_call',
+          closesDate: '2026-12-21',
+        }),
+        makeAssessment({ disciplineId: 'old', title: 'De antiga', closesDate: '2026-12-21' }),
+      ],
+    });
+    expect(items.map((i) => [i.kind, i.title, i.disciplineId])).toEqual([
+      ['assessment', 'Trabalho · Web', 'web'],
+    ]);
   });
 });
 
