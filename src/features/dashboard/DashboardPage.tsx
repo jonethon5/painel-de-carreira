@@ -4,8 +4,8 @@ import {
   Flame,
   Home,
   ListChecks,
+  MessagesSquare,
   Repeat,
-  Send,
   Target,
 } from 'lucide-react';
 import { useMemo } from 'react';
@@ -21,10 +21,11 @@ import {
   applicationsInPeriod,
   applicationStreak,
   buildSummary,
-  dailyApplications,
   dailyDetails,
   dashboardDeadlines,
   type PeriodPreset,
+  periodPhrase,
+  periodTotals,
   resolvePeriod,
   todayTasks,
 } from '../../domain/dashboard';
@@ -72,9 +73,7 @@ export function DashboardPage() {
     () => dailyDetails(applications, tasks, topics, period),
     [applications, tasks, topics, period],
   );
-  const sentInPeriod = chartDays.reduce((sum, d) => sum + d.sent.length, 0);
 
-  const week = useMemo(() => dailyApplications(applications, today), [applications, today]);
   const streak = useMemo(() => applicationStreak(applications, today), [applications, today]);
   const funnel = useMemo(() => applicationFunnel(inPeriod), [inPeriod]);
   /** Situação atual, sem o filtro de período (para os indicadores do topo). */
@@ -91,9 +90,10 @@ export function DashboardPage() {
   const trackById = useMemo(() => new Map(tracks.map((t) => [t.id, t])), [tracks]);
   const day = todayTasks(tasks, today);
   const reviews = dueTopics(topics, today).length;
-  const sentToday = week.at(-1)?.count ?? 0;
-  const sentWeek = week.reduce((sum, d) => sum + d.count, 0);
   const goal = settings.dailyGoal;
+  const totals = periodTotals(chartDays, goal);
+  const phrase = periodPhrase(period);
+  const goalMet = totals.goal > 0 && totals.sent >= totals.goal;
 
   const copySummary = async () => {
     const text = buildSummary({ applications, tasks, topics, dailyGoal: goal, now, today });
@@ -133,83 +133,89 @@ export function DashboardPage() {
         </EmptyState>
       ) : (
         <div className="content content-wide">
+          <div className="dash-toolbar dash-toolbar-top">
+            <PeriodPicker period={period} today={today} onChange={setPeriod} />
+            <span className="muted">
+              Vale para a página toda, menos Em andamento, Prazos e Estudar agora.
+            </span>
+          </div>
+
           <div className="tiles">
             <Tile
               to="/candidaturas"
               icon={<Target size={16} aria-hidden />}
-              value={`${sentToday}/${goal}`}
-              label={sentToday >= goal ? 'meta do dia batida' : 'candidaturas hoje'}
-              highlight={sentToday >= goal}
+              value={`${totals.sent}/${totals.goal}`}
+              label={goalMet ? `meta batida ${phrase}` : `candidaturas ${phrase}`}
+              highlight={goalMet}
             >
               <span
                 className="goal-bar"
                 role="progressbar"
-                aria-label="Meta do dia"
+                aria-label="Meta do período"
                 aria-valuemin={0}
-                aria-valuemax={goal}
-                aria-valuenow={Math.min(sentToday, goal)}
+                aria-valuemax={totals.goal}
+                aria-valuenow={Math.min(totals.sent, totals.goal)}
               >
-                <span style={{ width: `${Math.min(100, (sentToday / goal) * 100)}%` }} />
+                <span
+                  style={{
+                    width: `${totals.goal === 0 ? 0 : Math.min(100, (totals.sent / totals.goal) * 100)}%`,
+                  }}
+                />
               </span>
             </Tile>
             <Tile
               icon={<Flame size={16} aria-hidden />}
-              value={streak.days}
+              value={`${totals.activeDays}/${totals.days}`}
               label={
-                streak.days > 0 && !streak.includesToday
-                  ? 'dias seguidos · envie uma hoje'
-                  : streak.days === 1
-                    ? 'dia seguido'
-                    : 'dias seguidos'
+                streak.days > 0
+                  ? `${totals.days === 1 ? 'dia' : 'dias'} com envio · sequência de ${streak.days}`
+                  : `${totals.days === 1 ? 'dia' : 'dias'} com envio`
               }
             />
             <Tile
-              icon={<Send size={16} aria-hidden />}
-              value={sentWeek}
-              label="enviadas em 7 dias"
+              icon={<MessagesSquare size={16} aria-hidden />}
+              value={funnel.interviews}
+              label={`${funnel.interviews === 1 ? 'chegou' : 'chegaram'} a entrevista · ${funnel.interviewRate}% das enviadas`}
             />
             <Tile
               to="/candidaturas"
               icon={<Briefcase size={16} aria-hidden />}
               value={current.active}
-              label={`em andamento · ${current.interviewRate}% chegam a entrevista`}
+              label="em andamento agora"
             />
             <Tile
               to="/tarefas"
               icon={<ListChecks size={16} aria-hidden />}
-              value={`${day.done}/${day.total}`}
+              value={totals.tasksDone}
               label={
                 day.overdue > 0
-                  ? `tarefas de hoje · ${day.overdue} atrasada${day.overdue === 1 ? '' : 's'}`
-                  : 'tarefas de hoje feitas'
+                  ? `tarefas feitas ${phrase} · ${day.overdue} atrasada${day.overdue === 1 ? '' : 's'}`
+                  : `tarefas feitas ${phrase}`
               }
               highlight={day.overdue > 0}
             />
             <Tile
               to="/aprendizado/revisao"
               icon={<Repeat size={16} aria-hidden />}
-              value={reviews}
-              label={reviews === 1 ? 'revisão para hoje' : 'revisões para hoje'}
+              value={totals.reviews}
+              label={
+                reviews > 0
+                  ? `revisões feitas ${phrase} · ${reviews} para hoje`
+                  : `revisões feitas ${phrase}`
+              }
               highlight={reviews > 0}
             />
           </div>
 
           <div className="dash-grid">
             <div className="dash-main">
-              <div className="dash-toolbar">
-                <PeriodPicker period={period} today={today} onChange={setPeriod} />
-                <span className="muted">
-                  Vale para o gráfico, o funil, Por que encerram e O que dá resultado.
-                </span>
-              </div>
-
               <section className="dash-card">
                 <h2 className="dash-card-title">
                   Candidaturas por dia
                   <span className="muted">
-                    {sentInPeriod} {sentInPeriod === 1 ? 'enviada' : 'enviadas'}
+                    {totals.sent} {totals.sent === 1 ? 'enviada' : 'enviadas'}
                     {chartDays.length > 1 &&
-                      ` · média de ${(sentInPeriod / chartDays.length).toLocaleString('pt-BR', {
+                      ` · média de ${(totals.sent / chartDays.length).toLocaleString('pt-BR', {
                         maximumFractionDigits: 1,
                       })} por dia`}
                   </span>

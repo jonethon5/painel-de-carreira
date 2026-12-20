@@ -8,6 +8,8 @@ import {
   dailyApplications,
   dailyDetails,
   periodDays,
+  periodPhrase,
+  periodTotals,
   resolvePeriod,
   dashboardDeadlines,
   todayTasks,
@@ -211,5 +213,32 @@ describe('período do painel', () => {
       { date: '2026-12-18', sent: [sent], tasksDone: 0, reviews: 0 },
       { date: today, sent: [], tasksDone: 1, reviews: 1 },
     ]);
+  });
+
+  it('soma os totais do período para os KPIs', () => {
+    const period = resolvePeriod('custom', today, { start: '2026-12-17', end: today });
+    const days = dailyDetails(
+      sentOn('2026-12-17', '2026-12-17', today),
+      [makeTask({ status: 'done', completedAt: '2026-12-18T15:00:00.000Z' })],
+      [makeTopic({ lastReviewedAt: '2026-12-19T13:00:00.000Z' })],
+      period,
+    );
+    expect(periodTotals(days, 3)).toEqual({
+      days: 3,
+      sent: 3,
+      goal: 9,
+      activeDays: 2,
+      tasksDone: 1,
+      reviews: 1,
+    });
+  });
+
+  it('descreve o período numa frase', () => {
+    expect(periodPhrase(resolvePeriod('today', today))).toBe('hoje');
+    expect(periodPhrase(resolvePeriod('yesterday', today))).toBe('ontem');
+    expect(periodPhrase(resolvePeriod('30d', today))).toBe('em 30 dias');
+    expect(periodPhrase(resolvePeriod('custom', today, { start: '2026-12-01', end: today }))).toBe(
+      'no período',
+    );
   });
 });

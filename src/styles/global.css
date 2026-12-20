@@ -3954,3 +3954,7 @@ dialog.palette::backdrop {
 .backup-banner .icon-btn {
   color: currentColor;
 }
+
+.dash-toolbar-top {
+  margin-bottom: 12px;
+}

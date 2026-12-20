@@ -301,3 +301,34 @@ export function dailyDetails(
   }
   return [...byDate.values()];
 }
+
+/** Totais do período para os KPIs do Início. */
+export interface PeriodTotals {
+  days: number;
+  sent: number;
+  /** Meta diária vezes os dias do período. */
+  goal: number;
+  /** Dias com pelo menos uma candidatura enviada. */
+  activeDays: number;
+  tasksDone: number;
+  reviews: number;
+}
+
+export function periodTotals(days: DayDetail[], dailyGoal: number): PeriodTotals {
+  return {
+    days: days.length,
+    sent: days.reduce((sum, d) => sum + d.sent.length, 0),
+    goal: dailyGoal * days.length,
+    activeDays: days.filter((d) => d.sent.length > 0).length,
+    tasksDone: days.reduce((sum, d) => sum + d.tasksDone, 0),
+    reviews: days.reduce((sum, d) => sum + d.reviews, 0),
+  };
+}
+
+/** Como o período entra numa frase: "hoje", "nos últimos 7 dias", "no período". */
+export function periodPhrase(period: Period): string {
+  if (period.preset === 'today') return 'hoje';
+  if (period.preset === 'yesterday') return 'ontem';
+  if (period.preset === 'custom') return 'no período';
+  return `em ${periodDays(period).length} dias`;
+}
