@@ -26,8 +26,7 @@ export function Pagination({
   onSize,
   noun,
 }: PaginationProps) {
-  // Lista curta: nem mostra o rodapé.
-  if (total <= PAGE_SIZES[0]) return null;
+  if (total === 0) return null;
   const go = (next: number) => {
     onPage(next);
     // Volta ao topo da lista para continuar lendo de cima.

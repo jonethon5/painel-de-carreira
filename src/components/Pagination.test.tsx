@@ -67,7 +67,7 @@ describe('paginação', () => {
     expect(screen.getByText('Página 1 de 3')).toBeInTheDocument();
   });
 
-  it('lista curta não mostra o rodapé', () => {
+  it('lista curta mostra o rodapé com uma página só', () => {
     render(
       <Pagination
         page={1}
@@ -81,7 +81,8 @@ describe('paginação', () => {
         noun="itens"
       />,
     );
-    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+    expect(screen.getByText('1–10 de 10 itens')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Próxima página' })).toBeDisabled();
   });
 });
 
