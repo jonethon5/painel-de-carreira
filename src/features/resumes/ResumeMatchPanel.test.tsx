@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { DataContext, ToastContext, type DataState } from '../../app/contexts';
@@ -18,9 +18,17 @@ function makeResume(id: string, name: string, text?: string): Resume {
   };
 }
 
-const job = 'Requisitos: Java, Spring Boot, PostgreSQL e Docker. Diferencial: AWS.';
-const node = makeResume('node', 'Back-end Node', 'Node.js, TypeScript, Docker, Git.');
-const java = makeResume('java', 'Estágio Java', 'Java, Spring Boot, PostgreSQL, Docker.');
+const job = 'Requisitos:\n- Java, Spring Boot, PostgreSQL e Docker\nDiferencial:\n- AWS';
+const node = makeResume(
+  'node',
+  'Back-end Node',
+  'Experiência\nDesenvolvi APIs em Node.js com TypeScript e Docker.\nCompetências\nGit',
+);
+const java = makeResume(
+  'java',
+  'Estágio Java',
+  'Projetos\nCriei uma API em Java com Spring Boot e PostgreSQL, rodando em Docker.\nCompetências\nAWS',
+);
 const pdf = makeResume('pdf', 'Só PDF');
 
 function renderPanel(
@@ -52,22 +60,37 @@ function renderPanel(
 }
 
 describe('currículo × vaga no formulário', () => {
-  it('mostra a nota, o que falta e sugere a versão que combina mais', async () => {
+  it('mostra o percentual, a faixa, o que falta e sugere a versão que combina mais', async () => {
     const user = userEvent.setup();
     const { onPick } = renderPanel([node, java], 'node');
 
-    expect(screen.getByText('17%')).toBeInTheDocument();
-    expect(screen.getByText('1 de 6 itens da vaga')).toBeInTheDocument();
-    expect(screen.getByText('PostgreSQL')).toBeInTheDocument();
-    expect(screen.getByText(/“Estágio Java” combina mais \(83%\)/)).toBeInTheDocument();
+    expect(screen.getByText('18%')).toBeInTheDocument();
+    expect(screen.getByText('aderência baixa')).toBeInTheDocument();
+    expect(screen.getByText('Exigidos 25% · Desejáveis 0%')).toBeInTheDocument();
+    const missing = screen.getByText('Falta').closest('.match-group') as HTMLElement;
+    expect(
+      within(missing)
+        .getAllByRole('listitem')
+        .map((li) => li.dataset.score),
+    ).toEqual(['0', '0', '0', '0']);
+    expect(within(missing).getByText('PostgreSQL')).toBeInTheDocument();
+    const has = screen.getByText('Já tem').closest('.match-group') as HTMLElement;
+    expect(within(has).getByText('Docker')).toBeInTheDocument();
+    expect(screen.getByText(/Você já usou Java em algum projeto/)).toBeInTheDocument();
+    expect(screen.getByText(/“Estágio Java” combina mais \(85%\)/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Usar esta' }));
     expect(onPick).toHaveBeenCalledWith('java');
   });
 
-  it('sem versão escolhida, compara com a que mais combina', () => {
+  it('sem versão escolhida, compara com a que mais combina e mostra o parcial', () => {
     renderPanel([node, java], '');
-    expect(screen.getByText('83%')).toBeInTheDocument();
+    expect(screen.getByText('85%')).toBeInTheDocument();
+    expect(screen.getByText('aderência muito alta')).toBeInTheDocument();
+    const partial = screen.getByText('Parcial').closest('.match-group') as HTMLElement;
+    expect(within(partial).getByText('AWS')).toBeInTheDocument();
+    expect(within(partial).getByText(/aparece só em Competências/)).toBeInTheDocument();
+    expect(screen.queryByText('Falta')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Usar esta' })).not.toBeInTheDocument();
   });
 

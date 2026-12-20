@@ -5631,10 +5631,128 @@ dialog.palette::backdrop {
   font-weight: 600;
 }
 
-.match-chips {
+.match-band {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text-2);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.match-band[data-band='baixa'] {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+
+.match-band[data-band='média'] {
+  background: var(--warning-soft);
+  color: var(--warning-text);
+}
+
+.match-band[data-band='alta'],
+.match-band[data-band='muito alta'] {
+  background: var(--success-soft);
+  color: var(--success-text);
+}
+
+.match-breakdown {
+  margin: -4px 0 0;
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.match-rows,
+.match-questions {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.match-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.match-row-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 50%;
+}
+
+.match-row[data-score='1'] .match-row-icon {
+  background: var(--success-soft);
+  color: var(--success-text);
+}
+
+.match-row[data-score='0.5'] .match-row-icon {
+  background: var(--warning-soft);
+  color: var(--warning-text);
+}
+
+.match-row[data-score='0'] .match-row-icon {
+  background: var(--danger-soft);
+  color: var(--danger-text);
+}
+
+.match-row-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.match-row-title {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+
+.match-row-group {
+  color: var(--text-3);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.match-row-group[data-group='exigido'] {
+  color: var(--accent);
+}
+
+.match-row-note {
+  display: block;
+  color: var(--text-3);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+
+.match-education {
+  margin: 0;
+  font-size: 12.5px;
+}
+
+.match-questions li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.match-questions svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent);
 }
 
 .match-actions {

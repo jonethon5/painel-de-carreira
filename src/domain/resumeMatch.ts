@@ -1,227 +1,515 @@
 /**
- * Currículo × vaga: compara o texto do anúncio com o texto do currículo, tudo no aparelho.
- * Procura tecnologias e competências conhecidas (com apelidos) e os termos que mais se repetem
- * na vaga. Não usa IA nem envia nada.
+ * Currículo × vaga, tudo no aparelho e sem IA.
+ *
+ * 1. A vaga é separada em Exigido, Desejável, Formação e Responsabilidades pelos títulos.
+ * 2. Cada tecnologia pedida ganha nota no currículo: 1 se aparece ligada a experiência ou
+ *    projeto, 0,5 se só está em competências (ou aparece de forma indireta), 0 se não aparece.
+ * 3. Pesos: Exigido 60%, Desejável 25%, Formação 15%, redistribuídos quando falta um grupo.
+ *
+ * Nada é inventado: toda nota acima de zero tem um trecho do currículo como evidência.
  */
+import { COMPILED_SKILLS, normalizeText, type CompiledSkill } from './resumeSkills';
 
-interface SkillDefinition {
-  name: string;
-  /** Padrões sobre o texto normalizado (minúsculas, sem acento). */
-  patterns: string[];
+export { findSkills, normalizeText } from './resumeSkills';
+
+export type Score = 0 | 0.5 | 1;
+export type MatchGroup = 'exigido' | 'desejavel';
+export type MatchBand = 'baixa' | 'média' | 'alta' | 'muito alta';
+
+export interface MatchItem {
+  item: string;
+  nota: Score;
+  /** Trecho curto do currículo, ou null quando não aparece. */
+  evidencia: string | null;
+  grupo: MatchGroup;
+  /** Com nota 0,5: o que falta para virar 1,0. */
+  falta?: string;
 }
 
-const SKILLS: SkillDefinition[] = [
-  { name: 'Java', patterns: ['java'] },
-  { name: 'Spring', patterns: ['spring boot', 'springboot', 'spring framework', 'spring'] },
-  { name: 'Spring Security', patterns: ['spring security'] },
-  { name: 'Hibernate/JPA', patterns: ['hibernate', 'jpa'] },
-  { name: 'Maven', patterns: ['maven'] },
-  { name: 'Gradle', patterns: ['gradle'] },
-  { name: 'JUnit', patterns: ['junit', 'mockito'] },
-  { name: 'Kotlin', patterns: ['kotlin'] },
-  { name: 'JavaScript', patterns: ['javascript', 'js', 'ecmascript', 'es6'] },
-  { name: 'TypeScript', patterns: ['typescript'] },
-  { name: 'Node.js', patterns: ['node\\.?js', 'node'] },
-  { name: 'Express', patterns: ['express\\.?js', 'express'] },
-  { name: 'NestJS', patterns: ['nest\\.?js'] },
-  { name: 'Jest', patterns: ['jest', 'vitest'] },
-  { name: 'React', patterns: ['react\\.?js', 'react'] },
-  { name: 'Next.js', patterns: ['next\\.?js'] },
-  { name: 'Angular', patterns: ['angular'] },
-  { name: 'Vue', patterns: ['vue\\.?js', 'vue'] },
-  { name: 'HTML', patterns: ['html5?'] },
-  { name: 'CSS', patterns: ['css3?', 'sass', 'scss', 'tailwind'] },
-  { name: 'Python', patterns: ['python'] },
-  { name: 'C#', patterns: ['c#', 'csharp'] },
-  { name: '.NET', patterns: ['\\.net', 'dotnet', 'asp\\.net'] },
-  { name: 'PHP', patterns: ['php', 'laravel'] },
-  { name: 'Go', patterns: ['golang'] },
-  {
-    name: 'SQL',
-    patterns: [
-      'sql',
-      'postgresql',
-      'postgres',
-      'mysql',
-      'sql server',
-      'oracle',
-      'sqlite',
-      'mariadb',
-    ],
-  },
-  { name: 'PostgreSQL', patterns: ['postgresql', 'postgres'] },
-  { name: 'MySQL', patterns: ['mysql', 'mariadb'] },
-  { name: 'NoSQL', patterns: ['nosql'] },
-  { name: 'MongoDB', patterns: ['mongodb', 'mongo'] },
-  { name: 'Redis', patterns: ['redis'] },
-  { name: 'Banco de dados', patterns: ['bancos? de dados', 'databases?', 'modelagem de dados'] },
-  { name: 'APIs REST', patterns: ['rest', 'restful', 'apis? rest'] },
-  { name: 'GraphQL', patterns: ['graphql'] },
-  { name: 'Swagger/OpenAPI', patterns: ['swagger', 'openapi'] },
-  { name: 'JWT/OAuth', patterns: ['jwt', 'oauth2?'] },
-  {
-    name: 'Microsserviços',
-    patterns: ['microsservicos?', 'microservicos?', 'micro-servicos?', 'microservices?'],
-  },
-  { name: 'Mensageria', patterns: ['mensageria', 'kafka', 'rabbitmq', 'sqs', 'filas?'] },
-  { name: 'Kafka', patterns: ['kafka'] },
-  { name: 'RabbitMQ', patterns: ['rabbitmq'] },
-  { name: 'Docker', patterns: ['docker', 'containers?', 'conteineres'] },
-  { name: 'Kubernetes', patterns: ['kubernetes', 'k8s'] },
-  { name: 'AWS', patterns: ['aws', 'amazon web services'] },
-  { name: 'Azure', patterns: ['azure'] },
-  { name: 'Google Cloud', patterns: ['gcp', 'google cloud'] },
-  { name: 'Terraform', patterns: ['terraform'] },
-  {
-    name: 'CI/CD',
-    patterns: [
-      'ci ?/ ?cd',
-      'integracao continua',
-      'entrega continua',
-      'continuous integration',
-      'github actions',
-      'gitlab ci',
-      'jenkins',
-      'pipelines?',
-    ],
-  },
-  { name: 'Git', patterns: ['git', 'github', 'gitlab', 'bitbucket', 'versionamento'] },
-  { name: 'Linux', patterns: ['linux', 'bash', 'shell'] },
-  {
-    name: 'Testes automatizados',
-    patterns: [
-      'testes? (?:unitarios?|automatizados?|de unidade|de integracao)',
-      'unit tests?',
-      'unit testing',
-      'automated tests?',
-      'junit',
-      'jest',
-      'vitest',
-      'mockito',
-      'tdd',
-    ],
-  },
-  { name: 'TDD', patterns: ['tdd', 'test driven development'] },
-  { name: 'Clean Code', patterns: ['clean code', 'codigo limpo'] },
-  { name: 'SOLID', patterns: ['solid'] },
-  { name: 'Design Patterns', patterns: ['design patterns?', 'padroes de projeto'] },
-  {
-    name: 'Arquitetura',
-    patterns: ['clean architecture', 'arquitetura limpa', 'arquitetura hexagonal', 'ddd', 'mvc'],
-  },
-  {
-    name: 'Orientação a objetos',
-    patterns: ['orientacao a objetos?', 'orientada a objetos', 'poo', 'oop', 'object oriented'],
-  },
-  {
-    name: 'Estruturas de dados',
-    patterns: ['estruturas? de dados', 'data structures?', 'algoritmos', 'algorithms'],
-  },
-  { name: 'Lógica de programação', patterns: ['logica de programacao'] },
-  { name: 'Métodos ágeis', patterns: ['scrum', 'kanban', 'agil', 'ageis', 'agile'] },
-  { name: 'Inglês', patterns: ['ingles', 'english'] },
-  { name: 'Excel', patterns: ['excel'] },
-  { name: 'Power BI', patterns: ['power ?bi'] },
+export interface EducationMatch {
+  nota: Score;
+  evidencia: string | null;
+  /** O que a vaga pede, em poucas palavras. */
+  pedido: string;
+}
+
+export interface GroupScore {
+  /** Média das notas do grupo, de 0 a 1. */
+  nota: number;
+  /** Peso usado depois da redistribuição, de 0 a 1. */
+  peso: number;
+}
+
+export interface ResumeMatchReport {
+  /** De 0 a 100. Sem nada para comparar na vaga: null. */
+  percentual: number | null;
+  faixa: MatchBand | null;
+  exigidos: MatchItem[];
+  desejaveis: MatchItem[];
+  formacao: EducationMatch | null;
+  /** Itens com nota 0, exigidos primeiro. */
+  faltando: string[];
+  /** Itens com nota 0,5 e o que falta para virar 1,0. */
+  parciais: string[];
+  /** Perguntas sobre o que você pode ter vivido. Nunca afirmam nada. */
+  sugestoes: string[];
+  grupos: { exigido?: GroupScore; desejavel?: GroupScore; formacao?: GroupScore };
+  /** Tecnologias citadas só nas responsabilidades (não entram na nota). */
+  responsabilidades: string[];
+}
+
+// ---------------------------------------------------------------------------
+// Vaga: seções
+// ---------------------------------------------------------------------------
+
+type JobSection = 'exigido' | 'desejavel' | 'formacao' | 'responsabilidades' | 'outro' | 'intro';
+
+const JOB_HEADINGS: [JobSection, RegExp][] = [
+  [
+    'desejavel',
+    /^(?:requisitos |conhecimentos |habilidades )?(?:desejave(?:l|is)|diferencia(?:l|is)|sera um (?:diferencial|plus)|nice to have|bonus|pontos extras|plus|preferred|extras?|seria (?:legal|otimo))\b/,
+  ],
+  [
+    'exigido',
+    /^(?:requisitos|pre-?requisitos|qualificacoes|experiencia exigida|exigencias|obrigatorios?|o que (?:buscamos|esperamos|procuramos)|o que voce precisa|voce precisa ter|conhecimentos|habilidades|competencias|perfil|must have|requirements|required|requisitos tecnicos|e importante que voce tenha|para se candidatar|stack)\b/,
+  ],
+  ['formacao', /^(?:formacao|escolaridade|educacao|education|graduacao)\b/],
+  [
+    'responsabilidades',
+    /^(?:responsabilidades|atividades|atribuicoes|principais atividades|o que voce (?:vai|ira) fazer|(?:no |seu )?dia a dia|desafios|responsibilities|what you(?:'| wi)ll do|sobre a vaga|descricao da vaga)\b/,
+  ],
+  [
+    'outro',
+    /^(?:beneficios|sobre (?:a empresa|nos|a gente|o time)|quem somos|local(?: de trabalho)?|salario|remuneracao|contratacao|modelo de (?:trabalho|contratacao)|etapas|processo seletivo|informacoes adicionais|regime|horario|diversidade|o que oferecemos)\b/,
+  ],
 ];
 
-/** Palavras comuns que não dizem nada sobre a vaga. Já normalizadas, com 4 letras ou mais. */
-const STOPWORDS = new Set(
-  `para pelo pela pelos pelas como mais menos sobre entre desde ate tambem quando onde
-  cada todo toda todos todas muito muita muitos muitas outro outra outros outras mesmo mesma
-  esse essa esses essas este esta estes estas isso isto aqui seja sera serao sendo sido
-  temos tera fazer faz feito voce voces nossa nosso nossas nossos sua seus suas dele dela
-  deles delas qual quais queremos buscamos procuramos busca procura oferecemos oportunidade
-  vaga vagas empresa empresas time times equipe equipes area areas trabalho trabalhar
-  experiencia experiencias conhecimento conhecimentos conhecer desejavel desejaveis
-  diferencial diferenciais requisito requisitos responsabilidade responsabilidades
-  atividade atividades beneficio beneficios obrigatorio obrigatorios necessario
-  necessarios principais principal pessoa pessoas profissional profissionais junior
-  pleno senior estagio estagiario estagiaria nivel anos meses hora horas dias semana
-  local remoto remota hibrido hibrida presencial salario contrato regime clt cnpj
-  vale refeicao alimentacao transporte saude odontologico plano auxilio bonus ferias
-  inclusao diversidade candidato candidata candidatos candidatas processo seletivo
-  etapa etapas entrevista entrevistas atuar atuacao atuara apoio apoiar ajudar ajuda
-  desenvolver desenvolvimento desenvolvedor desenvolvedora desenvolvedores criar criacao
-  manter manutencao garantir participar participacao contribuir identificar utilizar
-  utilizacao forma formas bem boas bons bom boa grande grandes novo nova novos novas
-  ensino superior cursando completo formado formada graduacao curso cursos areas afins
-  with that this from your will have they them their what which about into more such
-  team work working experience knowledge skills skill strong ability good must able
-  years year including other also like using based within across role roles company
-  requirements responsibilities benefits plus nice would should could looking join`
-    .split(/\s+/)
-    .filter(Boolean),
+const DESIRABLE_MARK =
+  /\b(?:desejave(?:l|is)|diferencia(?:l|is)|nice to have|sera um plus|e um plus|(?:um )?plus\b|bonus)/;
+
+interface JobLine {
+  section: JobSection;
+  text: string;
+  /** O mesmo trecho como foi escrito (com acentos e maiúsculas), para mostrar. */
+  original: string;
+}
+
+const HEADING_FILLER = new Set(
+  `e qualificacoes obrigatorios obrigatorias tecnicos tecnicas necessarios necessarias academica
+  minima minimos basicos profissional profissionais desejaveis adicionais exigidos exigidas se voce
+  tivesse tiver do da de para a o vaga cargo sua seu time requisitos diferenciais esperamos
+  buscamos`.split(/\s+/),
 );
 
-/** Minúsculas, sem acentos e com espaços simples. */
-export function normalizeText(text: string): string {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .replace(/\s+/g, ' ');
-}
+const wordCount = (text: string) => text.split(/\s+/).filter(Boolean).length;
+const hasSkill = (text: string) => COMPILED_SKILLS.some((s) => s.regex.test(text));
 
-const compiled = SKILLS.map((skill) => ({
-  name: skill.name,
-  regex: new RegExp(`(?<![a-z0-9])(?:${skill.patterns.join('|')})(?![a-z0-9#])`, 'u'),
-}));
-
-/** Tecnologias e competências conhecidas que aparecem no texto. */
-export function findSkills(text: string): string[] {
-  const normalized = normalizeText(text);
-  return compiled.filter((s) => s.regex.test(normalized)).map((s) => s.name);
-}
-
-const WORD = /[a-z][a-z0-9+#.-]*[a-z0-9+#]/g;
-
-/** Plural simples fora, para "microsservico" e "microsservicos" contarem igual. */
-const stem = (word: string) => (word.length > 4 ? word.replace(/e?s$/, '') : word);
-
-/** Termos que mais se repetem no texto (fora as palavras comuns e as tecnologias conhecidas). */
-export function frequentTerms(text: string, limit = 10): { term: string; count: number }[] {
-  const counts = new Map<string, number>();
-  for (const word of normalizeText(text).match(WORD) ?? []) {
-    if (word.length < 4 || STOPWORDS.has(word)) continue;
-    counts.set(word, (counts.get(word) ?? 0) + 1);
+/**
+ * Linha que é título de seção: curta ("Requisitos e qualificações", "Diferenciais") ou
+ * "Título: conteúdo" na mesma linha. Num item de lista ("- Desejável: AWS"), vale só para a
+ * própria linha (`inline`).
+ */
+function headingOf(norm: string): { section: JobSection; rest: string; inline: boolean } | null {
+  const bullet = /^\s*[-•*>|]/.test(norm);
+  const clean = norm.replace(/^[\s\-•*#>|]+/, '').trim();
+  for (const [section, regex] of JOB_HEADINGS) {
+    const found = regex.exec(clean);
+    if (!found) continue;
+    const after = clean.slice(found[0].length);
+    const colon = /^[^:]{0,40}:\s*(.*)$/.exec(after);
+    if (colon) {
+      const rest = colon[1] ?? '';
+      return { section, rest, inline: bullet && rest.trim() !== '' };
+    }
+    // Sem dois-pontos: só é título se o resto for só palavras de título
+    // ("Requisitos e qualificações"); "Graduação em Tecnologia" é conteúdo.
+    const words = after.split(/\s+/).filter(Boolean);
+    if (words.every((w) => HEADING_FILLER.has(w)) && !/[.;]$/.test(clean)) {
+      return { section, rest: '', inline: false };
+    }
   }
-  const known = new Set(
-    [...counts.keys()].filter((word) => compiled.some((s) => s.regex.test(word))),
+  return null;
+}
+
+function jobLines(job: string): JobLine[] {
+  const lines: JobLine[] = [];
+  let section: JobSection = 'intro';
+  for (const raw of job.split(/\r?\n/)) {
+    const line = normalizeText(raw).trim();
+    if (!line) continue;
+    const written = raw
+      .trim()
+      .replace(/^[\s\-•*#>|]+/, '')
+      .trim();
+    const heading = headingOf(line);
+    if (heading?.rest) {
+      const original = written.slice(written.indexOf(':') + 1).trim();
+      if (!heading.inline) section = heading.section;
+      lines.push({ section: heading.section, text: heading.rest, original });
+      continue;
+    }
+    if (heading) {
+      section = heading.section;
+      continue;
+    }
+    lines.push({ section, text: line, original: written });
+  }
+  return lines;
+}
+
+interface JobItems {
+  exigido: CompiledSkill[];
+  desejavel: CompiledSkill[];
+  responsabilidades: string[];
+}
+
+function skillsIn(text: string): CompiledSkill[] {
+  return COMPILED_SKILLS.filter((s) => s.regex.test(text));
+}
+
+export function extractJobItems(job: string): JobItems {
+  const lines = jobLines(job);
+  const hasRequirementHeadings = lines.some(
+    (l) => l.section === 'exigido' || l.section === 'desejavel',
   );
-  return [...counts.entries()]
-    .filter(([word, count]) => count >= 2 && !known.has(word))
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, limit)
-    .map(([term, count]) => ({ term, count }));
+  const required = new Map<string, CompiledSkill>();
+  const desirable = new Map<string, CompiledSkill>();
+  const context = new Map<string, CompiledSkill>();
+
+  for (const line of lines) {
+    const found = skillsIn(line.text);
+    if (found.length === 0) continue;
+    const markedDesirable = line.section === 'desejavel' || DESIRABLE_MARK.test(line.text);
+    let target: Map<string, CompiledSkill> | null;
+    if (markedDesirable) target = desirable;
+    else if (line.section === 'exigido') target = required;
+    else if (line.section === 'outro' || line.section === 'formacao') target = null;
+    // Sem títulos de requisitos, tudo o que não é desejável conta como exigido.
+    else target = hasRequirementHeadings ? context : required;
+    if (!target) continue;
+    for (const skill of found) target.set(skill.name, skill);
+  }
+
+  // Nada técnico em "Requisitos": o resto da vaga (intro, responsabilidades) vira o exigido.
+  if (required.size === 0) {
+    for (const [name, skill] of context) required.set(name, skill);
+    context.clear();
+  }
+  for (const name of required.keys()) desirable.delete(name);
+  const responsabilidades = [...context.keys()].filter(
+    (name) => !required.has(name) && !desirable.has(name),
+  );
+  return { exigido: [...required.values()], desejavel: [...desirable.values()], responsabilidades };
 }
 
-export interface ResumeMatch {
-  /** Tecnologias da vaga que estão no currículo. */
-  matched: string[];
-  /** Tecnologias da vaga que não aparecem no currículo. */
-  missing: string[];
-  /** De 0 a 100. Sem tecnologias conhecidas na vaga: null. */
-  score: number | null;
-  /** Termos que se repetem na vaga e se aparecem no currículo. */
-  terms: { term: string; count: number; inResume: boolean }[];
+// ---------------------------------------------------------------------------
+// Currículo: seções e notas
+// ---------------------------------------------------------------------------
+
+type ResumeSection =
+  'experiencia' | 'projetos' | 'competencias' | 'formacao' | 'cursos' | 'resumo' | 'outro' | 'topo';
+
+const RESUME_HEADINGS: [ResumeSection, RegExp][] = [
+  [
+    'experiencia',
+    /^(?:experiencias?|historico profissional|atuacao profissional|(?:work |professional )?experience|carreira)\b/,
+  ],
+  ['projetos', /^(?:projetos?|portfolio|projects?)\b/],
+  [
+    'competencias',
+    /^(?:habilidades|competencias|conhecimentos|tecnologias|principais tecnologias|stack|tech stack|ferramentas|hard skills|skills|soft skills)\b/,
+  ],
+  ['formacao', /^(?:formacao|educacao|escolaridade|education|academico)\b/],
+  ['cursos', /^(?:cursos|certificacoes|certificados|certifications)\b/],
+  ['resumo', /^(?:resumo|sobre(?: mim)?$|perfil|objetivo|apresentacao|summary|about)\b/],
+  [
+    'outro',
+    /^(?:idiomas|languages|contato|informacoes pessoais|dados pessoais|voluntariado|interesses|atividades complementares|links)\b/,
+  ],
+];
+
+/** Título de seção do currículo: começa com a palavra da seção, curto e sem tecnologia. */
+function resumeHeading(title: string): ResumeSection | undefined {
+  if (title.length > 40 || wordCount(title) > 4 || hasSkill(title)) return undefined;
+  return RESUME_HEADINGS.find(([, regex]) => regex.test(title))?.[0];
 }
 
-export function resumeMatch(jobDescription: string, resumeText: string): ResumeMatch {
-  const jobSkills = findSkills(jobDescription);
-  const resumeSkills = new Set(findSkills(resumeText));
-  const matched = jobSkills.filter((s) => resumeSkills.has(s));
-  const missing = jobSkills.filter((s) => !resumeSkills.has(s));
-  const resumeWords = new Set((normalizeText(resumeText).match(WORD) ?? []).map(stem));
-  const terms = frequentTerms(jobDescription).map((t) => ({
-    ...t,
-    inResume: resumeWords.has(stem(t.term)),
-  }));
+const ACTION =
+  /\b(?:desenvolvi|desenvolvo|desenvolvendo|criei|crio|criando|implementei|implemento|implementando|construi|construo|construindo|atuei|atuo|atuando|trabalhei|trabalho com|participei|integrei|automatizei|refatorei|mantive|mantenho|apliquei|utilizei|utilizo|utilizando|usei|uso|usando|com uso de|responsavel por|built|developed|implemented|created|designed|worked|using)\b/;
+
+interface ResumeLine {
+  section: ResumeSection;
+  norm: string;
+  original: string;
+}
+
+function resumeLines(resume: string): ResumeLine[] {
+  const lines: ResumeLine[] = [];
+  let section: ResumeSection = 'topo';
+  for (const original of resume.replace(/\r\n?/g, '\n').split('\n')) {
+    const norm = normalizeText(original).trim();
+    if (!norm) continue;
+    const title = norm
+      .replace(/[:\-–|•*#]+$/g, '')
+      .replace(/^[\s\-•*#]+/, '')
+      .trim();
+    const heading = resumeHeading(title);
+    if (heading) {
+      section = heading;
+      continue;
+    }
+    lines.push({ section, norm, original: original.trim() });
+  }
+  return lines;
+}
+
+const SECTION_LABELS: Partial<Record<ResumeSection, string>> = {
+  competencias: 'só em Competências',
+  cursos: 'só em Cursos',
+  resumo: 'só no resumo',
+  formacao: 'só em Formação',
+};
+
+/** Trecho curto da linha, centrado no termo. */
+function excerpt(line: ResumeLine, regex: RegExp): string {
+  const text = line.original;
+  if (text.length <= 100) return text;
+  const at = Math.max(0, (regex.exec(line.norm)?.index ?? 0) - 40);
+  const piece = text.slice(at, at + 100).trim();
+  return `${at > 0 ? '…' : ''}${piece}${at + 100 < text.length ? '…' : ''}`;
+}
+
+function scoreSkill(skill: CompiledSkill, lines: ResumeLine[], grupo: MatchGroup): MatchItem {
+  let best: MatchItem = { item: skill.name, nota: 0, evidencia: null, grupo };
+  for (const line of lines) {
+    const regex = skill.resumeRegexes.find((r) => r.test(line.norm));
+    if (!regex) continue;
+    const inContext =
+      line.section === 'experiencia' ||
+      line.section === 'projetos' ||
+      (line.section !== 'competencias' && ACTION.test(line.norm));
+    const indirect = skill.fullCredit !== undefined && !skill.fullCredit.test(line.norm);
+    const nota: Score = inContext && !indirect ? 1 : 0.5;
+    if (nota <= best.nota) continue;
+    const evidencia = excerpt(line, regex);
+    best = { item: skill.name, nota, evidencia, grupo };
+    if (nota === 0.5) {
+      best.falta = indirect
+        ? `aparece de forma indireta ("${evidencia}"); deixe claro o uso direto, se você tiver`
+        : `aparece ${SECTION_LABELS[line.section] ?? 'sem contexto'}; mostre num projeto ou experiência onde usou`;
+    }
+    if (nota === 1) break;
+  }
+  return best;
+}
+
+// ---------------------------------------------------------------------------
+// Formação
+// ---------------------------------------------------------------------------
+
+const TECH_COURSE =
+  /\b(?:analise e desenvolvimento de sistemas|ads|ciencias? da computacao|sistemas de informacao|engenharia (?:de software|da computacao|de computacao)|tecnologia da informacao|gestao da tecnologia da informacao|redes de computadores|banco de dados|desenvolvimento (?:de software|web|full ?stack)|seguranca da informacao|ciencia de dados|computacao|informatica)\b/;
+const RELATED_COURSE =
+  /\b(?:engenharia|matematica|fisica|estatistica|automacao|mecatronica|eletronica|telecomunicacoes)\b/;
+const HIGHER_EDUCATION =
+  /\b(?:tecnologo|bacharelado|bacharel|graduacao|licenciatura|ensino superior|superior|faculdade|universidade|uninter|engenharia|ads)\b/;
+const IN_PROGRESS =
+  /\b(?:cursando|em andamento|andamento|previsao|conclusao prevista|atual|atualmente|presente|o momento|\d{1,2}o? (?:semestre|periodo)|semestre)\b/;
+const JOB_EDUCATION =
+  /\b(?:graduacao|graduado|ensino superior|superior completo|superior em andamento|bacharel(?:ado)?|tecnologo|formacao (?:superior|academica)|faculdade|cursando|formado em)\b/;
+const JOB_COMPLETE =
+  /\b(?:completo|completa|concluido|concluida|formado|formada|graduado|graduada)\b/;
+const JOB_ANY_AREA_OK = /\b(?:qualquer area|areas? (?:afins|correlatas|relacionadas)|exatas)\b/;
+const JOB_TECH_AREA =
+  /\b(?:tecnologia|ti|computacao|sistemas|software|informatica|engenharia|exatas|ads|areas? (?:afins|correlatas|relacionadas))\b/;
+
+interface EducationRequest {
+  completa: boolean;
+  areaTech: boolean;
+  aceitaCorrelata: boolean;
+  pedido: string;
+}
+
+function jobEducation(job: string): EducationRequest | null {
+  const lines = jobLines(job);
+  const line =
+    lines.find((l) => l.section === 'formacao' && JOB_EDUCATION.test(l.text)) ??
+    lines.find((l) => JOB_EDUCATION.test(l.text)) ??
+    lines.find((l) => l.section === 'formacao');
+  if (!line) return null;
+  const completa = JOB_COMPLETE.test(line.text) && !/cursando|andamento/.test(line.text);
+  const areaTech = JOB_TECH_AREA.test(line.text);
+  const pedido = line.original.length > 90 ? `${line.original.slice(0, 87)}…` : line.original;
+  return { completa, areaTech, aceitaCorrelata: JOB_ANY_AREA_OK.test(line.text), pedido };
+}
+
+function educationScore(
+  request: EducationRequest,
+  resume: ResumeLine[],
+  now: Date,
+): EducationMatch {
+  const year = now.getFullYear();
+  const window = (i: number) =>
+    resume
+      .slice(i, i + 3)
+      .map((l) => l.norm)
+      .join(' ');
+  const candidates = resume
+    .map((line, i) => ({ line, i }))
+    .sort((a, b) => Number(b.line.section === 'formacao') - Number(a.line.section === 'formacao'));
+
+  let best: EducationMatch = { nota: 0, evidencia: null, pedido: request.pedido };
+  for (const { line, i } of candidates) {
+    const tech = TECH_COURSE.test(line.norm);
+    const related = !tech && RELATED_COURSE.test(line.norm);
+    if (!tech && !related) continue;
+    const around = window(i);
+    const isTechnical = /\btecnico em\b/.test(line.norm) && !HIGHER_EDUCATION.test(line.norm);
+    if (!HIGHER_EDUCATION.test(around) && !isTechnical && line.section !== 'formacao') continue;
+    const endYears = [...around.matchAll(/\b(20\d\d)\b/g)].map((m) => Number(m[1]));
+    const lastYear = endYears.length > 0 ? Math.max(...endYears) : undefined;
+    const inProgress = IN_PROGRESS.test(around) || (lastYear !== undefined && lastYear > year);
+
+    let nota: Score;
+    if (isTechnical) nota = 0.5;
+    else if (tech || !request.areaTech || request.aceitaCorrelata) {
+      nota = request.completa && inProgress ? 0.5 : 1;
+    } else nota = 0.5;
+    if (nota > best.nota) {
+      best = {
+        nota,
+        evidencia: line.original.length > 100 ? `${line.original.slice(0, 97)}…` : line.original,
+        pedido: request.pedido,
+      };
+    }
+    if (best.nota === 1) break;
+  }
+  return best;
+}
+
+// ---------------------------------------------------------------------------
+// Resultado
+// ---------------------------------------------------------------------------
+
+const WEIGHTS = { exigido: 0.6, desejavel: 0.25, formacao: 0.15 } as const;
+
+export function bandOf(percent: number): MatchBand {
+  if (percent >= 85) return 'muito alta';
+  if (percent >= 70) return 'alta';
+  if (percent >= 50) return 'média';
+  return 'baixa';
+}
+
+const QUESTIONS: Record<string, string> = {
+  'IA no desenvolvimento':
+    'Você usa ferramentas de IA para programar (Copilot, Cursor, Claude, ChatGPT)? Se sim, cite quais e para quê.',
+  'Métodos ágeis':
+    'Você já trabalhou com Scrum ou Kanban (sprints, daily, quadro de tarefas), mesmo num projeto da faculdade ou pessoal? Se sim, cite onde.',
+  Git: 'Você versiona os seus projetos com Git e GitHub? Se sim, deixe isso claro e coloque o link do seu GitHub.',
+  'Testes automatizados':
+    'Você já escreveu testes automatizados (JUnit, Jest...) em algum projeto? Se sim, cite qual e o que testou.',
+  Inglês:
+    'Qual é o seu nível de inglês (leitura, escrita, conversação)? Se lê documentação em inglês, diga isso.',
+  'CI/CD':
+    'Você já configurou deploy ou pipeline automático (GitHub Actions, por exemplo)? Se sim, cite em qual projeto.',
+  Docker: 'Você já rodou algum projeto com Docker (Dockerfile, docker-compose)? Se sim, cite qual.',
+  'APIs REST': 'Você já criou ou consumiu APIs REST? Se sim, cite o projeto e o que a API fazia.',
+  Mensageria:
+    'Você já usou filas ou mensageria (SQS, RabbitMQ, Kafka) em algum projeto ou curso? Se sim, cite onde.',
+  AWS: 'Você já usou algum serviço da AWS (Lambda, S3, EC2...), mesmo em curso ou conta gratuita? Se sim, cite qual e para quê.',
+};
+
+function questionFor(item: MatchItem): string {
+  const specific = QUESTIONS[item.item];
+  if (specific) return specific;
+  return item.nota === 0
+    ? `Você já usou ${item.item} em algum projeto, curso ou trabalho? Se sim, cite onde e o que fez.`
+    : `Você usou ${item.item} em algum projeto ou experiência? Se sim, descreva num bullet o que fez com ele.`;
+}
+
+const average = (items: MatchItem[]) =>
+  items.reduce((sum, item) => sum + item.nota, 0) / items.length;
+
+export function resumeMatch(
+  jobDescription: string,
+  resumeText: string,
+  now: Date = new Date(),
+): ResumeMatchReport {
+  const job = extractJobItems(jobDescription);
+  const lines = resumeLines(resumeText);
+  const exigidos = job.exigido.map((s) => scoreSkill(s, lines, 'exigido'));
+  const desejaveis = job.desejavel.map((s) => scoreSkill(s, lines, 'desejavel'));
+  const request = jobEducation(jobDescription);
+  const formacao = request ? educationScore(request, lines, now) : null;
+
+  const raw: { exigido?: number; desejavel?: number; formacao?: number } = {};
+  if (exigidos.length > 0) raw.exigido = average(exigidos);
+  if (desejaveis.length > 0) raw.desejavel = average(desejaveis);
+  if (formacao) raw.formacao = formacao.nota;
+  const present = (Object.keys(raw) as (keyof typeof raw)[]).filter((k) => raw[k] !== undefined);
+  const totalWeight = present.reduce((sum, k) => sum + WEIGHTS[k], 0);
+
+  const grupos: ResumeMatchReport['grupos'] = {};
+  let total = 0;
+  for (const key of present) {
+    const nota = raw[key] ?? 0;
+    const peso = WEIGHTS[key] / totalWeight;
+    grupos[key] = { nota, peso };
+    total += nota * peso;
+  }
+  const percentual = present.length === 0 ? null : Math.round(total * 100);
+
+  const scored = [...exigidos, ...desejaveis];
+  const faltando = scored.filter((i) => i.nota === 0).map((i) => i.item);
+  if (formacao?.nota === 0) faltando.push('Formação pedida pela vaga');
+  const parciais = scored
+    .filter((i) => i.nota === 0.5)
+    .map((i) => `${i.item}: ${i.falta ?? 'mostre num projeto ou experiência'}`);
+  if (formacao?.nota === 0.5) {
+    parciais.push(`Formação: atende em parte ("${formacao.evidencia ?? ''}")`);
+  }
+
+  const sugestoes = scored.filter((i) => i.nota < 1).map(questionFor);
+  if (formacao?.nota === 0) {
+    sugestoes.push(
+      'Você tem algum curso superior ou técnico na área, mesmo em andamento? Se sim, inclua em Formação com a previsão de conclusão.',
+    );
+  }
+
   return {
-    matched,
-    missing,
-    score: jobSkills.length === 0 ? null : Math.round((matched.length / jobSkills.length) * 100),
-    terms,
+    percentual,
+    faixa: percentual === null ? null : bandOf(percentual),
+    exigidos,
+    desejaveis,
+    formacao,
+    faltando,
+    parciais,
+    sugestoes: sugestoes.slice(0, 8),
+    grupos,
+    responsabilidades: job.responsabilidades,
   };
+}
+
+/** A análise no formato JSON combinado (sem os campos só de tela). */
+export function reportJson(report: ResumeMatchReport): string {
+  const item = ({ item, nota, evidencia }: MatchItem) => ({ item, nota, evidencia });
+  return JSON.stringify(
+    {
+      percentual: report.percentual,
+      faixa: report.faixa,
+      exigidos: report.exigidos.map(item),
+      desejaveis: report.desejaveis.map(item),
+      formacao: report.formacao && {
+        nota: report.formacao.nota,
+        evidencia: report.formacao.evidencia,
+      },
+      faltando: report.faltando,
+      parciais: report.parciais,
+      sugestoes: report.sugestoes,
+    },
+    null,
+    2,
+  );
 }
 
 /** Versão do currículo que mais combina com a vaga, entre as que têm texto. */
@@ -232,9 +520,9 @@ export function bestResumeFor<T extends { id: string; text?: string }>(
   let best: { resume: T; score: number } | undefined;
   for (const resume of resumes) {
     if (!resume.text?.trim()) continue;
-    const { score } = resumeMatch(jobDescription, resume.text);
-    if (score === null) return undefined;
-    if (!best || score > best.score) best = { resume, score };
+    const { percentual } = resumeMatch(jobDescription, resume.text);
+    if (percentual === null) return undefined;
+    if (!best || percentual > best.score) best = { resume, score: percentual };
   }
   return best;
 }
@@ -246,37 +534,51 @@ export function redactContacts(text: string): string {
     .replace(/(?:\+?55[\s-]?)?\(?\d{2}\)?[\s-]?9?\d{4}[\s-]?\d{4}/g, '[telefone]');
 }
 
-/** Pedido para o Claude: ajustar o currículo à vaga sem inventar nada. */
+const label = (score: Score) => (score === 1 ? '1,0' : score === 0.5 ? '0,5' : '0');
+
+/**
+ * Pedido para o Claude ajustar o currículo. Não afirma nada que o currículo não tem: lista o que
+ * falta e pede que ele PERGUNTE antes de incluir cada ponto.
+ */
 export function resumeTailorPrompt(
   job: { company?: string; role?: string; jobDescription: string },
   resumeText: string,
-  match: ResumeMatch,
+  report: ResumeMatchReport,
 ): string {
   const target = [job.role?.trim(), job.company?.trim()].filter(Boolean).join(' na ');
-  const lines = [
-    `Quero ajustar meu currículo para esta vaga${target ? `: ${target}` : ''}.`,
-    '',
-    'Regras:',
-    '- Não invente experiências, cursos, tecnologias nem números que não estão no meu currículo.',
-    '- Use as palavras da vaga quando eu realmente tiver aquilo.',
-    '- Mantenha em português e com no máximo uma página.',
-  ];
-  if (match.missing.length > 0) {
+  const lines = [`Quero ajustar meu currículo para esta vaga${target ? `: ${target}` : ''}.`];
+  if (report.percentual !== null) {
     lines.push(
       '',
-      `Itens da vaga que não aparecem no meu currículo: ${match.missing.join(', ')}.`,
-      'Para cada um, pergunte se eu tenho alguma experiência (projeto, curso, faculdade).',
-      'Se eu não tiver, diga o que estudar primeiro e um projeto pequeno para mostrar.',
+      `Uma análise automática estimou ${report.percentual}% de aderência (faixa ${report.faixa}).`,
     );
+  }
+  const list = (title: string, items: MatchItem[]) => {
+    if (items.length === 0) return;
+    lines.push('', `${title}:`);
+    for (const i of items) lines.push(`- ${i.item}: nota ${label(i.nota)}`);
+  };
+  list('Itens exigidos pela vaga', report.exigidos);
+  list('Itens desejáveis', report.desejaveis);
+  if (report.faltando.length > 0)
+    lines.push('', `Não aparecem no currículo: ${report.faltando.join(', ')}.`);
+  if (report.parciais.length > 0) {
+    lines.push('', 'Aparecem só em parte:');
+    for (const p of report.parciais) lines.push(`- ${p}`);
   }
   lines.push(
     '',
-    'Me devolva:',
-    '1. Resumo profissional reescrito para a vaga (3 a 4 linhas).',
-    '2. Onde encaixar as palavras-chave que eu já tenho.',
-    '3. Os bullets de projetos e experiências reescritos (verbo de ação + o que fiz + resultado).',
+    'Regras (importante):',
+    '- NÃO escreva nada que afirme experiência, curso, ferramenta ou número que não esteja no meu currículo abaixo.',
+    '- Antes de incluir qualquer item que falta ou está em parte, me PERGUNTE se eu realmente tenho essa experiência e espere a minha resposta. Uma pergunta por item.',
+    '- Não sugira adicionar tecnologias que eu não declarei. Se algo me falta de verdade, diga só o que estudar.',
+    '- Mantenha em português e com no máximo uma página.',
+    '',
+    'Primeiro me faça as perguntas. Depois das minhas respostas, me devolva:',
+    '1. Resumo profissional reescrito para a vaga (3 a 4 linhas), só com o que é verdade.',
+    '2. Onde encaixar as palavras-chave que eu confirmei.',
+    '3. Os bullets de projetos e experiências reescritos (verbo de ação + o que fiz + resultado), sem inventar números.',
     '4. O que tirar ou encurtar.',
-    '5. Uma nota de 0 a 10 de aderência e o motivo.',
     '',
     'Descrição da vaga:',
     '```',
