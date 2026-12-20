@@ -234,6 +234,7 @@ export function TasksPage() {
           ) : (
             <TaskTable
               tasks={visible}
+              resetKey={JSON.stringify([query, categories, statuses])}
               now={now}
               today={today}
               onOpen={(task) => setEditing({ mode: 'edit', task })}

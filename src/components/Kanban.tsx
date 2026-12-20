@@ -33,6 +33,8 @@ interface KanbanProps<S extends string, T extends { id: string }> {
   onMove: (item: T, to: S) => void;
   onAdd?: (column: S) => void;
   addLabel?: string;
+  /** Cartões por coluna antes do "Ver mais". */
+  pageSize?: number;
 }
 
 // Primeiro onde o ponteiro está; se estiver fora de tudo, a maior interseção.
@@ -55,8 +57,11 @@ export function Kanban<S extends string, T extends { id: string }>({
   onMove,
   onAdd,
   addLabel = 'Adicionar',
+  pageSize = 20,
 }: KanbanProps<S, T>) {
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  /** Quantos cartões cada coluna mostra (cresce com o "Ver mais"). */
+  const [shown, setShown] = useState<Partial<Record<S, number>>>({});
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     // No toque: segurar o card por um instante para arrastar; deslizar rápido continua rolando.
@@ -126,6 +131,8 @@ export function Kanban<S extends string, T extends { id: string }>({
       >
         {columns.map((column) => {
           const list = byColumn.get(column.id) ?? [];
+          const limit = shown[column.id] ?? pageSize;
+          const hidden = list.length - limit;
           return (
             <DroppableColumn
               key={column.id}
@@ -134,11 +141,29 @@ export function Kanban<S extends string, T extends { id: string }>({
               onAdd={onAdd && (() => onAdd(column.id))}
               addLabel={addLabel}
             >
-              {list.map((item) => (
+              {list.slice(0, limit).map((item) => (
                 <DraggableCard key={item.id} id={item.id}>
                   {renderCard(item)}
                 </DraggableCard>
               ))}
+              {hidden > 0 && (
+                <button
+                  type="button"
+                  className="column-more"
+                  onClick={() => setShown((s) => ({ ...s, [column.id]: limit + pageSize }))}
+                >
+                  Ver mais {Math.min(hidden, pageSize)} de {hidden}
+                </button>
+              )}
+              {hidden <= 0 && limit > pageSize && (
+                <button
+                  type="button"
+                  className="column-more"
+                  onClick={() => setShown((s) => ({ ...s, [column.id]: pageSize }))}
+                >
+                  Mostrar menos
+                </button>
+              )}
             </DroppableColumn>
           );
         })}

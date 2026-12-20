@@ -1,6 +1,8 @@
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { useState } from 'react';
 import { Menu } from '../../components/Menu';
+import { Pagination } from '../../components/Pagination';
+import { usePagination } from '../../components/usePagination';
 import { RECURRENCE_LABELS, TASK_STATUSES, type TaskStatus } from '../../domain/enums';
 import { taskDueKey } from '../../domain/tasks';
 import type { Task } from '../../domain/types';
@@ -31,6 +33,8 @@ interface TaskTableProps {
   onMove: (task: Task, to: TaskStatus) => void;
   onReview: (task: Task, days: number) => void;
   onDelete: (task: Task) => void;
+  /** Muda quando os filtros mudam: a lista volta para a página 1. */
+  resetKey?: string;
 }
 
 /** Lista de tarefas em tabela. Sem ordenação escolhida, segue a ordem padrão (entrega). */
@@ -42,6 +46,7 @@ export function TaskTable({
   onMove,
   onReview,
   onDelete,
+  resetKey = '',
 }: TaskTableProps) {
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir } | null>(null);
 
@@ -52,6 +57,7 @@ export function TaskTable({
         return (sort.dir === 'asc' ? result : -result) || b.updatedAt.localeCompare(a.updatedAt);
       })
     : tasks;
+  const paged = usePagination(rows, `${resetKey}|${sort?.key ?? ''}-${sort?.dir ?? ''}`);
 
   const header = (key: SortKey, className?: string) => {
     const active = sort?.key === key;
@@ -101,7 +107,7 @@ export function TaskTable({
           </tr>
         </thead>
         <tbody>
-          {rows.map((task) => {
+          {paged.items.map((task) => {
             const props = {
               task,
               onOpen: () => onOpen(task),
@@ -173,6 +179,7 @@ export function TaskTable({
           })}
         </tbody>
       </table>
+      <Pagination {...paged} onPage={paged.setPage} onSize={paged.setSize} noun="tarefas" />
     </div>
   );
 }

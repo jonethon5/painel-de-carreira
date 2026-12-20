@@ -2,6 +2,8 @@ import { AlertTriangle, GraduationCap, Layers, Plus, Search } from 'lucide-react
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useData } from '../../app/contexts';
+import { Pagination } from '../../components/Pagination';
+import { usePagination } from '../../components/usePagination';
 import { EmptyState } from '../../components/EmptyState';
 import { FilterPill } from '../../components/FilterPill';
 import { Topbar } from '../../components/Topbar';
@@ -36,6 +38,7 @@ export function MistakesPage() {
       )
       .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
   }, [mistakes, query, trackIds]);
+  const paged = usePagination(visible, JSON.stringify([query, trackIds]));
 
   const newButton = (
     <button type="button" className="btn btn-primary" onClick={() => setEditing({})}>
@@ -113,7 +116,7 @@ export function MistakesPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {visible.map((m) => (
+                  {paged.items.map((m) => (
                     <tr key={m.id} onClick={() => setEditing({ mistake: m })}>
                       <td className="cell-main">
                         <button
@@ -146,6 +149,7 @@ export function MistakesPage() {
                   ))}
                 </tbody>
               </table>
+              <Pagination {...paged} onPage={paged.setPage} onSize={paged.setSize} noun="erros" />
             </div>
           )}
         </>

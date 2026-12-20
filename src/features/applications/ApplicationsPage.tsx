@@ -309,6 +309,7 @@ export function ApplicationsPage() {
           ) : (
             <ApplicationTable
               applications={visible}
+              resetKey={JSON.stringify([query, sources, types, statuses])}
               now={now}
               today={today}
               resumeNames={resumeNames}

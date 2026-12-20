@@ -1,6 +1,8 @@
 import { ArrowDown, ArrowUp, FileText } from 'lucide-react';
 import { useState } from 'react';
 import { Menu } from '../../components/Menu';
+import { Pagination } from '../../components/Pagination';
+import { usePagination } from '../../components/usePagination';
 import { StatusIcon } from '../../components/StatusIcon';
 import { formatFullDate } from '../../domain/dates';
 import {
@@ -55,6 +57,8 @@ interface ApplicationTableProps {
   onOpen: (app: Application) => void;
   onMove: (app: Application, to: ApplicationStatus) => void;
   onDelete: (app: Application) => void;
+  /** Muda quando os filtros mudam: a lista volta para a página 1. */
+  resetKey?: string;
 }
 
 /** Lista simples em tabela, ordenável clicando no título da coluna. */
@@ -66,6 +70,7 @@ export function ApplicationTable({
   onOpen,
   onMove,
   onDelete,
+  resetKey = '',
 }: ApplicationTableProps) {
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({
     key: 'appliedDate',
@@ -79,6 +84,7 @@ export function ApplicationTable({
     const result = compare(a, b, sort.key);
     return (sort.dir === 'asc' ? result : -result) || b.updatedAt.localeCompare(a.updatedAt);
   });
+  const paged = usePagination(rows, `${resetKey}|${sort.key}-${sort.dir}`);
 
   const header = (key: SortKey, className?: string) => {
     const active = sort.key === key;
@@ -132,7 +138,7 @@ export function ApplicationTable({
           </tr>
         </thead>
         <tbody>
-          {rows.map((app) => {
+          {paged.items.map((app) => {
             const resumeName = app.resumeId ? resumeNames.get(app.resumeId) : undefined;
             return (
               <tr key={app.id} onClick={() => onOpen(app)}>
@@ -242,6 +248,7 @@ export function ApplicationTable({
           })}
         </tbody>
       </table>
+      <Pagination {...paged} onPage={paged.setPage} onSize={paged.setSize} noun="candidaturas" />
     </div>
   );
 }

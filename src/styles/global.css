@@ -5482,3 +5482,61 @@ dialog.palette::backdrop {
   background: var(--accent-soft);
   color: var(--accent-text);
 }
+
+/* ---------- Paginação e "ver mais" ---------- */
+
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pagination-page {
+  min-width: 110px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.pagination-range {
+  font-variant-numeric: tabular-nums;
+}
+
+.pagination-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pagination-size .input {
+  width: auto;
+  height: 28px;
+  padding: 0 6px;
+}
+
+.column-more {
+  width: 100%;
+  height: 30px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.column-more:hover {
+  border-style: solid;
+  color: var(--text);
+}
