@@ -18,7 +18,7 @@ export async function requestNotificationPermission(): Promise<NotificationSuppo
  */
 export async function showNotification(title: string, options: NotificationOptions) {
   if (notificationSupport() !== 'granted') return;
-  const icon = '/icon.svg';
+  const icon = '/pwa-192.png';
   try {
     const registration = await navigator.serviceWorker?.getRegistration();
     if (registration) {
