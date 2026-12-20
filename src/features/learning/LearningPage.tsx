@@ -8,11 +8,12 @@ import {
   Plus,
   Repeat,
 } from 'lucide-react';
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useData } from '../../app/contexts';
 import { useToday } from '../../app/useNow';
 import { EmptyState } from '../../components/EmptyState';
+import { Tile } from '../../components/Tile';
 import { Topbar } from '../../components/Topbar';
 import { formatRelativeDay, formatWeekdayShort } from '../../domain/dates';
 import { dueTopics, nextOrder, studyAgenda, trackProgress } from '../../domain/learning';
@@ -205,35 +206,4 @@ export function LearningPage() {
 function agendaDay(date: string, today: string): string {
   const relative = formatRelativeDay(date, today);
   return /\d/.test(relative) ? `${formatWeekdayShort(date)} ${relative}` : relative;
-}
-
-function Tile({
-  to,
-  icon,
-  value,
-  label,
-  highlight = false,
-}: {
-  to?: string;
-  icon: ReactNode;
-  value: number;
-  label: string;
-  highlight?: boolean;
-}) {
-  const content = (
-    <>
-      {icon}
-      <span className="tile-value">{value}</span>
-      <span className="tile-label">{label}</span>
-    </>
-  );
-  return to ? (
-    <Link to={to} className="tile" data-highlight={highlight || undefined}>
-      {content}
-    </Link>
-  ) : (
-    <div className="tile" data-highlight={highlight || undefined}>
-      {content}
-    </div>
-  );
 }
