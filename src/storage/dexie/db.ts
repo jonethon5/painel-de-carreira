@@ -4,6 +4,7 @@ import type {
   Assessment,
   Discipline,
   Gap,
+  Material,
   Mistake,
   Resume,
   Settings,
@@ -13,7 +14,8 @@ import type {
 } from '../../domain/types';
 
 export type SettingsRow = Settings & { key: 'app' };
-export interface ResumeFileRow {
+/** Bytes de um arquivo guardado (currículo ou material), pelo id do cadastro. */
+export interface FileRow {
   id: string;
   data: ArrayBuffer;
 }
@@ -23,13 +25,15 @@ export class CareerDatabase extends Dexie {
   tasks!: Table<Task, string>;
   settings!: Table<SettingsRow, string>;
   resumes!: Table<Resume, string>;
-  resumeFiles!: Table<ResumeFileRow, string>;
+  resumeFiles!: Table<FileRow, string>;
   tracks!: Table<Track, string>;
   topics!: Table<Topic, string>;
   mistakes!: Table<Mistake, string>;
   gaps!: Table<Gap, string>;
   disciplines!: Table<Discipline, string>;
   assessments!: Table<Assessment, string>;
+  materials!: Table<Material, string>;
+  materialFiles!: Table<FileRow, string>;
 
   constructor(name = 'painel-de-carreira') {
     super(name);
@@ -51,6 +55,10 @@ export class CareerDatabase extends Dexie {
     this.version(4).stores({
       disciplines: 'id, status, updatedAt',
       assessments: 'id, disciplineId, closesDate, updatedAt',
+    });
+    this.version(5).stores({
+      materials: 'id, trackId, topicId, updatedAt',
+      materialFiles: 'id',
     });
   }
 }

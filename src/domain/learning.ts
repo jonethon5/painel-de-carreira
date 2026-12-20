@@ -241,6 +241,37 @@ export function solutionCheckPrompt(track: Track | undefined, topic: Topic): str
   ].join('\n');
 }
 
+/**
+ * Pedido para o Claude: um material de estudo completo sobre o tópico, sempre na
+ * mesma estrutura, para salvar em PDF e guardar em Materiais.
+ */
+export function materialPrompt(track: Track | undefined, topic: Pick<Topic, 'title'>): string {
+  const language = track?.name ?? 'programação';
+  const compare = compareLanguage(track);
+  const sections = [
+    'O que é: em 2 ou 3 frases simples.',
+    'Pra que serve: o problema que resolve e quando usar (e quando não usar).',
+    'Como funciona: passo a passo, sem pular etapas.',
+    'Exemplo mínimo: o menor código que funciona, comentado.',
+    'Exemplo real: como aparece num projeto de verdade (ex.: uma API back-end).',
+    ...(compare ? [`Comparando com ${compare}: o equivalente lado a lado e as diferenças.`] : []),
+    'Erros comuns: os mais frequentes, por que acontecem e como evitar.',
+    'Como cai em entrevista: o que costumam perguntar e o que esperam ouvir.',
+    'Perguntas com respostas: 5 perguntas para eu me testar, com as respostas só no final.',
+  ];
+  return [
+    `Estou estudando ${language}: ${topic.title}.`,
+    ...(compare ? [`Já programo em ${compare}.`] : []),
+    '',
+    'Monte um material de estudo sobre esse tópico para eu salvar em PDF e reler depois.',
+    'Escreva em português, direto, para quem está aprendendo. Use exatamente estas seções, com títulos:',
+    '',
+    ...sections.map((section, index) => `${index + 1}. ${section}`),
+    '',
+    'Formate em Markdown, com blocos de código. No fim, indique onde aprofundar na documentação oficial.',
+  ].join('\n');
+}
+
 /** A tarefa de estudo do tópico que ainda não foi feita (a de data mais próxima). */
 export function openStudyTask(topic: Pick<Topic, 'id'>, tasks: Task[]): Task | undefined {
   return tasks

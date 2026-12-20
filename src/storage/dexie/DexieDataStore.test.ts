@@ -223,3 +223,55 @@ describe('dados de exemplo', () => {
     expect(await store.assessments.list()).toHaveLength(0);
   });
 });
+
+describe('DexieDataStore: materiais em PDF', () => {
+  const pdf = () => new Uint8Array([37, 80, 68, 70, 45]).buffer;
+
+  it('guarda o PDF, leva no backup e mescla em outro aparelho', async () => {
+    const store = createStore();
+    const track = await store.tracks.create({ name: 'Java', color: 'orange', order: 0 });
+    const material = await store.materials.createWithFile(
+      {
+        trackId: track.id,
+        name: 'Streams',
+        fileName: 'streams.pdf',
+        mimeType: 'application/pdf',
+        size: 1,
+      },
+      pdf(),
+    );
+    expect(material.size).toBe(5);
+
+    const backup = await store.exportBackup(new Date());
+    expect(backup.materials).toHaveLength(1);
+    expect(backup.materialFiles).toHaveLength(1);
+
+    const other = createStore();
+    await other.importBackup(JSON.parse(JSON.stringify(backup)), 'merge');
+    const restored = await other.materials.getFile(material.id);
+    expect(new Uint8Array(restored!.data)).toEqual(new Uint8Array(pdf()));
+  });
+
+  it('excluir o material apaga o arquivo e ele sai do backup', async () => {
+    const store = createStore();
+    const material = await store.materials.createWithFile(
+      { trackId: 't', name: 'A', fileName: 'a.pdf', mimeType: 'application/pdf', size: 1 },
+      pdf(),
+    );
+    await store.materials.remove(material.id);
+    expect(await store.materials.getFile(material.id)).toBeUndefined();
+    expect((await store.exportBackup(new Date())).materialFiles).toHaveLength(0);
+  });
+
+  it('remover os dados de exemplo leva os materiais das trilhas de exemplo', async () => {
+    const store = createStore();
+    const demo = await store.tracks.create({ name: 'Demo', color: 'blue', order: 0, isDemo: true });
+    const mine = await store.tracks.create({ name: 'Minha', color: 'blue', order: 1 });
+    const base = { name: 'X', fileName: 'x.pdf', mimeType: 'application/pdf' as const, size: 1 };
+    const inDemo = await store.materials.createWithFile({ ...base, trackId: demo.id }, pdf());
+    const inMine = await store.materials.createWithFile({ ...base, trackId: mine.id }, pdf());
+    await store.removeDemoData();
+    expect((await store.materials.list()).map((m) => m.id)).toEqual([inMine.id]);
+    expect(await store.materials.getFile(inDemo.id)).toBeUndefined();
+  });
+});

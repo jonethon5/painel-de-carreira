@@ -7,6 +7,7 @@ import {
   explanationCheckPrompt,
   exercisePrompt,
   masteryBlockers,
+  materialPrompt,
   newTopic,
   nextOrder,
   openStudyTask,
@@ -165,6 +166,29 @@ describe('aprendizado: pedidos para o Claude', () => {
     const text = explanationCheckPrompt(java, makeTopic(ready));
     expect(text).toContain(ready.explanation);
     expect(text).toContain('Não reescreva');
+  });
+
+  it('pede o material sempre na mesma estrutura, numerada', () => {
+    const text = materialPrompt(java, makeTopic());
+    for (const section of [
+      '1. O que é',
+      '2. Pra que serve',
+      '3. Como funciona',
+      '4. Exemplo mínimo',
+      '5. Exemplo real',
+      '6. Erros comuns',
+      '7. Como cai em entrevista',
+      '8. Perguntas com respostas',
+    ]) {
+      expect(text).toContain(section);
+    }
+    expect(text).not.toContain('Comparando com');
+  });
+
+  it('com "comparar com", o material ganha a seção de comparação', () => {
+    const text = materialPrompt({ ...java, compareWith: 'JavaScript / Node' }, makeTopic());
+    expect(text).toContain('6. Comparando com JavaScript / Node');
+    expect(text).toContain('9. Perguntas com respostas');
   });
 });
 

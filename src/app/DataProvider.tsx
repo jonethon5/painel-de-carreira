@@ -5,6 +5,7 @@ import {
   type Assessment,
   type Discipline,
   type Gap,
+  type Material,
   type Mistake,
   type Resume,
   type Settings,
@@ -28,6 +29,7 @@ export function DataProvider({ store, children }: { store: DataStore; children: 
   const [gaps, setGaps] = useState<Gap[] | null>(null);
   const [disciplines, setDisciplines] = useState<Discipline[] | null>(null);
   const [assessments, setAssessments] = useState<Assessment[] | null>(null);
+  const [materials, setMaterials] = useState<Material[] | null>(null);
 
   useEffect(() => {
     const stops = [
@@ -41,6 +43,7 @@ export function DataProvider({ store, children }: { store: DataStore; children: 
       store.gaps.watch(setGaps),
       store.disciplines.watch(setDisciplines),
       store.assessments.watch(setAssessments),
+      store.materials.watch(setMaterials),
     ];
     return () => stops.forEach((stop) => stop());
   }, [store]);
@@ -56,6 +59,7 @@ export function DataProvider({ store, children }: { store: DataStore; children: 
       gaps,
       disciplines,
       assessments,
+      materials,
     ];
     return {
       store,
@@ -68,6 +72,7 @@ export function DataProvider({ store, children }: { store: DataStore; children: 
       gaps: gaps ?? [],
       disciplines: disciplines ?? [],
       assessments: assessments ?? [],
+      materials: materials ?? [],
       settings: settings ?? INITIAL_SETTINGS,
       ready: settings !== null && lists.every((list) => list !== null),
     };
@@ -83,6 +88,7 @@ export function DataProvider({ store, children }: { store: DataStore; children: 
     gaps,
     disciplines,
     assessments,
+    materials,
   ]);
 
   return <DataContext.Provider value={value}>{children}</DataContext.Provider>;

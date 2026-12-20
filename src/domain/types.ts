@@ -12,6 +12,8 @@ import type {
   disciplineSchema,
   gapFieldsSchema,
   gapSchema,
+  materialFileBackupSchema,
+  materialSchema,
   mistakeFieldsSchema,
   mistakeSchema,
   pinSchema,
@@ -40,6 +42,8 @@ export type TaskFields = z.infer<typeof taskFieldsSchema>;
 
 export type Resume = z.infer<typeof resumeSchema>;
 export type ResumeFileBackup = z.infer<typeof resumeFileBackupSchema>;
+export type Material = z.infer<typeof materialSchema>;
+export type MaterialFileBackup = z.infer<typeof materialFileBackupSchema>;
 
 export type Track = z.infer<typeof trackSchema>;
 export type TrackFields = z.infer<typeof trackFieldsSchema>;

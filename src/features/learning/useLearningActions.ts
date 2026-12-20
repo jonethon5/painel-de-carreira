@@ -14,7 +14,7 @@ import type { EntityPatch, MistakeFields, Topic, Track, TrackFields } from '../.
 
 /** Ações do Aprendizado usadas pelas várias telas. */
 export function useLearningActions() {
-  const { store, topics, tasks } = useData();
+  const { store, topics, tasks, materials } = useData();
   const toast = useToast();
   const confirm = useConfirm();
 
@@ -31,17 +31,24 @@ export function useLearningActions() {
 
   const removeTrack = async (track: Track) => {
     const own = topics.filter((t) => t.trackId === track.id);
+    const pdfs = materials.filter((m) => m.trackId === track.id);
+    const parts = [
+      own.length > 0 && `os ${own.length} tópicos`,
+      pdfs.length > 0 &&
+        (pdfs.length === 1 ? 'o PDF guardado' : `os ${pdfs.length} PDFs guardados`),
+    ].filter(Boolean);
     const ok = await confirm({
       title: 'Excluir trilha?',
       message:
-        own.length > 0
-          ? `${track.name} e os ${own.length} tópicos dela serão excluídos. Isso não pode ser desfeito.`
+        parts.length > 0
+          ? `${track.name} e ${parts.join(' e ')} dela serão excluídos. Isso não pode ser desfeito.`
           : `${track.name}. Isso não pode ser desfeito.`,
       confirmLabel: 'Excluir',
       destructive: true,
     });
     if (!ok) return false;
     for (const topic of own) await store.topics.remove(topic.id);
+    for (const material of pdfs) await store.materials.remove(material.id);
     await store.tracks.remove(track.id);
     toast('Trilha excluída');
     return true;
@@ -85,13 +92,17 @@ export function useLearningActions() {
   };
 
   const removeTopic = async (topic: Topic) => {
+    const pdfs = materials.filter((m) => m.topicId === topic.id);
     const ok = await confirm({
       title: 'Excluir tópico?',
-      message: `${topic.title}. Isso não pode ser desfeito.`,
+      message:
+        `${topic.title}. Isso não pode ser desfeito.` +
+        (pdfs.length > 0 ? ' Os PDFs dele continuam nos materiais da trilha.' : ''),
       confirmLabel: 'Excluir',
       destructive: true,
     });
     if (!ok) return false;
+    for (const material of pdfs) await store.materials.update(material.id, { topicId: undefined });
     await store.topics.remove(topic.id);
     toast('Tópico excluído');
     return true;

@@ -5,6 +5,7 @@ import type {
   BaseEntity,
   Discipline,
   Gap,
+  Material,
   Mistake,
   EntityPatch,
   NewEntity,
@@ -42,17 +43,21 @@ export interface EntityRepository<T extends BaseEntity> {
 export type ApplicationRepository = EntityRepository<Application>;
 export type TaskRepository = EntityRepository<Task>;
 
-/** Arquivo guardado de um currículo. */
+/** Arquivo guardado (currículo ou material). */
 export interface StoredFile {
   data: ArrayBuffer;
   mimeType: string;
 }
 
-export interface ResumeRepository extends EntityRepository<Resume> {
-  /** Cria a versão do currículo e guarda o arquivo, tudo ou nada. */
-  createWithFile(data: NewEntity<Resume>, file: ArrayBuffer): Promise<Resume>;
+/** Registros que têm um arquivo guardado junto. */
+export interface FileRepository<T extends BaseEntity> extends EntityRepository<T> {
+  /** Cria o cadastro e guarda o arquivo, tudo ou nada. */
+  createWithFile(data: NewEntity<T>, file: ArrayBuffer): Promise<T>;
   getFile(id: string): Promise<StoredFile | undefined>;
 }
+
+export type ResumeRepository = FileRepository<Resume>;
+export type MaterialRepository = FileRepository<Material>;
 
 export type SettingsPatch = Partial<Omit<Settings, 'updatedAt'>>;
 
@@ -73,6 +78,7 @@ export interface DataStore {
   gaps: EntityRepository<Gap>;
   disciplines: EntityRepository<Discipline>;
   assessments: EntityRepository<Assessment>;
+  materials: MaterialRepository;
   settings: SettingsRepository;
   /** Monta o backup completo. */
   exportBackup(now: Date): Promise<BackupData>;

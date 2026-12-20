@@ -8,6 +8,8 @@ import type {
   BackupSettings,
   Discipline,
   Gap,
+  Material,
+  MaterialFileBackup,
   Mistake,
   Resume,
   ResumeFileBackup,
@@ -27,6 +29,7 @@ export interface DataSnapshot {
   gaps: Gap[];
   disciplines: Discipline[];
   assessments: Assessment[];
+  materials: Material[];
   settings: Settings;
 }
 
@@ -35,6 +38,7 @@ export function buildBackup(
   snapshot: DataSnapshot,
   resumeFiles: ResumeFileBackup[],
   now: Date,
+  materialFiles: MaterialFileBackup[] = [],
 ): BackupData {
   const { dailyGoal, icsReminders, college, updatedAt } = snapshot.settings;
   return {
@@ -51,6 +55,8 @@ export function buildBackup(
     gaps: snapshot.gaps,
     disciplines: snapshot.disciplines,
     assessments: snapshot.assessments,
+    materials: snapshot.materials,
+    materialFiles,
     settings: { dailyGoal, icsReminders, college, updatedAt },
   };
 }
@@ -74,6 +80,8 @@ const FIELD_NAMES: Record<string, string> = {
   gaps: 'lacunas',
   disciplines: 'disciplinas',
   assessments: 'avaliações e trabalhos',
+  materials: 'materiais',
+  materialFiles: 'arquivos de material',
   settings: 'configurações',
   schemaVersion: 'versão do arquivo',
   exportedAt: 'data de exportação',
@@ -123,12 +131,16 @@ export function parseBackup(text: string): ParseBackupResult {
   const { applications, tasks, resumes, tracks, topics, mistakes, gaps, disciplines, assessments } =
     result.data;
   const lists = [applications, tasks, resumes, tracks, topics, mistakes, gaps];
-  if (![...lists, disciplines, assessments].every(ids)) {
+  if (![...lists, disciplines, assessments, result.data.materials].every(ids)) {
     return { ok: false, error: 'Backup inválido: há registros com id repetido.' };
   }
   const resumeIds = new Set(result.data.resumes.map((r) => r.id));
   if (result.data.resumeFiles.some((f) => !resumeIds.has(f.id))) {
     return { ok: false, error: 'Backup inválido: há arquivo de currículo sem cadastro.' };
+  }
+  const materialIds = new Set(result.data.materials.map((m) => m.id));
+  if (result.data.materialFiles.some((f) => !materialIds.has(f.id))) {
+    return { ok: false, error: 'Backup inválido: há arquivo de material sem cadastro.' };
   }
   return { ok: true, data: result.data };
 }
@@ -144,6 +156,7 @@ export interface BackupSummary {
   gaps: number;
   disciplines: number;
   assessments: number;
+  materials: number;
 }
 
 /** Quantos registros ativos o backup traz. */
@@ -159,6 +172,7 @@ export function summarizeBackup(data: BackupData): BackupSummary {
     gaps: data.gaps.filter((g) => !g.deletedAt).length,
     disciplines: data.disciplines.filter((d) => !d.deletedAt).length,
     assessments: data.assessments.filter((a) => !a.deletedAt).length,
+    materials: data.materials.filter((m) => !m.deletedAt).length,
   };
 }
 
@@ -188,6 +202,7 @@ export function planImport(
       gaps: incoming.gaps,
       disciplines: incoming.disciplines,
       assessments: incoming.assessments,
+      materials: incoming.materials,
       settings: applyBackupSettings(current.settings, incoming.settings),
     };
   }
@@ -203,6 +218,7 @@ export function planImport(
     gaps: mergeById(current.gaps, incoming.gaps),
     disciplines: mergeById(current.disciplines, incoming.disciplines),
     assessments: mergeById(current.assessments, incoming.assessments),
+    materials: mergeById(current.materials, incoming.materials),
     settings: settingsAreNewer
       ? applyBackupSettings(current.settings, incoming.settings)
       : current.settings,
@@ -214,9 +230,21 @@ export function planImport(
  * do backup no resultado (substituir: todos; mesclar: os que venceram).
  */
 export function resumeFilesToImport(result: DataSnapshot, incoming: BackupData): Set<string> {
-  const incomingById = new Map(incoming.resumes.map((r) => [r.id, r]));
+  return filesToImport(result.resumes, incoming.resumes);
+}
+
+/** O mesmo para os materiais em PDF. */
+export function materialFilesToImport(result: DataSnapshot, incoming: BackupData): Set<string> {
+  return filesToImport(result.materials, incoming.materials);
+}
+
+function filesToImport<T extends { id: string; deletedAt?: string }>(
+  result: T[],
+  incoming: T[],
+): Set<string> {
+  const incomingById = new Map(incoming.map((r) => [r.id, r]));
   return new Set(
-    result.resumes.filter((r) => !r.deletedAt && incomingById.get(r.id) === r).map((r) => r.id),
+    result.filter((r) => !r.deletedAt && incomingById.get(r.id) === r).map((r) => r.id),
   );
 }
 

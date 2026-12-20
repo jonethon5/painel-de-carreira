@@ -2,6 +2,7 @@ import { liveQuery, type Table } from 'dexie';
 import type { z } from 'zod';
 import {
   buildBackup,
+  materialFilesToImport,
   planImport,
   resumeFilesToImport,
   type DataSnapshot,
@@ -13,6 +14,7 @@ import {
   assessmentSchema,
   disciplineSchema,
   gapSchema,
+  materialSchema,
   mistakeSchema,
   resumeSchema,
   settingsSchema,
@@ -29,6 +31,7 @@ import {
   type Discipline,
   type EntityPatch,
   type Gap,
+  type Material,
   type Mistake,
   type NewEntity,
   type Resume,
@@ -40,14 +43,14 @@ import {
 import type {
   DataStore,
   EntityRepository,
+  FileRepository,
   ImportMode,
-  ResumeRepository,
   StoredFile,
   SettingsPatch,
   SettingsRepository,
   Unsubscribe,
 } from '../types';
-import { CareerDatabase, type ResumeFileRow, type SettingsRow } from './db';
+import { CareerDatabase, type FileRow, type SettingsRow } from './db';
 
 export interface StoreOptions {
   now?: () => Date;
@@ -131,19 +134,24 @@ class DexieEntityRepository<T extends BaseEntity> implements EntityRepository<T>
   }
 }
 
-class DexieResumeRepository extends DexieEntityRepository<Resume> implements ResumeRepository {
+/** Registros com arquivo (currículos e materiais): o cadastro numa tabela, os bytes em outra. */
+class DexieFileRepository<T extends BaseEntity & { mimeType: string }>
+  extends DexieEntityRepository<T>
+  implements FileRepository<T>
+{
   constructor(
-    table: Table<Resume, string>,
-    private readonly files: Table<ResumeFileRow, string>,
+    table: Table<T, string>,
+    private readonly files: Table<FileRow, string>,
+    schema: z.ZodType<T>,
     now: () => Date,
     newId: () => string,
   ) {
-    super(table, resumeSchema, now, newId);
+    super(table, schema, now, newId);
   }
 
-  async createWithFile(data: NewEntity<Resume>, file: ArrayBuffer): Promise<Resume> {
+  async createWithFile(data: NewEntity<T>, file: ArrayBuffer): Promise<T> {
     const stamp = this.now().toISOString();
-    const resume = this.validate({
+    const item = this.validate({
       ...data,
       size: file.byteLength,
       id: this.newId(),
@@ -151,16 +159,16 @@ class DexieResumeRepository extends DexieEntityRepository<Resume> implements Res
       updatedAt: stamp,
     });
     await this.table.db.transaction('rw', this.table, this.files, async () => {
-      await this.table.add(resume);
-      await this.files.put({ id: resume.id, data: file });
+      await this.table.add(item);
+      await this.files.put({ id: item.id, data: file });
     });
-    return resume;
+    return item;
   }
 
   async getFile(id: string): Promise<StoredFile | undefined> {
-    const resume = await this.get(id);
+    const item = await this.get(id);
     const row = await this.files.get(id);
-    return resume && row ? { data: row.data, mimeType: resume.mimeType } : undefined;
+    return item && row ? { data: row.data, mimeType: item.mimeType } : undefined;
   }
 
   override async remove(id: string): Promise<void> {
@@ -219,13 +227,14 @@ class DexieSettingsRepository implements SettingsRepository {
 export class DexieDataStore implements DataStore {
   readonly applications: DexieEntityRepository<Application>;
   readonly tasks: DexieEntityRepository<Task>;
-  readonly resumes: DexieResumeRepository;
+  readonly resumes: DexieFileRepository<Resume>;
   readonly tracks: DexieEntityRepository<Track>;
   readonly topics: DexieEntityRepository<Topic>;
   readonly mistakes: DexieEntityRepository<Mistake>;
   readonly gaps: DexieEntityRepository<Gap>;
   readonly disciplines: DexieEntityRepository<Discipline>;
   readonly assessments: DexieEntityRepository<Assessment>;
+  readonly materials: DexieFileRepository<Material>;
   readonly settings: DexieSettingsRepository;
 
   constructor(
@@ -236,13 +245,20 @@ export class DexieDataStore implements DataStore {
     const newId = options.newId ?? (() => crypto.randomUUID());
     this.applications = new DexieEntityRepository(db.applications, applicationSchema, now, newId);
     this.tasks = new DexieEntityRepository(db.tasks, taskSchema, now, newId);
-    this.resumes = new DexieResumeRepository(db.resumes, db.resumeFiles, now, newId);
+    this.resumes = new DexieFileRepository(db.resumes, db.resumeFiles, resumeSchema, now, newId);
     this.tracks = new DexieEntityRepository(db.tracks, trackSchema, now, newId);
     this.topics = new DexieEntityRepository(db.topics, topicSchema, now, newId);
     this.mistakes = new DexieEntityRepository(db.mistakes, mistakeSchema, now, newId);
     this.gaps = new DexieEntityRepository(db.gaps, gapSchema, now, newId);
     this.disciplines = new DexieEntityRepository(db.disciplines, disciplineSchema, now, newId);
     this.assessments = new DexieEntityRepository(db.assessments, assessmentSchema, now, newId);
+    this.materials = new DexieFileRepository(
+      db.materials,
+      db.materialFiles,
+      materialSchema,
+      now,
+      newId,
+    );
     this.settings = new DexieSettingsRepository(db.settings, now);
   }
 
@@ -257,6 +273,7 @@ export class DexieDataStore implements DataStore {
       gaps: await this.gaps.exportAll(),
       disciplines: await this.disciplines.exportAll(),
       assessments: await this.assessments.exportAll(),
+      materials: await this.materials.exportAll(),
       settings: await this.settings.get(),
     };
   }
@@ -274,29 +291,35 @@ export class DexieDataStore implements DataStore {
       db.gaps,
       db.disciplines,
       db.assessments,
+      db.materials,
     ];
   }
 
   async exportBackup(now: Date): Promise<BackupData> {
     const { db } = this;
-    return db.transaction('r', [...this.entityTables, db.settings, db.resumeFiles], async () => {
+    const tables = [...this.entityTables, db.settings, db.resumeFiles, db.materialFiles];
+    return db.transaction('r', tables, async () => {
       const snapshot = await this.snapshot();
-      const files = await db.resumeFiles.toArray();
-      const active = new Set(snapshot.resumes.filter((r) => !r.deletedAt).map((r) => r.id));
-      const resumeFiles = files
-        .filter((f) => active.has(f.id))
-        .map((f) => ({ id: f.id, dataBase64: bytesToBase64(new Uint8Array(f.data)) }));
-      return buildBackup(snapshot, resumeFiles, now);
+      const encode = async (table: Table<FileRow, string>, owners: BaseEntity[]) => {
+        const active = new Set(owners.filter((o) => !o.deletedAt).map((o) => o.id));
+        return (await table.toArray())
+          .filter((f) => active.has(f.id))
+          .map((f) => ({ id: f.id, dataBase64: bytesToBase64(new Uint8Array(f.data)) }));
+      };
+      const resumeFiles = await encode(db.resumeFiles, snapshot.resumes);
+      const materialFiles = await encode(db.materialFiles, snapshot.materials);
+      return buildBackup(snapshot, resumeFiles, now, materialFiles);
     });
   }
 
   async importBackup(data: BackupData, mode: ImportMode): Promise<void> {
     const { db } = this;
     // Decodifica os arquivos antes de abrir a transação (falha aqui não altera nada).
-    const incomingFiles = new Map(
-      data.resumeFiles.map((f) => [f.id, base64ToBytes(f.dataBase64).buffer as ArrayBuffer]),
-    );
-    const tables = [...this.entityTables, db.settings, db.resumeFiles];
+    const decode = (files: { id: string; dataBase64: string }[]) =>
+      new Map(files.map((f) => [f.id, base64ToBytes(f.dataBase64).buffer as ArrayBuffer]));
+    const incomingFiles = decode(data.resumeFiles);
+    const incomingMaterialFiles = decode(data.materialFiles);
+    const tables = [...this.entityTables, db.settings, db.resumeFiles, db.materialFiles];
     await db.transaction('rw', tables, async () => {
       const next = planImport(await this.snapshot(), data, mode);
       await db.applications.clear();
@@ -319,6 +342,8 @@ export class DexieDataStore implements DataStore {
       await db.disciplines.bulkPut(next.disciplines.map((d) => compact(disciplineSchema.parse(d))));
       await db.assessments.clear();
       await db.assessments.bulkPut(next.assessments.map((a) => compact(assessmentSchema.parse(a))));
+      await db.materials.clear();
+      await db.materials.bulkPut(next.materials.map((m) => compact(materialSchema.parse(m))));
       const fromBackup = resumeFilesToImport(next, data);
       if (mode === 'replace') await db.resumeFiles.clear();
       for (const resume of next.resumes) {
@@ -328,19 +353,34 @@ export class DexieDataStore implements DataStore {
         const file = incomingFiles.get(id);
         if (file) await db.resumeFiles.put({ id, data: file });
       }
+      const materialsFromBackup = materialFilesToImport(next, data);
+      if (mode === 'replace') await db.materialFiles.clear();
+      for (const material of next.materials) {
+        if (material.deletedAt) await db.materialFiles.delete(material.id);
+      }
+      for (const id of materialsFromBackup) {
+        const file = incomingMaterialFiles.get(id);
+        if (file) await db.materialFiles.put({ id, data: file });
+      }
       await this.settings.save(this.settings.validate(next.settings));
     });
   }
 
   async removeDemoData(): Promise<void> {
     const { db } = this;
-    await db.transaction('rw', [...this.entityTables, db.resumeFiles], async () => {
+    const tables = [...this.entityTables, db.resumeFiles, db.materialFiles];
+    await db.transaction('rw', tables, async () => {
       await db.applications.filter((a) => a.isDemo === true).delete();
       await db.tasks.filter((t) => t.isDemo === true).delete();
       // Tópicos criados dentro de uma trilha de exemplo saem junto com ela.
       const demoTracks = new Set(await db.tracks.filter((t) => t.isDemo === true).primaryKeys());
       await db.tracks.bulkDelete([...demoTracks]);
       await db.topics.filter((t) => t.isDemo === true || demoTracks.has(t.trackId)).delete();
+      const demoMaterials = await db.materials
+        .filter((m) => m.isDemo === true || demoTracks.has(m.trackId))
+        .primaryKeys();
+      await db.materials.bulkDelete(demoMaterials);
+      await db.materialFiles.bulkDelete(demoMaterials);
       await db.mistakes.filter((m) => m.isDemo === true).delete();
       await db.gaps.filter((g) => g.isDemo === true).delete();
       // Avaliações de uma disciplina de exemplo saem junto com ela.

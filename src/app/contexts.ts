@@ -4,6 +4,7 @@ import type {
   Assessment,
   Discipline,
   Gap,
+  Material,
   Mistake,
   Resume,
   Settings,
@@ -24,6 +25,7 @@ export interface DataState {
   gaps: Gap[];
   disciplines: Discipline[];
   assessments: Assessment[];
+  materials: Material[];
   settings: Settings;
   ready: boolean;
 }

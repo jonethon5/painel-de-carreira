@@ -30,13 +30,16 @@ import {
   exercisePrompt,
   explanationCheckPrompt,
   masteryBlockers,
+  materialPrompt,
   reviewStepLabel,
   solutionCheckPrompt,
 } from '../../domain/learning';
 import { REVIEW_STEPS, reviewQuestionSchema, studyLinkSchema } from '../../domain/schemas';
 import type { EntityPatch, Mistake, Topic, Track } from '../../domain/types';
 import { AutoField } from './AutoField';
+import { MaterialsList } from './MaterialsList';
 import { MistakeForm } from './MistakeForm';
+import { StudySources } from './StudySources';
 import { StudyTimer } from './StudyTimer';
 import { LINK_KIND_ICON, TOPIC_STATUS_ICON, trackColor } from './presentation';
 import { useLearningActions } from './useLearningActions';
@@ -131,6 +134,37 @@ function TopicLesson({ topic, track }: { topic: Topic; track: Track | undefined 
               placeholder="Escreva em 1 ou 2 linhas, sem pesquisar."
               hint="Errar o palpite faz a resposta certa fixar melhor."
             />
+          </section>
+
+          <section className="lesson-section" id="sources">
+            <h2>Onde estudar</h2>
+            <p className="section-hint">
+              Buscas prontas sobre “{topic.title}”. Abrem em outra aba; nada sai daqui antes do
+              clique.
+            </p>
+            <StudySources track={track} topicTitle={topic.title} />
+            <div className="lesson-actions">
+              <button
+                type="button"
+                className="btn"
+                onClick={() => void actions.copyPrompt(materialPrompt(track, topic))}
+              >
+                <ClipboardCopy size={14} aria-hidden />
+                Copiar prompt de material
+              </button>
+              <span className="side-hint">
+                O que é, pra que serve, exemplos, erros comuns, entrevista e perguntas. Salve a
+                resposta em PDF e guarde abaixo.
+              </span>
+            </div>
+            <h3 className="lesson-sub">Materiais em PDF</h3>
+            <MaterialsList trackId={topic.trackId} topicId={topic.id} />
+            <h3 className="lesson-sub">Fontes</h3>
+            <p className="section-hint">
+              Conversas com IA, vídeos, cursos. A IA não abre conversas privadas nem vídeos: use os
+              pedidos prontos.
+            </p>
+            <LinksEditor topic={topic} onSave={save} />
           </section>
 
           <section className="lesson-section" id="exercise">
@@ -317,15 +351,6 @@ function TopicLesson({ topic, track }: { topic: Topic; track: Track | undefined 
               for com índice?”
             </p>
             <QuestionsEditor topic={topic} onSave={save} />
-          </section>
-
-          <section className="lesson-section">
-            <h2>Fontes</h2>
-            <p className="section-hint">
-              Conversas com IA, vídeos, cursos. A IA não abre conversas privadas nem vídeos: use os
-              pedidos prontos acima.
-            </p>
-            <LinksEditor topic={topic} onSave={save} />
           </section>
 
           <details className="lesson-section lesson-ref">

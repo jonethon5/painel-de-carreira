@@ -38,7 +38,9 @@ import { formatRelativeDay } from '../../domain/dates';
 import { TOPIC_STATUS_LABELS, TOPIC_STATUSES } from '../../domain/enums';
 import { canMaster, cycleSteps, trackProgress } from '../../domain/learning';
 import type { Topic, Track } from '../../domain/types';
+import { MaterialsList } from './MaterialsList';
 import { ProgressBar } from './ProgressBar';
+import { StudySources } from './StudySources';
 import { TrackBadge } from './TrackBadge';
 import { TrackDialog } from './TrackDialog';
 import { TOPIC_STATUS_ICON, trackColor } from './presentation';
@@ -214,6 +216,20 @@ export function TrackPage() {
             Adicionar
           </button>
         </form>
+
+        <div className="track-extra">
+          <section className="side-card">
+            <h3>Onde estudar</h3>
+            <p className="side-hint">
+              Buscas sobre {track.name} em geral. Em cada tópico há buscas só sobre ele.
+            </p>
+            <StudySources track={track} />
+          </section>
+          <section className="side-card">
+            <h3>Materiais da trilha</h3>
+            <MaterialsList trackId={track.id} wholeTrack />
+          </section>
+        </div>
       </div>
 
       <TrackDialog

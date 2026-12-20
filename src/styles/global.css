@@ -4985,3 +4985,69 @@ dialog.palette::backdrop {
   font-size: 12px;
   line-height: 1.5;
 }
+
+/* ---------- Onde estudar e materiais ---------- */
+
+.lesson-sub {
+  margin: 14px 0 6px;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.study-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.study-sources .study-sources-ext {
+  color: var(--text-3);
+}
+
+.materials {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.materials-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.material-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.material-open:hover {
+  text-decoration: underline;
+}
+
+.material-rename {
+  flex: 1;
+  min-width: 0;
+}
+
+.materials .field-error {
+  margin: 0;
+}
+
+.track-extra {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  align-items: start;
+  gap: 12px;
+  margin-top: 20px;
+}

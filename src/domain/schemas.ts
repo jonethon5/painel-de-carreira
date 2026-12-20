@@ -297,6 +297,26 @@ export const resumeFileBackupSchema = z.object({
   dataBase64: z.string().max(Math.ceil((RESUME_MAX_BYTES * 4) / 3) + 8),
 });
 
+/** Tamanho máximo de cada material em PDF (20 MB). */
+export const MATERIAL_MAX_BYTES = 20 * 1024 * 1024;
+
+/** Material de estudo em PDF de uma trilha ou de um tópico (os bytes ficam à parte). */
+export const materialSchema = baseEntitySchema.extend({
+  trackId: z.string().min(1),
+  /** Sem tópico: material da trilha toda. */
+  topicId: z.string().min(1).optional(),
+  name: z.string().trim().min(1, 'Dê um nome para o material').max(160),
+  fileName: z.string().trim().min(1).max(255),
+  mimeType: z.literal('application/pdf'),
+  size: z.number().int().min(1).max(MATERIAL_MAX_BYTES),
+});
+
+/** Arquivo de material dentro do backup, em base64. */
+export const materialFileBackupSchema = z.object({
+  id: z.string().min(1),
+  dataBase64: z.string().max(Math.ceil((MATERIAL_MAX_BYTES * 4) / 3) + 8),
+});
+
 export const pinSchema = z.object({
   hash: z.string().min(1),
   salt: z.string().min(1),
@@ -337,6 +357,8 @@ export const backupSchema = z.object({
   resumeFiles: z.array(resumeFileBackupSchema).default([]),
   tracks: z.array(trackSchema).default([]),
   topics: z.array(topicSchema).default([]),
+  materials: z.array(materialSchema).default([]),
+  materialFiles: z.array(materialFileBackupSchema).default([]),
   mistakes: z.array(mistakeSchema).default([]),
   gaps: z.array(gapSchema).default([]),
   disciplines: z.array(disciplineSchema).default([]),
