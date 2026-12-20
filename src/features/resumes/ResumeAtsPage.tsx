@@ -1,4 +1,4 @@
-import { Braces, Briefcase, Check, RefreshCw, ScanSearch } from 'lucide-react';
+import { Braces, Briefcase, Check, Minus, RefreshCw, ScanSearch } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { useData, useToast } from '../../app/contexts';
@@ -133,6 +133,86 @@ function RobotView({ text, report }: { text: string; report: AtsReport }) {
         </ol>
       )}
     </div>
+  );
+}
+
+function ReadingCard({ report }: { report: AtsReport }) {
+  const { leitura, secoes } = report;
+  const rows: [string, string][] = [
+    ['Formato', FORMAT_LABELS[leitura.formato]],
+    ['Páginas', leitura.paginas === null ? '—' : String(leitura.paginas)],
+    ['Colunas', String(leitura.colunas)],
+    ['Fonte do texto', leitura.fonte === null ? '—' : `${pt(leitura.fonte)} pt`],
+    ['Caracteres lidos', leitura.caracteres.toLocaleString('pt-BR')],
+  ];
+  const found = new Set(secoes.map((s) => s.tipo));
+  const expected: ResumeSection[] = [
+    'resumo',
+    'competencias',
+    'experiencia',
+    'projetos',
+    'formacao',
+    'idiomas',
+  ];
+  return (
+    <section className="ats-card">
+      <h2 className="ats-card-title">Leitura do arquivo</h2>
+      <dl className="ats-facts">
+        {rows.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <h3 className="ats-card-subtitle">Seções</h3>
+      <ul className="ats-tags" aria-label="Seções padrão">
+        {expected.map((tipo) => (
+          <li key={tipo} data-ok={found.has(tipo)}>
+            {found.has(tipo) ? <Check size={12} aria-hidden /> : <Minus size={12} aria-hidden />}
+            {SECTION_LABELS[tipo]}
+            <span className="sr-only">
+              {found.has(tipo) ? ' (encontrada)' : ' (não encontrada)'}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function SkillsCard({ report }: { report: AtsReport }) {
+  const used = report.tecnologias.filter((t) => t.nota === 1);
+  const listed = report.tecnologias.filter((t) => t.nota < 1);
+  if (report.tecnologias.length === 0) return null;
+  return (
+    <section className="ats-card">
+      <h2 className="ats-card-title">Tecnologias encontradas</h2>
+      {used.length > 0 && (
+        <>
+          <h3 className="ats-card-subtitle">Em uso (experiência ou projeto)</h3>
+          <ul className="ats-tags" aria-label="Tecnologias em uso">
+            {used.map((t) => (
+              <li key={t.item} data-ok>
+                {t.item}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {listed.length > 0 && (
+        <>
+          <h3 className="ats-card-subtitle">Só na lista</h3>
+          <ul className="ats-tags" aria-label="Tecnologias só na lista">
+            {listed.map((t) => (
+              <li key={t.item} data-ok="partial" title={t.falta}>
+                {t.item}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -276,57 +356,66 @@ function AtsView({ resume }: { resume: Resume }) {
         )}
 
         {scan.report && (
-          <>
-            <ScoreHead report={scan.report} />
-            <JobCompare text={text} jobs={jobs} onCompare={setJob} />
+          <div className="ats-layout">
+            <div className="ats-main">
+              <ScoreHead report={scan.report} />
 
-            <div className="toggle ats-tabs" role="tablist" aria-label="Resultado">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === 'analysis'}
-                onClick={() => setTab('analysis')}
-              >
-                Análise
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === 'robot'}
-                onClick={() => setTab('robot')}
-              >
-                Visão do robô
-              </button>
+              <div className="toggle ats-tabs" role="tablist" aria-label="Resultado">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === 'analysis'}
+                  onClick={() => setTab('analysis')}
+                >
+                  Análise
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === 'robot'}
+                  onClick={() => setTab('robot')}
+                >
+                  Visão do robô
+                </button>
+              </div>
+
+              {tab === 'analysis' ? (
+                <div role="tabpanel" aria-label="Análise">
+                  {scan.report.correcoesRapidas.length > 0 && (
+                    <section className="ats-fixes">
+                      <h2 className="section-title">Correções rápidas</h2>
+                      <ol>
+                        {scan.report.correcoesRapidas.map((fix) => (
+                          <li key={fix.texto}>
+                            <span className="ats-gain">+{pt(fix.ganho)}</span>
+                            {fix.texto}
+                          </li>
+                        ))}
+                      </ol>
+                    </section>
+                  )}
+                  <h2 className="section-title">Critérios</h2>
+                  <CriteriaTable report={scan.report} />
+                  <p className="field-hint">
+                    O scanner só aponta formato e leitura: ele não reescreve nem inventa nada. Use
+                    as sugestões de texto só se forem verdade.
+                  </p>
+                </div>
+              ) : (
+                <div role="tabpanel" aria-label="Visão do robô">
+                  <RobotView text={text} report={scan.report} />
+                </div>
+              )}
             </div>
-
-            {tab === 'analysis' ? (
-              <div role="tabpanel" aria-label="Análise">
-                {scan.report.correcoesRapidas.length > 0 && (
-                  <section className="ats-fixes">
-                    <h2 className="section-title">Correções rápidas</h2>
-                    <ol>
-                      {scan.report.correcoesRapidas.map((fix) => (
-                        <li key={fix.texto}>
-                          <span className="ats-gain">+{pt(fix.ganho)}</span>
-                          {fix.texto}
-                        </li>
-                      ))}
-                    </ol>
-                  </section>
-                )}
-                <h2 className="section-title">Critérios</h2>
-                <CriteriaTable report={scan.report} />
-                <p className="field-hint">
-                  O scanner só aponta formato e leitura: ele não reescreve nem inventa nada. Use as
-                  sugestões de texto só se forem verdade.
-                </p>
-              </div>
-            ) : (
-              <div role="tabpanel" aria-label="Visão do robô">
-                <RobotView text={text} report={scan.report} />
-              </div>
-            )}
-          </>
+            <aside className="ats-side" aria-label="Detalhes da leitura">
+              <section className="ats-card">
+                <h2 className="ats-card-title">Vaga</h2>
+                <JobCompare text={text} jobs={jobs} onCompare={setJob} />
+              </section>
+              <ReadingCard report={scan.report} />
+              <SkillsCard report={scan.report} />
+            </aside>
+          </div>
         )}
       </div>
     </>
