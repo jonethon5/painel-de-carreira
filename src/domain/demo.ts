@@ -1,5 +1,6 @@
 import { newApplication } from './applications';
 import { addDaysToLocalDate } from './dates';
+import type { ApplicationStatus } from './enums';
 import { newTopic } from './learning';
 import type {
   Application,
@@ -35,9 +36,36 @@ const demo = { isDemo: true } as const;
 
 export function buildDemoPlan(today: string, now: Date): DemoPlan {
   const day = (offset: number) => addDaysToLocalDate(today, offset);
-  const app = (fields: Omit<ApplicationFields, 'workModel'> & Partial<ApplicationFields>) => ({
-    ...newApplication({ workModel: 'remote', ...fields }, now),
-    ...demo,
+  /** Instante ao meio-dia de um dia relativo a hoje. */
+  const noon = (offset: number) => new Date(`${day(offset)}T12:00:00`).toISOString();
+  /**
+   * Candidatura com histórico de status em dias reais:
+   * `history` são pares [status, dias em relação a hoje].
+   */
+  const app = (
+    fields: Omit<ApplicationFields, 'workModel'> & Partial<ApplicationFields>,
+    history?: [ApplicationStatus, number][],
+  ) => {
+    const base = newApplication({ workModel: 'remote', ...fields }, now);
+    return {
+      ...base,
+      ...(history
+        ? { statusHistory: history.map(([status, at]) => ({ status, at: noon(at) })) }
+        : {}),
+      ...demo,
+    };
+  };
+  const doneTask = (title: string, offset: number, category: Task['category'] = 'study') => ({
+    data: {
+      title,
+      category,
+      status: 'done' as const,
+      dueDate: day(offset),
+      completedAt: noon(offset),
+      tags: [],
+      recurrence: 'none' as const,
+      ...demo,
+    },
   });
 
   const topic = (
@@ -63,46 +91,158 @@ export function buildDemoPlan(today: string, now: Date): DemoPlan {
         deadlineTime: '18:00',
         notes: 'Pede Java ou Node e noções de SQL.',
       }),
-      app({
-        company: 'Atlas Sistemas',
-        role: 'Desenvolvedor Java Júnior',
-        source: 'gupy',
-        type: 'junior',
-        workModel: 'hybrid',
-        location: 'São Paulo, SP',
-        status: 'applied',
-        appliedDate: day(-3),
-      }),
-      app({
-        company: 'Vértice Software',
-        role: 'Dev Node.js Júnior',
-        source: 'programathor',
-        type: 'junior',
-        status: 'interview',
-        appliedDate: day(-8),
-        deadlineDate: day(2),
-        deadlineTime: '10:00',
-        notes: 'Teste técnico: API REST com testes. Entregar até a data do prazo.',
-      }),
-      app({
-        company: 'Orbe Pagamentos',
-        role: 'Estágio em Back-end',
-        source: 'nube',
-        type: 'internship',
-        status: 'applied',
-        appliedDate: today,
-      }),
-      app({
-        company: 'Lumen Saúde Digital',
-        role: 'Desenvolvedor Full Stack Júnior',
-        source: 'indeed',
-        type: 'junior',
-        workModel: 'onsite',
-        location: 'Campinas, SP',
-        status: 'closed',
-        appliedDate: day(-20),
-        closeReason: 'more_experience',
-      }),
+      app(
+        {
+          company: 'Atlas Sistemas',
+          role: 'Desenvolvedor Java Júnior',
+          source: 'gupy',
+          type: 'junior',
+          workModel: 'hybrid',
+          location: 'São Paulo, SP',
+          status: 'applied',
+          appliedDate: day(-3),
+        },
+        [['applied', -3]],
+      ),
+      app(
+        {
+          company: 'Vértice Software',
+          role: 'Dev Node.js Júnior',
+          source: 'programathor',
+          type: 'junior',
+          status: 'interview',
+          appliedDate: day(-8),
+          deadlineDate: day(2),
+          deadlineTime: '10:00',
+          notes: 'Teste técnico: API REST com testes. Entregar até a data do prazo.',
+        },
+        [
+          ['applied', -8],
+          ['interview', -4],
+        ],
+      ),
+      app(
+        {
+          company: 'Orbe Pagamentos',
+          role: 'Estágio em Back-end',
+          source: 'nube',
+          type: 'internship',
+          status: 'applied',
+          appliedDate: today,
+        },
+        [['applied', 0]],
+      ),
+      app(
+        {
+          company: 'Lumen Saúde Digital',
+          role: 'Desenvolvedor Full Stack Júnior',
+          source: 'indeed',
+          type: 'junior',
+          workModel: 'onsite',
+          location: 'Campinas, SP',
+          status: 'closed',
+          appliedDate: day(-20),
+          closeReason: 'more_experience',
+        },
+        [
+          ['applied', -20],
+          ['closed', -10],
+        ],
+      ),
+      app(
+        {
+          company: 'Cobalto Tech',
+          role: 'Desenvolvedor Back-end Júnior',
+          source: 'linkedin',
+          type: 'junior',
+          status: 'applied',
+          appliedDate: day(-16),
+        },
+        [['applied', -16]],
+      ),
+      app(
+        {
+          company: 'Ponte Digital',
+          role: 'Estágio em Desenvolvimento',
+          source: 'gupy',
+          type: 'internship',
+          status: 'interview',
+          appliedDate: day(-25),
+          notes: 'Fiz a entrevista com o RH; falta a técnica.',
+        },
+        [
+          ['applied', -25],
+          ['interview', -14],
+        ],
+      ),
+      app(
+        {
+          company: 'Rede Sul Varejo',
+          role: 'Programador Java Júnior',
+          source: 'linkedin',
+          type: 'junior',
+          status: 'closed',
+          appliedDate: day(-30),
+          closeReason: 'no_response',
+        },
+        [
+          ['applied', -30],
+          ['closed', -5],
+        ],
+      ),
+      app(
+        {
+          company: 'Faro Analytics',
+          role: 'Dev Júnior (Node.js)',
+          source: 'gupy',
+          type: 'junior',
+          status: 'closed',
+          appliedDate: day(-22),
+          closeReason: 'rejected',
+        },
+        [
+          ['applied', -22],
+          ['interview', -15],
+          ['closed', -9],
+        ],
+      ),
+      app(
+        {
+          company: 'Kora Bank',
+          role: 'Estágio em Engenharia de Software',
+          source: 'linkedin',
+          type: 'internship',
+          status: 'closed',
+          appliedDate: day(-12),
+          closeReason: 'more_experience',
+        },
+        [
+          ['applied', -12],
+          ['closed', -6],
+        ],
+      ),
+      app(
+        {
+          company: 'Trilho Mobilidade',
+          role: 'Desenvolvedor Java Júnior',
+          source: 'indeed',
+          type: 'junior',
+          status: 'applied',
+          appliedDate: day(-2),
+        },
+        [['applied', -2]],
+      ),
+      app(
+        {
+          company: 'Nexo Educação',
+          role: 'Estágio Back-end',
+          source: 'linkedin',
+          type: 'internship',
+          status: 'applied',
+          appliedDate: day(-1),
+        },
+        [['applied', -1]],
+      ),
       app({
         company: 'Prisma Logística',
         role: 'Estágio em QA',
@@ -171,6 +311,7 @@ export function buildDemoPlan(today: string, now: Date): DemoPlan {
         ],
         reviewStep: 3,
         reviewDue: day(15),
+        lastReviewedAt: noon(-6),
       }),
       topic('ifelse', 'java', 1, 'if / else e operadores', {
         status: 'practicing',
@@ -220,6 +361,7 @@ export function buildDemoPlan(today: string, now: Date): DemoPlan {
         oneLiner: 'Ferramentas básicas para quebrar e ler texto.',
         reviewStep: 0,
         reviewDue: day(-1),
+        lastReviewedAt: noon(-2),
       }),
       topic('collections', 'java', 4, 'Coleções: ArrayList e HashMap'),
       topic('streams', 'java', 5, 'Streams'),
@@ -245,6 +387,7 @@ export function buildDemoPlan(today: string, now: Date): DemoPlan {
         oneLiner: 'Combinar linhas de tabelas relacionadas.',
         reviewStep: 1,
         reviewDue: day(2),
+        lastReviewedAt: noon(-1),
       }),
       topic('groupby', 'sql', 2, 'GROUP BY e agregações'),
       topic('props', 'react', 0, 'Componentes e props', {
@@ -302,6 +445,15 @@ export function buildDemoPlan(today: string, now: Date): DemoPlan {
           ...demo,
         },
       },
+      doneTask('Estudar: variáveis e tipos', -24),
+      doneTask('Exercícios de if / else', -19, 'exercise'),
+      doneTask('Montar o currículo para vagas Java', -17, 'application'),
+      doneTask('Estudar: SELECT e WHERE', -13),
+      doneTask('Exercícios de SELECT', -11, 'exercise'),
+      doneTask('Criar repositório do projeto de API', -8, 'project'),
+      doneTask('Estudar: JOIN', -5),
+      doneTask('Exercícios de JOIN', -4, 'exercise'),
+      doneTask('Revisar anotações de String', -2, 'review'),
       {
         topicKey: 'loops',
         data: {
@@ -371,6 +523,28 @@ export function buildDemoPlan(today: string, now: Date): DemoPlan {
           cause: 'Em Java a condição precisa ser boolean; não existe truthy/falsy.',
           fix: 'Comparar explicitamente: if (total > 0).',
           date: day(-2),
+          ...demo,
+        },
+      },
+      {
+        trackKey: 'java',
+        topicKey: 'strings',
+        data: {
+          title: 'Comparei charAt com aspas duplas',
+          cause: 'charAt devolve char; "a" é String, então a comparação nem compila.',
+          fix: "Usar aspas simples: texto.charAt(0) == 'a'.",
+          date: day(-2),
+          ...demo,
+        },
+      },
+      {
+        trackKey: 'java',
+        topicKey: 'strings',
+        data: {
+          title: 'split(".") devolveu array vazio',
+          cause: 'split recebe expressão regular; o ponto casa com qualquer caractere.',
+          fix: 'Escapar o ponto: split("\\\\.").',
+          date: day(-3),
           ...demo,
         },
       },

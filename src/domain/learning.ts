@@ -279,3 +279,28 @@ export function studyAgenda(topics: Topic[], tasks: Task[], today: string, days 
       a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind) || a.topic.order - b.topic.order,
   );
 }
+
+export interface ReviewForecast {
+  /** Revisões já vencidas (antes de hoje). */
+  overdue: number;
+  /** De hoje até `days - 1` dias à frente. */
+  days: { date: string; count: number }[];
+}
+
+/** Quantas revisões vencem em cada dia: mostra os picos de carga antes de chegarem. */
+export function reviewForecast(topics: Topic[], today: string, days = 30): ReviewForecast {
+  const counts = new Map<string, number>();
+  let overdue = 0;
+  for (const topic of topics) {
+    if (!topic.reviewDue) continue;
+    if (topic.reviewDue < today) overdue += 1;
+    else counts.set(topic.reviewDue, (counts.get(topic.reviewDue) ?? 0) + 1);
+  }
+  return {
+    overdue,
+    days: Array.from({ length: days }, (_, i) => {
+      const date = addDaysToLocalDate(today, i);
+      return { date, count: counts.get(date) ?? 0 };
+    }),
+  };
+}

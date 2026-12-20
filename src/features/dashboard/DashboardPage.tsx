@@ -25,12 +25,24 @@ import {
   todayTasks,
 } from '../../domain/dashboard';
 import { formatDeadline } from '../../domain/dates';
+import {
+  activityCalendar,
+  closeReasonBreakdown,
+  staleApplications,
+  studyRecommendations,
+} from '../../domain/insights';
 import { dueTopics } from '../../domain/learning';
+import { ActivityCard } from './ActivityCard';
+import { CloseReasonsCard } from './CloseReasonsCard';
 import { FunnelChart } from './FunnelChart';
+import { ResultsCard } from './ResultsCard';
+import { StaleCard } from './StaleCard';
+import { StudyNowCard } from './StudyNowCard';
 import { WeekChart } from './WeekChart';
 
 export function DashboardPage() {
-  const { applications, tasks, topics, settings, ready } = useData();
+  const { applications, tasks, topics, tracks, mistakes, gaps, resumes, settings, ready } =
+    useData();
   const { now, today } = useToday();
   const toast = useToast();
 
@@ -41,6 +53,17 @@ export function DashboardPage() {
     () => dashboardDeadlines(applications, tasks, now),
     [applications, tasks, now],
   );
+  const stale = useMemo(() => staleApplications(applications, today), [applications, today]);
+  const reasons = useMemo(() => closeReasonBreakdown(applications), [applications]);
+  const recommendations = useMemo(
+    () => studyRecommendations({ topics, mistakes, gaps, today }),
+    [topics, mistakes, gaps, today],
+  );
+  const activity = useMemo(
+    () => activityCalendar({ applications, tasks, topics, mistakes, today }),
+    [applications, tasks, topics, mistakes, today],
+  );
+  const trackById = useMemo(() => new Map(tracks.map((t) => [t.id, t])), [tracks]);
   const day = todayTasks(tasks, today);
   const reviews = dueTopics(topics, today).length;
   const sentToday = week.at(-1)?.count ?? 0;
@@ -153,49 +176,59 @@ export function DashboardPage() {
                 <WeekChart days={week} goal={goal} today={today} />
               </section>
 
-              <section className="dash-card">
-                <h2 className="dash-card-title">
-                  Funil
-                  <span className="muted">
-                    {funnel.toApply} a aplicar · {funnel.closed} encerrada
-                    {funnel.closed === 1 ? '' : 's'}
-                  </span>
-                </h2>
-                <FunnelChart funnel={funnel} />
-              </section>
+              <div className="dash-pair">
+                <section className="dash-card">
+                  <h2 className="dash-card-title">
+                    Funil
+                    <span className="muted">
+                      {funnel.toApply} a aplicar · {funnel.closed} encerrada
+                      {funnel.closed === 1 ? '' : 's'}
+                    </span>
+                  </h2>
+                  <FunnelChart funnel={funnel} />
+                </section>
+                <CloseReasonsCard reasons={reasons} />
+              </div>
+
+              <ResultsCard applications={applications} resumes={resumes} />
+              <ActivityCard calendar={activity} today={today} />
             </div>
 
-            <section>
-              <h2 className="section-title">Prazos</h2>
-              {deadlines.length === 0 ? (
-                <p className="agenda-empty">Nenhum prazo nos próximos 7 dias.</p>
-              ) : (
-                <ul className="agenda">
-                  {deadlines.map((item) => {
-                    const late = item.at.getTime() < now.getTime();
-                    return (
-                      <li key={`${item.kind}-${item.id}`}>
-                        <Link
-                          to={
-                            item.kind === 'application'
-                              ? `/candidaturas?abrir=${item.id}`
-                              : `/tarefas?abrir=${item.id}`
-                          }
-                        >
-                          <span className={`agenda-date${late ? ' is-late' : ''}`}>
-                            {late ? 'Atrasado' : formatDeadline(item.date, item.time, today)}
-                          </span>
-                          <span className={`agenda-kind kind-${item.kind}`}>
-                            {item.kind === 'application' ? 'Vaga' : 'Tarefa'}
-                          </span>
-                          <span className="agenda-title">{item.title}</span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </section>
+            <div className="dash-side">
+              <section>
+                <h2 className="section-title">Prazos</h2>
+                {deadlines.length === 0 ? (
+                  <p className="agenda-empty">Nenhum prazo nos próximos 7 dias.</p>
+                ) : (
+                  <ul className="agenda">
+                    {deadlines.map((item) => {
+                      const late = item.at.getTime() < now.getTime();
+                      return (
+                        <li key={`${item.kind}-${item.id}`}>
+                          <Link
+                            to={
+                              item.kind === 'application'
+                                ? `/candidaturas?abrir=${item.id}`
+                                : `/tarefas?abrir=${item.id}`
+                            }
+                          >
+                            <span className={`agenda-date${late ? ' is-late' : ''}`}>
+                              {late ? 'Atrasado' : formatDeadline(item.date, item.time, today)}
+                            </span>
+                            <span className={`agenda-kind kind-${item.kind}`}>
+                              {item.kind === 'application' ? 'Vaga' : 'Tarefa'}
+                            </span>
+                            <span className="agenda-title">{item.title}</span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
+              <StaleCard items={stale} />
+              <StudyNowCard items={recommendations} tracks={trackById} />
+            </div>
           </div>
         </div>
       )}

@@ -10,6 +10,7 @@ import {
   newTopic,
   nextOrder,
   openStudyTask,
+  reviewForecast,
   reviewOutcome,
   studyAgenda,
   topicEditPatch,
@@ -193,6 +194,33 @@ describe('aprendizado: tarefas de estudo e agenda', () => {
     expect(agenda.map((i) => `${i.date} ${i.kind} ${i.topic.title}`)).toEqual([
       '2026-12-17 study switch',
       '2026-12-21 review if/else',
+    ]);
+  });
+});
+
+describe('reviewForecast', () => {
+  it('separa as atrasadas e conta as revisões de cada dia à frente', () => {
+    const today = '2026-12-19';
+    const forecast = reviewForecast(
+      [
+        makeTopic({ reviewDue: '2026-12-15' }),
+        makeTopic({ reviewDue: '2026-12-18' }),
+        makeTopic({ reviewDue: today }),
+        makeTopic({ reviewDue: '2026-12-21' }),
+        makeTopic({ reviewDue: '2026-12-21' }),
+        makeTopic({ reviewDue: '2027-03-01' }),
+        makeTopic(),
+      ],
+      today,
+      5,
+    );
+    expect(forecast.overdue).toBe(2);
+    expect(forecast.days).toEqual([
+      { date: '2026-12-19', count: 1 },
+      { date: '2026-12-20', count: 0 },
+      { date: '2026-12-21', count: 2 },
+      { date: '2026-12-22', count: 0 },
+      { date: '2026-12-23', count: 0 },
     ]);
   });
 });

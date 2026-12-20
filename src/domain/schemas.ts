@@ -67,6 +67,8 @@ export const applicationFieldsSchema = z.object({
 
 export const applicationSchema = baseEntitySchema.extend({
   ...applicationFieldsSchema.shape,
+  /** Última vez que você cobrou retorno; conta como movimento da candidatura. */
+  lastFollowUpAt: instantSchema.optional(),
   statusHistory: z.array(statusChangeSchema).max(200),
 });
 

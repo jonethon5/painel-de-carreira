@@ -1,4 +1,4 @@
-import type { Application, Task, Topic } from '../domain/types';
+import type { Application, Gap, Mistake, Task, Topic } from '../domain/types';
 
 let counter = 0;
 const nextId = () => `id-${++counter}`;
@@ -53,6 +53,27 @@ export function makeTopic(overrides: Partial<Topic> = {}): Topic {
     links: [],
     questions: [],
     reviewStep: 0,
+    ...overrides,
+  };
+}
+
+export function makeMistake(overrides: Partial<Mistake> = {}): Mistake {
+  return {
+    id: nextId(),
+    createdAt: '2026-12-01T12:00:00.000Z',
+    updatedAt: '2026-12-01T12:00:00.000Z',
+    title: 'Erro',
+    date: '2026-12-01',
+    ...overrides,
+  };
+}
+
+export function makeGap(overrides: Partial<Gap> = {}): Gap {
+  return {
+    id: nextId(),
+    createdAt: '2026-12-01T12:00:00.000Z',
+    updatedAt: '2026-12-01T12:00:00.000Z',
+    title: 'Lacuna',
     ...overrides,
   };
 }

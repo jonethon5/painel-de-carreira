@@ -16,9 +16,17 @@ import { EmptyState } from '../../components/EmptyState';
 import { Tile } from '../../components/Tile';
 import { Topbar } from '../../components/Topbar';
 import { formatRelativeDay, formatWeekdayShort } from '../../domain/dates';
-import { dueTopics, nextOrder, studyAgenda, trackProgress } from '../../domain/learning';
+import {
+  dueTopics,
+  nextOrder,
+  reviewForecast,
+  studyAgenda,
+  trackProgress,
+} from '../../domain/learning';
 import { REVIEW_STEPS } from '../../domain/schemas';
 import { ProgressBar } from './ProgressBar';
+import { ReviewForecastChart } from './ReviewForecastChart';
+import { StatusDonut } from './StatusDonut';
 import { TrackBadge } from './TrackBadge';
 import { TrackDialog } from './TrackDialog';
 import { trackColor } from './presentation';
@@ -35,6 +43,7 @@ export function LearningPage() {
   const trackById = useMemo(() => new Map(tracks.map((t) => [t.id, t])), [tracks]);
   const agenda = useMemo(() => studyAgenda(topics, tasks, today), [topics, tasks, today]);
   const all = trackProgress(topics, today);
+  const forecast = useMemo(() => reviewForecast(topics, today), [topics, today]);
   const due = dueTopics(topics, today).length;
   const studyToday = agenda.filter((i) => i.kind === 'study' && i.date <= today).length;
   const openGaps = gaps.filter((g) => !g.resolvedAt).length;
@@ -148,6 +157,7 @@ export function LearningPage() {
                   Nova trilha
                 </button>
               </div>
+              <ReviewForecastChart forecast={forecast} />
             </section>
 
             <section>
@@ -184,6 +194,7 @@ export function LearningPage() {
                   })}
                 </ul>
               )}
+              <StatusDonut progress={all} />
             </section>
           </div>
         </div>
