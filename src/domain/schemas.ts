@@ -97,6 +97,12 @@ export const trackFieldsSchema = z.object({
   color: z.enum(TRACK_COLORS),
   /** Linguagem que você já sabe, usada nas comparações (ex.: JavaScript / Node). */
   compareWith: optionalText(60),
+  /** Ícone da trilha (imagem enviada, reduzida para PNG pequeno). */
+  icon: z
+    .string()
+    .max(200_000)
+    .regex(/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/, 'Imagem inválida')
+    .optional(),
 });
 
 export const trackSchema = baseEntitySchema.extend({

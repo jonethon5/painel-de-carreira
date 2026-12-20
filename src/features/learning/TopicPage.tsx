@@ -3,7 +3,6 @@ import {
   ClipboardCopy,
   ExternalLink,
   GraduationCap,
-  ListChecks,
   Plus,
   Repeat,
   Trash2,
@@ -13,10 +12,10 @@ import { useState, type CSSProperties, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useData } from '../../app/contexts';
 import { useToday } from '../../app/useNow';
-import { Menu } from '../../components/Menu';
+import { DatePick } from '../../components/DatePick';
 import { StatusIcon } from '../../components/StatusIcon';
 import { Topbar } from '../../components/Topbar';
-import { formatDayMonth, formatRelativeDay } from '../../domain/dates';
+import { formatDayMonth } from '../../domain/dates';
 import {
   LINK_KIND_LABELS,
   LINK_KINDS,
@@ -75,6 +74,7 @@ function TopicLesson({ topic, track }: { topic: Topic; track: Track | undefined 
     .filter((m) => m.topicId === topic.id)
     .sort((a, b) => b.date.localeCompare(a.date));
   const ownTasks = actions.topicTasks(topic);
+  const studyTask = actions.studyTask(topic);
 
   return (
     <>
@@ -189,9 +189,9 @@ function TopicLesson({ topic, track }: { topic: Topic; track: Track | undefined 
 
           <section className="lesson-section">
             <h2>
-              <span>3</span> Comparar com o que você já sabe
+              <span>3</span> {compare ? 'Comparar com o que você já sabe' : 'Exemplo mínimo'}
             </h2>
-            <div className="code-pair">
+            <div className={compare ? 'code-pair' : undefined}>
               <AutoField
                 label={`Exemplo mínimo em ${language}`}
                 value={topic.example}
@@ -200,15 +200,23 @@ function TopicLesson({ topic, track }: { topic: Topic; track: Track | undefined 
                 maxLength={20000}
                 code
               />
-              <AutoField
-                label={`Equivalente em ${compare}`}
-                value={topic.compareExample}
-                onSave={(compareExample) => save({ compareExample })}
-                rows={9}
-                maxLength={20000}
-                code
-              />
+              {compare && (
+                <AutoField
+                  label={`Equivalente em ${compare}`}
+                  value={topic.compareExample}
+                  onSave={(compareExample) => save({ compareExample })}
+                  rows={9}
+                  maxLength={20000}
+                  code
+                />
+              )}
             </div>
+            {!compare && (
+              <p className="section-hint">
+                Quer o exemplo lado a lado com uma linguagem que você já sabe? Ative “Comparar com”
+                em Editar trilha.
+              </p>
+            )}
           </section>
 
           <section className="lesson-section" id="explanation">
@@ -376,16 +384,19 @@ function TopicLesson({ topic, track }: { topic: Topic; track: Track | undefined 
 
           <div className="side-card">
             <h3>Revisões</h3>
+            <div className="side-row">
+              <span>Próxima</span>
+              <DatePick
+                label="Próxima revisão"
+                value={topic.reviewDue}
+                today={today}
+                emptyLabel="Agendar"
+                highlightDue
+                onChange={(date) => void actions.setReviewDate(topic, date)}
+              />
+            </div>
             {topic.reviewDue ? (
               <>
-                <p>
-                  Próxima:{' '}
-                  <strong>
-                    {topic.reviewDue <= today
-                      ? 'hoje'
-                      : formatRelativeDay(topic.reviewDue, today).toLowerCase()}
-                  </strong>
-                </p>
                 <span className="step-dots" aria-label={reviewStepLabel(topic.reviewStep)}>
                   {REVIEW_STEPS.map((days, index) => (
                     <span key={days} data-done={index < topic.reviewStep || undefined}>
@@ -405,13 +416,27 @@ function TopicLesson({ topic, track }: { topic: Topic; track: Track | undefined 
               </>
             ) : (
               <p className="side-hint">
-                Começam quando você escrever a explicação: {REVIEW_STEPS.join(', ')} dias depois.
+                Começam sozinhas quando você escrever a explicação ({REVIEW_STEPS.join(', ')} dias
+                depois), ou agende acima.
               </p>
             )}
           </div>
 
           <div className="side-card">
-            <h3>Tarefas</h3>
+            <h3>Planejamento</h3>
+            <div className="side-row">
+              <span>Estudar em</span>
+              <DatePick
+                label="Estudar em"
+                value={studyTask?.dueDate}
+                today={today}
+                emptyLabel="Marcar data"
+                clearLabel="Tirar a data"
+                highlightDue
+                onChange={(date) => void actions.planStudy(topic, track, date)}
+              />
+            </div>
+            <p className="side-hint">A data vira uma tarefa em Tarefas, ligada a este tópico.</p>
             {ownTasks.length > 0 && (
               <ul className="mini-list">
                 {ownTasks.map((task) => (
@@ -428,25 +453,6 @@ function TopicLesson({ topic, track }: { topic: Topic; track: Track | undefined 
                 ))}
               </ul>
             )}
-            <Menu
-              label="Criar tarefa para este tópico"
-              align="start"
-              triggerClassName="btn"
-              trigger={
-                <>
-                  <ListChecks size={14} aria-hidden />
-                  Criar tarefa
-                </>
-              }
-              items={[
-                { label: 'Para hoje', days: 0 },
-                { label: 'Para amanhã', days: 1 },
-                { label: 'Daqui a 3 dias', days: 3 },
-              ].map(({ label, days }) => ({
-                label,
-                onSelect: () => void actions.createTaskForTopic(topic, track, days),
-              }))}
-            />
           </div>
 
           <button

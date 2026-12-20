@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { at, makeTopic } from '../test/factories';
+import { at, makeTask, makeTopic } from '../test/factories';
 import {
   canMaster,
   cycleSteps,
@@ -9,7 +9,9 @@ import {
   masteryBlockers,
   newTopic,
   nextOrder,
+  openStudyTask,
   reviewOutcome,
+  studyAgenda,
   topicEditPatch,
   topicStatusPatch,
   trackProgress,
@@ -143,17 +145,54 @@ describe('aprendizado: progresso e ciclo', () => {
 
 describe('aprendizado: pedidos para o Claude', () => {
   it('pede exercício sem solução, comparando com a linguagem conhecida', () => {
-    const text = exercisePrompt(java, makeTopic({ guess: 'um for mais curto' }));
+    const withJs = { ...java, compareWith: 'JavaScript / Node' };
+    const text = exercisePrompt(withJs, makeTopic({ guess: 'um for mais curto' }));
     expect(text).toContain('Java: for-each');
-    expect(text).toContain('JavaScript / Node');
+    expect(text).toContain('Já programo em JavaScript / Node');
+    expect(text).toContain('equivalente em JavaScript / Node');
     expect(text).toContain('NÃO mostre a solução');
     expect(text).toContain('um for mais curto');
-    expect(exercisePrompt({ ...java, compareWith: 'Python' }, makeTopic())).toContain('Python');
+  });
+
+  it('sem "comparar com", o pedido não fala de comparação', () => {
+    const text = exercisePrompt(java, makeTopic());
+    expect(text).not.toContain('Já programo');
+    expect(text).not.toContain('equivalente');
   });
 
   it('corrige a explicação sem reescrever', () => {
     const text = explanationCheckPrompt(java, makeTopic(ready));
     expect(text).toContain(ready.explanation);
     expect(text).toContain('Não reescreva');
+  });
+});
+
+describe('aprendizado: tarefas de estudo e agenda', () => {
+  it('acha a tarefa de estudo pendente mais próxima do tópico', () => {
+    const topic = makeTopic({ id: 't1' });
+    const tasks = [
+      makeTask({ topicId: 't1', status: 'done', dueDate: '2026-12-18' }),
+      makeTask({ topicId: 't1', dueDate: '2026-12-24', title: 'depois' }),
+      makeTask({ topicId: 't1', dueDate: '2026-12-20', title: 'antes' }),
+      makeTask({ topicId: 'outro', dueDate: '2026-12-19' }),
+    ];
+    expect(openStudyTask(topic, tasks)?.title).toBe('antes');
+    expect(openStudyTask(makeTopic(), tasks)).toBeUndefined();
+  });
+
+  it('junta estudos e revisões dos próximos 7 dias, inclusive atrasados', () => {
+    const a = makeTopic({ id: 'a', title: 'if/else', reviewDue: '2026-12-21' });
+    const b = makeTopic({ id: 'b', title: 'switch', reviewDue: '2027-01-30' });
+    const tasks = [
+      makeTask({ topicId: 'b', dueDate: '2026-12-17' }),
+      makeTask({ topicId: 'a', dueDate: '2026-12-30' }),
+      makeTask({ topicId: 'a', dueDate: '2026-12-20', status: 'done' }),
+      makeTask({ dueDate: '2026-12-20' }),
+    ];
+    const agenda = studyAgenda([a, b], tasks, today);
+    expect(agenda.map((i) => `${i.date} ${i.kind} ${i.topic.title}`)).toEqual([
+      '2026-12-17 study switch',
+      '2026-12-21 review if/else',
+    ]);
   });
 });

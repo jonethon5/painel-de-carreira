@@ -313,8 +313,10 @@ export class DexieDataStore implements DataStore {
     await db.transaction('rw', [...this.entityTables, db.resumeFiles], async () => {
       await db.applications.filter((a) => a.isDemo === true).delete();
       await db.tasks.filter((t) => t.isDemo === true).delete();
-      await db.tracks.filter((t) => t.isDemo === true).delete();
-      await db.topics.filter((t) => t.isDemo === true).delete();
+      // Tópicos criados dentro de uma trilha de exemplo saem junto com ela.
+      const demoTracks = new Set(await db.tracks.filter((t) => t.isDemo === true).primaryKeys());
+      await db.tracks.bulkDelete([...demoTracks]);
+      await db.topics.filter((t) => t.isDemo === true || demoTracks.has(t.trackId)).delete();
       await db.mistakes.filter((m) => m.isDemo === true).delete();
       await db.gaps.filter((g) => g.isDemo === true).delete();
       const demoResumes = await db.resumes.filter((r) => r.isDemo === true).primaryKeys();

@@ -1,26 +1,41 @@
-import { AlertTriangle, GraduationCap, HelpCircle, Plus, Repeat } from 'lucide-react';
-import { useMemo, useState, type CSSProperties } from 'react';
+import {
+  AlertTriangle,
+  BookOpen,
+  CalendarDays,
+  CheckCircle2,
+  GraduationCap,
+  HelpCircle,
+  Plus,
+  Repeat,
+} from 'lucide-react';
+import { useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useData } from '../../app/contexts';
 import { useToday } from '../../app/useNow';
 import { EmptyState } from '../../components/EmptyState';
 import { Topbar } from '../../components/Topbar';
-import { dueTopics, nextOrder, trackProgress } from '../../domain/learning';
+import { formatRelativeDay, formatWeekdayShort } from '../../domain/dates';
+import { dueTopics, nextOrder, studyAgenda, trackProgress } from '../../domain/learning';
 import { REVIEW_STEPS } from '../../domain/schemas';
 import { ProgressBar } from './ProgressBar';
+import { TrackBadge } from './TrackBadge';
 import { TrackDialog } from './TrackDialog';
 import { trackColor } from './presentation';
 import { useLearningActions } from './useLearningActions';
 
 export function LearningPage() {
-  const { tracks, topics, gaps, mistakes, ready } = useData();
+  const { tracks, topics, tasks, gaps, mistakes, ready } = useData();
   const { today } = useToday();
   const navigate = useNavigate();
   const actions = useLearningActions();
   const [creating, setCreating] = useState(false);
 
   const sortedTracks = useMemo(() => [...tracks].sort((a, b) => a.order - b.order), [tracks]);
+  const trackById = useMemo(() => new Map(tracks.map((t) => [t.id, t])), [tracks]);
+  const agenda = useMemo(() => studyAgenda(topics, tasks, today), [topics, tasks, today]);
+  const all = trackProgress(topics, today);
   const due = dueTopics(topics, today).length;
+  const studyToday = agenda.filter((i) => i.kind === 'study' && i.date <= today).length;
   const openGaps = gaps.filter((g) => !g.resolvedAt).length;
 
   const newButton = (
@@ -44,70 +59,131 @@ export function LearningPage() {
           title="Monte a sua primeira trilha"
           action={newButton}
         >
-          Uma trilha por linguagem (Java, SQL…). Cada tópico segue o ciclo: palpite, exercício
-          sozinho, explicação com as suas palavras e revisões em{' '}
+          Uma trilha por linguagem ou tecnologia (Java, SQL, React…). Cada tópico segue o ciclo:
+          palpite, exercício sozinho, explicação com as suas palavras e revisões em{' '}
           {REVIEW_STEPS.join(', ').replace(/, (\d+)$/, ' e $1')} dias.
         </EmptyState>
       ) : (
         <div className="content content-wide">
           <div className="tiles">
-            <Link to="/aprendizado/revisao" className="tile" data-highlight={due > 0 || undefined}>
-              <Repeat size={16} aria-hidden />
-              <span className="tile-value">{due}</span>
-              <span className="tile-label">
-                {due === 1 ? 'tópico para revisar hoje' : 'tópicos para revisar hoje'}
-              </span>
-            </Link>
-            <Link to="/aprendizado/lacunas" className="tile">
-              <HelpCircle size={16} aria-hidden />
-              <span className="tile-value">{openGaps}</span>
-              <span className="tile-label">
-                {openGaps === 1 ? 'lacuna aberta' : 'lacunas abertas'}
-              </span>
-            </Link>
-            <Link to="/aprendizado/erros" className="tile">
-              <AlertTriangle size={16} aria-hidden />
-              <span className="tile-value">{mistakes.length}</span>
-              <span className="tile-label">
-                {mistakes.length === 1 ? 'erro no diário' : 'erros no diário'}
-              </span>
-            </Link>
+            <Tile
+              to="/aprendizado/revisao"
+              icon={<Repeat size={16} aria-hidden />}
+              value={due}
+              label="para revisar hoje"
+              highlight={due > 0}
+            />
+            <Tile
+              icon={<CalendarDays size={16} aria-hidden />}
+              value={studyToday}
+              label="para estudar hoje"
+              highlight={studyToday > 0}
+            />
+            <Tile
+              icon={<BookOpen size={16} aria-hidden />}
+              value={all.byStatus.studying + all.byStatus.practicing}
+              label={`em andamento · ${all.byStatus.practicing} praticando`}
+            />
+            <Tile
+              icon={<CheckCircle2 size={16} aria-hidden />}
+              value={all.byStatus.mastered}
+              label={`dominados de ${all.total} tópicos`}
+            />
+            <Tile
+              to="/aprendizado/lacunas"
+              icon={<HelpCircle size={16} aria-hidden />}
+              value={openGaps}
+              label={openGaps === 1 ? 'lacuna aberta' : 'lacunas abertas'}
+            />
+            <Tile
+              to="/aprendizado/erros"
+              icon={<AlertTriangle size={16} aria-hidden />}
+              value={mistakes.length}
+              label={mistakes.length === 1 ? 'erro no diário' : 'erros no diário'}
+            />
           </div>
 
-          <h2 className="section-title">Trilhas</h2>
-          <div className="track-grid">
-            {sortedTracks.map((track) => {
-              const own = topics.filter((t) => t.trackId === track.id);
-              const progress = trackProgress(own, today);
-              return (
-                <Link
-                  key={track.id}
-                  to={`/aprendizado/trilha/${track.id}`}
-                  className="track-card"
-                  style={{ '--track': trackColor(track.color) } as CSSProperties}
+          <div className="learning-grid">
+            <section>
+              <h2 className="section-title">Trilhas</h2>
+              <div className="track-grid">
+                {sortedTracks.map((track) => {
+                  const own = topics.filter((t) => t.trackId === track.id);
+                  const progress = trackProgress(own, today);
+                  return (
+                    <Link
+                      key={track.id}
+                      to={`/aprendizado/trilha/${track.id}`}
+                      className="track-card"
+                      style={{ '--track': trackColor(track.color) } as CSSProperties}
+                    >
+                      <span className="track-card-head">
+                        <TrackBadge track={track} size={36} />
+                        <span>
+                          <span className="track-name">{track.name}</span>
+                          {track.description && (
+                            <span className="track-desc">{track.description}</span>
+                          )}
+                        </span>
+                      </span>
+                      <ProgressBar progress={progress} />
+                      <span className="track-meta">
+                        {progress.total === 0
+                          ? 'Nenhum tópico ainda'
+                          : `${progress.byStatus.mastered} de ${progress.total} dominados · ${progress.percent}%`}
+                        {progress.due > 0 && (
+                          <span className="chip chip-warning">{progress.due} para revisar</span>
+                        )}
+                      </span>
+                    </Link>
+                  );
+                })}
+                <button
+                  type="button"
+                  className="track-card track-add"
+                  onClick={() => setCreating(true)}
                 >
-                  <span className="track-name">{track.name}</span>
-                  {track.description && <span className="track-desc">{track.description}</span>}
-                  <ProgressBar progress={progress} />
-                  <span className="track-meta">
-                    {progress.total === 0
-                      ? 'Nenhum tópico ainda'
-                      : `${progress.byStatus.mastered} de ${progress.total} dominados · ${progress.percent}%`}
-                    {progress.due > 0 && (
-                      <span className="chip chip-warning">{progress.due} para revisar</span>
-                    )}
-                  </span>
-                </Link>
-              );
-            })}
-            <button
-              type="button"
-              className="track-card track-add"
-              onClick={() => setCreating(true)}
-            >
-              <Plus size={16} aria-hidden />
-              Nova trilha
-            </button>
+                  <Plus size={16} aria-hidden />
+                  Nova trilha
+                </button>
+              </div>
+            </section>
+
+            <section>
+              <h2 className="section-title">Próximos 7 dias</h2>
+              {agenda.length === 0 ? (
+                <p className="agenda-empty">
+                  Nada marcado. Na trilha, use <strong>Estudar em</strong> para planejar um tópico.
+                </p>
+              ) : (
+                <ul className="agenda">
+                  {agenda.map((item) => {
+                    const track = trackById.get(item.topic.trackId);
+                    const late = item.date < today;
+                    return (
+                      <li key={`${item.kind}-${item.taskId ?? item.topic.id}-${item.date}`}>
+                        <Link
+                          to={
+                            item.kind === 'review' && item.date <= today
+                              ? `/aprendizado/revisao?topico=${item.topic.id}`
+                              : `/aprendizado/topico/${item.topic.id}`
+                          }
+                        >
+                          <span className={`agenda-date${late ? ' is-late' : ''}`}>
+                            {late ? 'Atrasado' : agendaDay(item.date, today)}
+                          </span>
+                          <span className={`agenda-kind kind-${item.kind}`}>
+                            {item.kind === 'study' ? 'Estudar' : 'Revisar'}
+                          </span>
+                          <span className="agenda-title">{item.topic.title}</span>
+                          {track && <span className="muted">{track.name}</span>}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
           </div>
         </div>
       )}
@@ -122,5 +198,42 @@ export function LearningPage() {
         }}
       />
     </>
+  );
+}
+
+/** "Hoje", "Amanhã" ou "sex. 25/12". */
+function agendaDay(date: string, today: string): string {
+  const relative = formatRelativeDay(date, today);
+  return /\d/.test(relative) ? `${formatWeekdayShort(date)} ${relative}` : relative;
+}
+
+function Tile({
+  to,
+  icon,
+  value,
+  label,
+  highlight = false,
+}: {
+  to?: string;
+  icon: ReactNode;
+  value: number;
+  label: string;
+  highlight?: boolean;
+}) {
+  const content = (
+    <>
+      {icon}
+      <span className="tile-value">{value}</span>
+      <span className="tile-label">{label}</span>
+    </>
+  );
+  return to ? (
+    <Link to={to} className="tile" data-highlight={highlight || undefined}>
+      {content}
+    </Link>
+  ) : (
+    <div className="tile" data-highlight={highlight || undefined}>
+      {content}
+    </div>
   );
 }

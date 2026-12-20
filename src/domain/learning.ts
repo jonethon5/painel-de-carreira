@@ -1,16 +1,17 @@
 import { addDaysToLocalDate } from './dates';
 import type { TopicStatus } from './enums';
 import { REVIEW_STEPS } from './schemas';
-import type { EntityPatch, NewEntity, Topic, Track } from './types';
+import type { EntityPatch, NewEntity, Task, Topic, Track } from './types';
 
 /** Depois da última etapa, o tópico volta de tempos em tempos (manutenção). */
 export const MAINTENANCE_DAYS = 60;
 
-/** Linguagem de comparação quando a trilha não define outra. */
-export const DEFAULT_COMPARE_WITH = 'JavaScript / Node';
-
-export function compareLanguage(track: Pick<Track, 'compareWith'> | undefined): string {
-  return track?.compareWith?.trim() || DEFAULT_COMPARE_WITH;
+/**
+ * Linguagem que você já sabe, para comparar. Opcional: numa tecnologia nova
+ * (React, Angular…) pode não haver nada para comparar.
+ */
+export function compareLanguage(track: Pick<Track, 'compareWith'> | undefined): string | undefined {
+  return track?.compareWith?.trim() || undefined;
 }
 
 /** Tópico novo, vazio, no fim da trilha. */
@@ -190,17 +191,20 @@ export function cycleSteps(topic: Topic): CycleStep[] {
 /** Pedido para o Claude: um exercício curto, sem a resposta. */
 export function exercisePrompt(track: Track | undefined, topic: Topic): string {
   const language = track?.name ?? 'programação';
-  const lines = [
-    `Estou estudando ${language}: ${topic.title}.`,
-    `Já programo em ${compareLanguage(track)}.`,
-  ];
+  const compare = compareLanguage(track);
+  const lines = [`Estou estudando ${language}: ${topic.title}.`];
+  if (compare) lines.push(`Já programo em ${compare}.`);
   if (topic.guess?.trim()) lines.push(`Meu palpite antes de estudar: "${topic.guess.trim()}".`);
   lines.push(
     '',
     'Me passe 1 exercício prático curto (uns 15 minutos) sobre esse tópico.',
     'NÃO mostre a solução: quero tentar sozinho primeiro.',
-    `Depois do enunciado, mostre só a ideia equivalente em ${compareLanguage(track)}, para eu comparar com o que já sei.`,
   );
+  if (compare) {
+    lines.push(
+      `Depois do enunciado, mostre só a ideia equivalente em ${compare}, para eu comparar com o que já sei.`,
+    );
+  }
   return lines.join('\n');
 }
 
@@ -235,4 +239,43 @@ export function solutionCheckPrompt(track: Track | undefined, topic: Topic): str
     'Diga se está correta e aponte os problemas, mas não me dê a solução pronta.',
     'Se houver erro, me dê uma dica para eu mesmo corrigir.',
   ].join('\n');
+}
+
+/** A tarefa de estudo do tópico que ainda não foi feita (a de data mais próxima). */
+export function openStudyTask(topic: Pick<Topic, 'id'>, tasks: Task[]): Task | undefined {
+  return tasks
+    .filter((t) => t.topicId === topic.id && t.status !== 'done')
+    .sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'))[0];
+}
+
+export interface AgendaItem {
+  date: string;
+  kind: 'study' | 'review';
+  topic: Topic;
+  /** Tarefa de estudo, quando o item vem de Tarefas. */
+  taskId?: string;
+}
+
+/**
+ * Agenda de estudo: tarefas ligadas a tópicos e revisões programadas, do que está
+ * atrasado até `days` dias à frente, por data.
+ */
+export function studyAgenda(topics: Topic[], tasks: Task[], today: string, days = 7): AgendaItem[] {
+  const limit = addDaysToLocalDate(today, days);
+  const byId = new Map(topics.map((t) => [t.id, t]));
+  const items: AgendaItem[] = [];
+  for (const task of tasks) {
+    const topic = task.topicId ? byId.get(task.topicId) : undefined;
+    if (!topic || task.status === 'done' || !task.dueDate || task.dueDate > limit) continue;
+    items.push({ date: task.dueDate, kind: 'study', topic, taskId: task.id });
+  }
+  for (const topic of topics) {
+    if (topic.reviewDue && topic.reviewDue <= limit) {
+      items.push({ date: topic.reviewDue, kind: 'review', topic });
+    }
+  }
+  return items.sort(
+    (a, b) =>
+      a.date.localeCompare(b.date) || a.kind.localeCompare(b.kind) || a.topic.order - b.topic.order,
+  );
 }

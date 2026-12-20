@@ -1,10 +1,11 @@
 import { useConfirm, useData, useToast } from '../../app/contexts';
 import { copyToClipboard } from '../../components/clipboard';
-import { addDaysToLocalDate, formatDayMonth, toLocalDate } from '../../domain/dates';
+import { formatDayMonth, toLocalDate } from '../../domain/dates';
 import type { TopicStatus } from '../../domain/enums';
 import {
   newTopic,
   nextOrder,
+  openStudyTask,
   reviewOutcome,
   topicEditPatch,
   topicStatusPatch,
@@ -101,20 +102,50 @@ export function useLearningActions() {
     await store.topics.update(topic.id, reviewOutcome(topic, remembered, toLocalDate(now), now));
   };
 
-  /** Cria uma tarefa em Tarefas ligada ao tópico. */
-  const createTaskForTopic = async (topic: Topic, track: Track | undefined, inDays: number) => {
-    const today = toLocalDate(new Date());
-    const dueDate = addDaysToLocalDate(today, inDays);
-    await store.tasks.create({
-      title: `Estudar: ${topic.title}`,
-      category: 'study',
-      status: 'todo',
-      dueDate,
-      tags: track ? [track.name] : [],
-      recurrence: 'none',
-      topicId: topic.id,
+  /**
+   * "Estudar em": cria a tarefa de estudo em Tarefas ou muda a data da que já existe.
+   * Sem data, a tarefa continua em Tarefas, só que sem prazo.
+   */
+  const planStudy = async (topic: Topic, track: Track | undefined, date: string | undefined) => {
+    const existing = openStudyTask(topic, tasks);
+    if (existing) {
+      await store.tasks.update(existing.id, {
+        dueDate: date,
+        dueTime: date ? existing.dueTime : undefined,
+      });
+    } else if (date) {
+      await store.tasks.create({
+        title: `Estudar: ${topic.title}`,
+        category: 'study',
+        status: 'todo',
+        dueDate: date,
+        tags: track ? [track.name] : [],
+        recurrence: 'none',
+        topicId: topic.id,
+      });
+    }
+    if (topic.status === 'not_started' && date) {
+      // Planejar já conta como começar a estudar.
+      await store.topics.update(topic.id, { status: 'studying' });
+    }
+    toast(date ? `Em Tarefas para ${formatDayMonth(date)}` : 'Tarefa sem data');
+  };
+
+  /** Muda à mão a data da próxima revisão (ou começa as revisões antes da explicação). */
+  const setReviewDate = async (topic: Topic, date: string | undefined) => {
+    await store.topics.update(topic.id, {
+      reviewDue: date,
+      reviewStep: date ? topic.reviewStep : 0,
     });
-    toast(`Tarefa criada para ${inDays === 0 ? 'hoje' : formatDayMonth(dueDate)}`);
+    toast(date ? `Revisão marcada para ${formatDayMonth(date)}` : 'Revisões pausadas');
+  };
+
+  /** Grava a nova ordem depois de arrastar. */
+  const reorderTopics = async (orderedIds: string[]) => {
+    const current = new Map(topics.map((t) => [t.id, t.order]));
+    for (const [order, id] of orderedIds.entries()) {
+      if (current.get(id) !== order) await store.topics.update(id, { order });
+    }
   };
 
   const saveMistake = async (id: string | undefined, fields: MistakeFields) => {
@@ -142,6 +173,7 @@ export function useLearningActions() {
   };
 
   const topicTasks = (topic: Topic) => tasks.filter((t) => t.topicId === topic.id);
+  const studyTask = (topic: Topic) => openStudyTask(topic, tasks);
 
   return {
     createTrack,
@@ -153,10 +185,13 @@ export function useLearningActions() {
     moveTopic,
     removeTopic,
     review,
-    createTaskForTopic,
+    planStudy,
+    setReviewDate,
+    reorderTopics,
     saveMistake,
     removeMistake,
     copyPrompt,
     topicTasks,
+    studyTask,
   };
 }

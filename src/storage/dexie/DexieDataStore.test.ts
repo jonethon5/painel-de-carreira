@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { newTopic } from '../../domain/learning';
+import { buildDemoPlan } from '../../domain/demo';
+import { loadDemoData } from '../demo';
 import type { NewEntity, Task } from '../../domain/types';
 import { makeTask } from '../../test/factories';
 import { CareerDatabase } from './db';
@@ -160,5 +162,32 @@ describe('DexieDataStore: currículos e backup', () => {
     const empty = await createStore().exportBackup(new Date());
     await store.importBackup(empty, 'replace');
     expect(await store.tasks.list()).toHaveLength(0);
+  });
+});
+
+describe('dados de exemplo', () => {
+  it('carrega tudo ligado e remove sem tocar nos dados do usuário', async () => {
+    const store = createStore();
+    const mine = await store.tasks.create(taskData);
+    await loadDemoData(store, buildDemoPlan('2026-12-19', new Date('2026-12-19T12:00:00Z')));
+
+    const topics = await store.topics.list();
+    const tracks = await store.tracks.list();
+    expect(tracks.length).toBeGreaterThan(0);
+    expect(topics.every((t) => tracks.some((tr) => tr.id === t.trackId))).toBe(true);
+    const linked = (await store.tasks.list()).filter((t) => t.topicId);
+    expect(linked.length).toBeGreaterThan(0);
+    expect(linked.every((t) => topics.some((tp) => tp.id === t.topicId))).toBe(true);
+    expect(await store.applications.list()).not.toHaveLength(0);
+
+    // Um tópico do usuário criado dentro de uma trilha de exemplo sai junto com ela.
+    await store.topics.create(newTopic(tracks[0]!.id, 'Meu tópico', 99));
+    await store.removeDemoData();
+    expect((await store.tasks.list()).map((t) => t.id)).toEqual([mine.id]);
+    expect(await store.topics.list()).toHaveLength(0);
+    expect(await store.tracks.list()).toHaveLength(0);
+    expect(await store.applications.list()).toHaveLength(0);
+    expect(await store.mistakes.list()).toHaveLength(0);
+    expect(await store.gaps.list()).toHaveLength(0);
   });
 });
