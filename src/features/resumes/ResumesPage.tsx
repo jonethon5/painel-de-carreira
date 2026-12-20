@@ -11,6 +11,7 @@ import { formatFullDate, toLocalDate } from '../../domain/dates';
 import type { Resume } from '../../domain/types';
 import { openResume, RESUME_ACCEPT, uploadResume } from './resumeFiles';
 import { ResumeTextDialog } from './ResumeTextDialog';
+import { useResumeTextBackfill } from './useResumeTextBackfill';
 
 /** Biblioteca de versões do currículo. */
 export function ResumesPage() {
@@ -22,6 +23,7 @@ export function ResumesPage() {
   const [renaming, setRenaming] = useState<Resume | null>(null);
   const [newName, setNewName] = useState('');
   const [editingText, setEditingText] = useState<Resume | null>(null);
+  const readingText = useResumeTextBackfill();
 
   const usage = useMemo(() => {
     const count = new Map<string, number>();
@@ -127,7 +129,10 @@ export function ResumesPage() {
                   <tr key={resume.id} onClick={() => void open(resume)}>
                     <td className="cell-main">
                       <div className="company">{resume.name}</div>
-                      {!resume.text?.trim() && (
+                      {!resume.text?.trim() && readingText && (
+                        <span className="resume-no-text muted">Lendo o texto…</span>
+                      )}
+                      {!resume.text?.trim() && !readingText && (
                         <button
                           type="button"
                           className="link-btn resume-no-text"

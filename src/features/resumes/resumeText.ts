@@ -1,11 +1,21 @@
+import { extractPdfText } from './pdfText';
+
 /**
- * Tira o texto de um currículo .txt ou .docx, no aparelho, sem bibliotecas.
- * O .docx é um zip: lê o índice do zip, descompacta word/document.xml com a
- * DecompressionStream do navegador e junta os trechos de texto por parágrafo.
- * PDF e .doc antigo não são lidos: o texto é colado à mão.
+ * Tira o texto de um currículo, no aparelho.
+ * - PDF: pdf.js, carregado só quando precisa.
+ * - .docx e .odt: são zips; lê o índice, descompacta o XML do documento com a
+ *   DecompressionStream do navegador e junta o texto por parágrafo.
+ * - .txt: o próprio texto.
+ * O .doc antigo não é lido: o texto é colado à mão.
  */
 
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const ODT = 'application/vnd.oasis.opendocument.text';
+
+/** Tipos de arquivo dos quais o texto sai sozinho. */
+export function canExtractText(mimeType: string): boolean {
+  return [DOCX, ODT, 'application/pdf', 'text/plain'].includes(mimeType);
+}
 const MAX_TEXT = 20000;
 
 export async function extractResumeText(
@@ -19,8 +29,14 @@ export async function extractResumeText(
       const xml = await readZipEntry(new Uint8Array(data), 'word/document.xml');
       text = xml === undefined ? undefined : docxXmlToText(xml);
     }
+    if (mimeType === ODT) {
+      const xml = await readZipEntry(new Uint8Array(data), 'content.xml');
+      text = xml === undefined ? undefined : odtXmlToText(xml);
+    }
+    if (mimeType === 'application/pdf') text = await extractPdfText(data);
     const clean = text
       ?.replace(/\r\n?/g, '\n')
+      .replace(/[ \t]+\n/g, '\n')
       .replace(/\n{3,}/g, '\n\n')
       .trim();
     return clean ? clean.slice(0, MAX_TEXT) : undefined;
@@ -50,6 +66,19 @@ export function docxXmlToText(xml: string): string {
         .join(''),
     )
     .join('\n');
+}
+
+/** Texto do OpenDocument (.odt): um parágrafo ou título por linha. */
+export function odtXmlToText(xml: string): string {
+  const body = xml.includes('<office:body') ? xml.slice(xml.indexOf('<office:body')) : xml;
+  return decodeEntities(
+    body
+      .replace(/<\/text:(?:p|h)>/g, '\n')
+      .replace(/<text:tab\s*\/>/g, '\t')
+      .replace(/<text:line-break\s*\/>/g, '\n')
+      .replace(/<text:s(?:\s[^>]*)?\/>/g, ' ')
+      .replace(/<[^>]+>/g, ''),
+  );
 }
 
 /** Lê um arquivo de dentro de um zip (sem compressão ou deflate). */

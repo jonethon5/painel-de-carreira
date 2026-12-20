@@ -23,9 +23,20 @@ const node = makeResume('node', 'Back-end Node', 'Node.js, TypeScript, Docker, G
 const java = makeResume('java', 'Estágio Java', 'Java, Spring Boot, PostgreSQL, Docker.');
 const pdf = makeResume('pdf', 'Só PDF');
 
-function renderPanel(resumes: Resume[], resumeId: string, onPick = vi.fn()) {
+function renderPanel(
+  resumes: Resume[],
+  resumeId: string,
+  onPick = vi.fn(),
+  files: Record<string, { data: ArrayBuffer; mimeType: string }> = {},
+) {
+  const store = {
+    resumes: {
+      getFile: vi.fn((id: string) => Promise.resolve(files[id])),
+      update: vi.fn(() => Promise.resolve()),
+    },
+  };
   render(
-    <DataContext.Provider value={{ resumes } as unknown as DataState}>
+    <DataContext.Provider value={{ resumes, store } as unknown as DataState}>
       <ToastContext.Provider value={() => undefined}>
         <ResumeMatchPanel
           jobDescription={job}
@@ -37,13 +48,13 @@ function renderPanel(resumes: Resume[], resumeId: string, onPick = vi.fn()) {
       </ToastContext.Provider>
     </DataContext.Provider>,
   );
-  return onPick;
+  return { onPick, store };
 }
 
 describe('currículo × vaga no formulário', () => {
   it('mostra a nota, o que falta e sugere a versão que combina mais', async () => {
     const user = userEvent.setup();
-    const onPick = renderPanel([node, java], 'node');
+    const { onPick } = renderPanel([node, java], 'node');
 
     expect(screen.getByText('17%')).toBeInTheDocument();
     expect(screen.getByText('1 de 6 itens da vaga')).toBeInTheDocument();
@@ -60,9 +71,23 @@ describe('currículo × vaga no formulário', () => {
     expect(screen.queryByRole('button', { name: 'Usar esta' })).not.toBeInTheDocument();
   });
 
-  it('currículo sem texto pede para colar', () => {
+  it('lê sozinho o texto do arquivo que ainda não tem', async () => {
+    const txt = makeResume('txt', 'Em texto');
+    txt.mimeType = 'text/plain';
+    const data = new TextEncoder().encode('Java e Docker').buffer;
+    const { store } = renderPanel([txt], 'txt', vi.fn(), { txt: { data, mimeType: 'text/plain' } });
+    expect(screen.getByRole('status')).toHaveTextContent('Lendo o texto');
+    await vi.waitFor(() =>
+      expect(store.resumes.update).toHaveBeenCalledWith('txt', { text: 'Java e Docker' }),
+    );
+  });
+
+  it('se não der para ler (PDF escaneado), pede para colar', async () => {
     renderPanel([pdf], 'pdf');
-    expect(screen.getByRole('button', { name: 'Colar texto de “Só PDF”' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'Colar texto de “Só PDF”' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Não consegui ler o texto/)).toBeInTheDocument();
     expect(screen.queryByText('Copiar pedido para ajustar o currículo')).not.toBeInTheDocument();
   });
 });

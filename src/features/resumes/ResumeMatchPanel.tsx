@@ -5,6 +5,7 @@ import { copyToClipboard } from '../../components/clipboard';
 import { bestResumeFor, resumeMatch, resumeTailorPrompt } from '../../domain/resumeMatch';
 import type { Resume } from '../../domain/types';
 import { ResumeTextDialog } from './ResumeTextDialog';
+import { useResumeTextBackfill } from './useResumeTextBackfill';
 
 interface ResumeMatchPanelProps {
   jobDescription: string;
@@ -25,6 +26,7 @@ export function ResumeMatchPanel({
   const { resumes } = useData();
   const toast = useToast();
   const [editing, setEditing] = useState<Resume | null>(null);
+  const reading = useResumeTextBackfill();
   // A comparação roda depois da digitação, sem travar o campo da descrição.
   const jobDescription = useDeferredValue(typedDescription);
 
@@ -60,18 +62,22 @@ export function ResumeMatchPanel({
     return (
       <div className="match-panel" aria-label="Currículo × vaga">
         <p className="match-title">Currículo × vaga</p>
-        <p className="field-hint">
-          Para comparar, o currículo precisa do texto. Arquivos .txt e .docx já vêm com ele; para
-          PDF, cole o texto.
-        </p>
-        {selected && (
+        {reading ? (
+          <p className="field-hint" role="status">
+            Lendo o texto dos seus currículos…
+          </p>
+        ) : (
+          <p className="field-hint">
+            {resumes.length === 0
+              ? 'Envie o seu currículo acima (PDF, Word ou .txt) para comparar com a vaga.'
+              : 'Não consegui ler o texto do arquivo (PDF escaneado vira imagem). Cole o texto para comparar.'}
+          </p>
+        )}
+        {selected && !reading && (
           <button type="button" className="btn" onClick={() => setEditing(selected)}>
             <FileText size={14} aria-hidden />
             Colar texto de “{selected.name}”
           </button>
-        )}
-        {!selected && resumes.length > 0 && (
-          <span className="field-hint">Escolha a versão usada acima ou cole o texto dela.</span>
         )}
         {dialog}
       </div>

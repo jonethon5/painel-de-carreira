@@ -1,5 +1,14 @@
-import { describe, expect, it } from 'vitest';
-import { docxXmlToText, extractResumeText, readZipEntry } from './resumeText';
+import { describe, expect, it, vi } from 'vitest';
+import { docxXmlToText, extractResumeText, odtXmlToText, readZipEntry } from './resumeText';
+
+// O pdf.js roda no navegador; aqui só importa que o resultado dele seja usado.
+vi.mock('./pdfText', () => ({
+  extractPdfText: vi.fn((data: ArrayBuffer) =>
+    data.byteLength === 3
+      ? Promise.resolve('Texto do PDF  \n\n\n\nJava')
+      : Promise.reject(new Error('PDF inválido')),
+  ),
+}));
 
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
@@ -96,7 +105,25 @@ describe('texto do currículo', () => {
     const txt = new TextEncoder().encode('Currículo\r\n\r\n\r\n\r\nJava').buffer;
     expect(await extractResumeText(txt, 'text/plain')).toBe('Currículo\n\nJava');
 
+    expect(await extractResumeText(new ArrayBuffer(3), 'application/pdf')).toBe(
+      'Texto do PDF\n\nJava',
+    );
     expect(await extractResumeText(zip, 'application/pdf')).toBeUndefined();
+    expect(await extractResumeText(zip, 'application/msword')).toBeUndefined();
     expect(await extractResumeText(new ArrayBuffer(10), DOCX)).toBeUndefined();
+  });
+});
+
+describe('texto do .odt', () => {
+  it('um parágrafo por linha, com tabulação, quebra e espaços', () => {
+    const xml = `<office:document-content><office:automatic-styles><style:style/></office:automatic-styles>
+<office:body><office:text><text:h>Jonas &amp; Silva</text:h>
+<text:p>Java<text:tab/>Spring<text:s/>Boot<text:line-break/>Docker</text:p></office:text></office:body>`;
+    expect(
+      odtXmlToText(xml)
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean),
+    ).toEqual(['Jonas & Silva', 'Java\tSpring Boot', 'Docker']);
   });
 });

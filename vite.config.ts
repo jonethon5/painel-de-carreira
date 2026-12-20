@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
+  // O pdf.js (~450 kB) e o worker dele (~1,3 MB) só carregam quando um PDF precisa ser lido.
+  build: { chunkSizeWarningLimit: 1300 },
   plugins: [
     react(),
     VitePWA({
@@ -26,7 +28,9 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // .mjs: worker do pdf.js, para ler currículos em PDF também offline.
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'],
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallback: '/index.html',
       },
     }),

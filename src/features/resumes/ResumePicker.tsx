@@ -113,7 +113,8 @@ export function ResumePicker({ value, onChange }: ResumePickerProps) {
         onChange={(e) => void upload(e.target.files?.[0])}
       />
       <span className="field-hint">
-        PDF, Word ou .txt, até 5 MB. Fica guardado só neste aparelho e vai no backup.
+        PDF, Word ou .txt, até 5 MB. O texto é lido no aparelho para comparar com a vaga; o arquivo
+        fica só aqui e vai no backup.
       </span>
       {error && <span className="field-error">{error}</span>}
     </div>
