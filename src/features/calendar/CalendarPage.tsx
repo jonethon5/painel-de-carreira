@@ -1,6 +1,7 @@
 import {
   Briefcase,
   CalendarDays,
+  Check,
   CalendarPlus,
   CalendarRange,
   ChevronLeft,
@@ -23,6 +24,7 @@ import {
   shiftAnchor,
 } from '../../domain/calendar';
 import { formatWeekdayDate, monthGrid, parseLocalDate, weekDays } from '../../domain/dates';
+import { historyByDate, historyItems, historyLabel, type HistoryItem } from '../../domain/history';
 import { TASK_CATEGORIES, TASK_CATEGORY_LABELS } from '../../domain/enums';
 import type { Task } from '../../domain/types';
 import { IcsDialog } from '../alerts/IcsDialog';
@@ -48,7 +50,7 @@ const MONTH_CELL_ITEMS = 3;
 const LOCAL_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function CalendarPage() {
-  const { applications, tasks, disciplines, assessments } = useData();
+  const { applications, tasks, topics, disciplines, assessments } = useData();
   const { now, today } = useToday();
   const actions = useTaskActions();
   const navigate = useNavigate();
@@ -80,6 +82,35 @@ export function CalendarPage() {
       ),
     [applications, tasks, disciplines, assessments, showDone, now],
   );
+
+  const history = useMemo(
+    () =>
+      historyByDate(
+        historyItems({ applications, tasks, topics, college: { disciplines, assessments } }),
+      ),
+    [applications, tasks, topics, disciplines, assessments],
+  );
+
+  const openHistory = (item: HistoryItem) => {
+    switch (item.kind) {
+      case 'task': {
+        const task = tasks.find((t) => t.id === item.id);
+        if (task) setEditing({ mode: 'edit', task });
+        return;
+      }
+      case 'sent':
+      case 'interview':
+      case 'closed':
+        void navigate(`/candidaturas?abrir=${item.id}`);
+        return;
+      case 'review':
+      case 'mastered':
+        void navigate(`/aprendizado/topico/${item.id}`);
+        return;
+      case 'submitted':
+        void navigate(`/faculdade/${item.disciplineId ?? ''}`);
+    }
+  };
 
   const open = (item: CalendarItem) => {
     if (item.kind === 'application') {
@@ -196,6 +227,8 @@ export function CalendarPage() {
             anchor={selected}
             today={today}
             byDate={byDate}
+            history={history}
+            onOpenHistory={openHistory}
             onSelect={select}
             onOpen={open}
             onAdd={add}
@@ -204,7 +237,9 @@ export function CalendarPage() {
             date={selected}
             today={today}
             items={byDate.get(selected) ?? []}
+            done={history.get(selected) ?? []}
             onOpen={open}
+            onOpenHistory={openHistory}
             onAdd={add}
           />
         </div>
@@ -214,6 +249,8 @@ export function CalendarPage() {
             anchor={selected}
             today={today}
             byDate={byDate}
+            history={history}
+            onOpenHistory={openHistory}
             onSelect={select}
             onOpen={open}
             onAdd={add}
@@ -248,12 +285,14 @@ interface GridProps {
   anchor: string;
   today: string;
   byDate: Map<string, CalendarItem[]>;
+  history: Map<string, HistoryItem[]>;
   onSelect: (date: string) => void;
   onOpen: (item: CalendarItem) => void;
+  onOpenHistory: (item: HistoryItem) => void;
   onAdd: (date: string) => void;
 }
 
-function MonthGrid({ anchor, today, byDate, onSelect, onOpen, onAdd }: GridProps) {
+function MonthGrid({ anchor, today, byDate, history, onSelect, onOpen, onAdd }: GridProps) {
   const anchorDate = parseLocalDate(anchor);
   const weeks = monthGrid(anchorDate.getFullYear(), anchorDate.getMonth());
   const month = anchor.slice(0, 7);
@@ -269,6 +308,7 @@ function MonthGrid({ anchor, today, byDate, onSelect, onOpen, onAdd }: GridProps
         <div key={week[0]} className="cal-week">
           {week.map((date) => {
             const items = byDate.get(date) ?? [];
+            const done = history.get(date)?.length ?? 0;
             const hidden = items.length - MONTH_CELL_ITEMS;
             const classes = [
               'cal-day',
@@ -285,7 +325,7 @@ function MonthGrid({ anchor, today, byDate, onSelect, onOpen, onAdd }: GridProps
                   <button
                     type="button"
                     className="cal-day-num"
-                    aria-label={`${formatWeekdayDate(date)}, ${countLabel(items.length)}`}
+                    aria-label={`${formatWeekdayDate(date)}, ${countLabel(items.length)}${done ? `, ${doneLabel(done)}` : ''}`}
                     aria-pressed={date === anchor}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -294,6 +334,12 @@ function MonthGrid({ anchor, today, byDate, onSelect, onOpen, onAdd }: GridProps
                   >
                     {Number(date.slice(8))}
                   </button>
+                  {done > 0 && (
+                    <span className="cal-done-count" title={doneLabel(done)} aria-hidden>
+                      <Check size={11} aria-hidden />
+                      <span className="cal-done-n">{done}</span>
+                    </span>
+                  )}
                   <button
                     type="button"
                     className="cal-add"
@@ -334,11 +380,21 @@ function MonthGrid({ anchor, today, byDate, onSelect, onOpen, onAdd }: GridProps
   );
 }
 
-function WeekGrid({ anchor, today, byDate, onSelect, onOpen, onAdd }: GridProps) {
+function WeekGrid({
+  anchor,
+  today,
+  byDate,
+  history,
+  onSelect,
+  onOpen,
+  onOpenHistory,
+  onAdd,
+}: GridProps) {
   return (
     <div className="cal-weekview">
       {weekDays(anchor).map((date) => {
         const items = byDate.get(date) ?? [];
+        const done = history.get(date) ?? [];
         const classes = ['cal-col', date === today && 'is-today', date === anchor && 'is-selected']
           .filter(Boolean)
           .join(' ');
@@ -363,9 +419,10 @@ function WeekGrid({ anchor, today, byDate, onSelect, onOpen, onAdd }: GridProps)
                 <Plus size={14} aria-hidden />
               </button>
             </header>
-            {items.length === 0 ? (
-              <p className="cal-empty">Livre</p>
-            ) : (
+            {items.length === 0 && done.length === 0 && (
+              <p className="cal-empty">{date < today ? 'Nada registrado' : 'Livre'}</p>
+            )}
+            {items.length > 0 && (
               <ul className="cal-items">
                 {items.map((item) => (
                   <li key={`${item.kind}-${item.id}`}>
@@ -373,6 +430,18 @@ function WeekGrid({ anchor, today, byDate, onSelect, onOpen, onAdd }: GridProps)
                   </li>
                 ))}
               </ul>
+            )}
+            {done.length > 0 && (
+              <>
+                <p className="cal-sub">Feito</p>
+                <ul className="cal-items">
+                  {done.map((item) => (
+                    <li key={`${item.kind}-${item.id}`}>
+                      <HistoryButton item={item} onOpen={onOpenHistory} />
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
           </section>
         );
@@ -385,21 +454,29 @@ function DayPanel({
   date,
   today,
   items,
+  done,
   onOpen,
+  onOpenHistory,
   onAdd,
 }: {
   date: string;
   today: string;
   items: CalendarItem[];
+  done: HistoryItem[];
   onOpen: (item: CalendarItem) => void;
+  onOpenHistory: (item: HistoryItem) => void;
   onAdd: (date: string) => void;
 }) {
+  const past = date < today;
   return (
     <aside className="cal-panel" aria-label="Dia escolhido">
       <header className="cal-panel-head">
         <div>
           <h2>{date === today ? 'Hoje' : formatWeekdayDate(date)}</h2>
-          <span className="muted">{countLabel(items.length)}</span>
+          <span className="muted">
+            {countLabel(items.length)}
+            {done.length > 0 && ` · ${doneLabel(done.length)}`}
+          </span>
         </div>
         <button type="button" className="btn btn-sm" onClick={() => onAdd(date)}>
           <Plus size={14} aria-hidden />
@@ -407,7 +484,11 @@ function DayPanel({
         </button>
       </header>
       {items.length === 0 ? (
-        <p className="cal-empty">Nada marcado para este dia.</p>
+        (!past || done.length === 0) && (
+          <p className="cal-empty">
+            {past ? 'Nada marcado nem registrado neste dia.' : 'Nada marcado para este dia.'}
+          </p>
+        )
       ) : (
         <ul className="cal-items cal-panel-items">
           {items.map((item) => (
@@ -416,6 +497,18 @@ function DayPanel({
             </li>
           ))}
         </ul>
+      )}
+      {done.length > 0 && (
+        <section className="cal-history" aria-label="Feito neste dia">
+          <h3 className="cal-sub">{date === today ? 'Feito hoje' : 'Feito neste dia'}</h3>
+          <ul className="cal-items cal-panel-items">
+            {done.map((item) => (
+              <li key={`${item.kind}-${item.id}`}>
+                <HistoryButton item={item} onOpen={onOpenHistory} detailed />
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
     </aside>
   );
@@ -439,7 +532,13 @@ function ItemButton({
     .filter(Boolean)
     .join(' ');
   const kindLabel = item.kind === 'application' ? 'Prazo da vaga' : COLOR_LABELS[item.category];
-  const state = item.done ? ', concluída' : item.late ? ', atrasada' : '';
+  const state = item.done
+    ? ', concluída'
+    : item.missed
+      ? ', não feita'
+      : item.late
+        ? ', atrasada'
+        : '';
   return (
     <button
       type="button"
@@ -463,11 +562,45 @@ function ItemButton({
       <span className="cal-item-title">{item.title}</span>
       {detailed && (
         <span className="cal-item-kind">
-          {item.late ? 'Atrasada' : item.done ? 'Concluída' : kindLabel}
+          {item.missed ? 'Não feita' : item.late ? 'Atrasada' : item.done ? 'Concluída' : kindLabel}
         </span>
       )}
     </button>
   );
+}
+
+function HistoryButton({
+  item,
+  onOpen,
+  detailed = false,
+}: {
+  item: HistoryItem;
+  onOpen: (item: HistoryItem) => void;
+  detailed?: boolean;
+}) {
+  const label = historyLabel(item);
+  return (
+    <button
+      type="button"
+      className={`cal-item cal-history-item${item.late ? ' is-late-done' : ''}`}
+      style={{ '--dot': CALENDAR_COLOR[item.category] } as CSSProperties}
+      title={`${label}: ${item.title}${item.time ? ` às ${item.time}` : ''}`}
+      aria-label={`${label}: ${item.title}${item.time ? `, ${item.time}` : ''}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen(item);
+      }}
+    >
+      <Check size={11} className="cal-item-icon" aria-hidden />
+      {detailed && item.time && <span className="cal-item-time">{item.time}</span>}
+      <span className="cal-item-title">{item.title}</span>
+      {detailed && <span className="cal-item-kind">{label}</span>}
+    </button>
+  );
+}
+
+function doneLabel(n: number): string {
+  return n === 1 ? '1 feito' : `${n} feitos`;
 }
 
 function countLabel(n: number): string {

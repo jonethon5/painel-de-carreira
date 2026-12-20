@@ -5051,3 +5051,72 @@ dialog.palette::backdrop {
   gap: 12px;
   margin-top: 20px;
 }
+
+/* ---------- Calendário: histórico do que foi feito ---------- */
+
+.cal-done-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: auto;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--success-soft);
+  color: var(--success-text);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cal-sub {
+  margin: 10px 0 4px;
+  color: var(--text-3);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.cal-history {
+  margin-top: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.cal-item.cal-history-item {
+  background: transparent;
+  color: var(--text-2);
+}
+
+.cal-item.cal-history-item:hover {
+  background: var(--hover);
+}
+
+.cal-history-item .cal-item-icon {
+  color: var(--success-text);
+}
+
+.cal-history-item.is-late-done .cal-item-icon,
+.cal-history-item.is-late-done .cal-item-kind {
+  color: var(--warning-text);
+}
+
+@media (max-width: 599px) {
+  /* No celular, só um ✓ no canto do dia; a lista fica no painel abaixo. */
+  .cal-month .cal-day {
+    position: relative;
+  }
+
+  .cal-done-count {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    margin: 0;
+    padding: 0;
+    background: none;
+  }
+
+  .cal-done-n {
+    display: none;
+  }
+}

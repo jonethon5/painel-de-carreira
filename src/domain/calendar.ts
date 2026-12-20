@@ -29,6 +29,8 @@ export interface CalendarItem {
   done: boolean;
   /** Ainda em aberto e o prazo já passou. */
   late: boolean;
+  /** Prazo da faculdade que fechou sem entrega: não dá mais para fazer. */
+  missed?: boolean;
   /** Disciplina, quando é da faculdade. */
   disciplineId?: string;
 }
@@ -97,6 +99,7 @@ export function calendarItems(
         category: 'college',
         done,
         late: isLate(done, assessment.closesDate, assessment.closesTime),
+        missed: isLate(done, assessment.closesDate, assessment.closesTime),
         disciplineId: assessment.disciplineId,
       });
     }
