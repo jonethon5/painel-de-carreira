@@ -27,22 +27,19 @@ import {
 import {
   compareLanguage,
   cycleSteps,
-  exercisePrompt,
   explanationCheckPrompt,
   masteryBlockers,
   materialPrompt,
   reviewStepLabel,
-  solutionCheckPrompt,
   solvedAnyAlone,
 } from '../../domain/learning';
 import { REVIEW_STEPS, reviewQuestionSchema, studyLinkSchema } from '../../domain/schemas';
 import type { EntityPatch, Mistake, Topic, Track } from '../../domain/types';
 import { AutoField } from './AutoField';
-import { ExtraExercises } from './ExtraExercises';
+import { TopicExercisesSummary } from './TopicExercisesSummary';
 import { MaterialsList } from './MaterialsList';
 import { MistakeForm } from './MistakeForm';
 import { StudySources } from './StudySources';
-import { StudyTimer } from './StudyTimer';
 import { LINK_KIND_ICON, TOPIC_STATUS_ICON, trackColor } from './presentation';
 import { useLearningActions } from './useLearningActions';
 
@@ -176,58 +173,7 @@ function TopicLesson({ topic, track }: { topic: Topic; track: Track | undefined 
             <p className="section-hint">
               Tente sozinho por uns 15 minutos antes de pedir ajuda ou ver a resposta.
             </p>
-            <div className="lesson-actions">
-              <button
-                type="button"
-                className="btn"
-                onClick={() => void actions.copyPrompt(exercisePrompt(track, topic))}
-              >
-                <ClipboardCopy size={14} aria-hidden />
-                Copiar pedido de exercício
-              </button>
-              <StudyTimer />
-            </div>
-            {(topic.exercises?.length ?? 0) > 0 && <h3 className="lesson-sub">Exercício 1</h3>}
-            <AutoField
-              label="Enunciado"
-              value={topic.exercise}
-              onSave={(exercise) => save({ exercise })}
-              rows={3}
-              placeholder="Cole aqui o enunciado."
-            />
-            <AutoField
-              label="Minha solução"
-              value={topic.attempt}
-              onSave={(attempt) => save({ attempt })}
-              rows={8}
-              maxLength={20000}
-              code
-            />
-            <div className="lesson-row">
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={topic.solvedAlone}
-                  onChange={(e) => save({ solvedAlone: e.target.checked })}
-                />
-                Resolvi sem ajuda
-              </label>
-              <button
-                type="button"
-                className="btn btn-ghost"
-                disabled={!topic.attempt?.trim()}
-                onClick={() => void actions.copyPrompt(solutionCheckPrompt(track, topic))}
-              >
-                <ClipboardCopy size={14} aria-hidden />
-                Copiar pedido para conferir a solução
-              </button>
-            </div>
-            <ExtraExercises
-              topic={topic}
-              track={track}
-              save={save}
-              copyPrompt={(text) => void actions.copyPrompt(text)}
-            />
+            <TopicExercisesSummary topic={topic} track={track} />
           </section>
 
           <section className="lesson-section">

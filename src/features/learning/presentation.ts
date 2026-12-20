@@ -29,3 +29,8 @@ export const LINK_KIND_ICON: Record<LinkKind, LucideIcon> = {
 export function trackColor(color: TrackColor): string {
   return `var(--c-${color})`;
 }
+
+/** Endereço da lista de exercícios de um tópico e de um exercício. */
+export const exercisesPath = (topicId: string) => `/aprendizado/topico/${topicId}/exercicios`;
+export const exercisePath = (topicId: string, exerciseId: string) =>
+  `${exercisesPath(topicId)}/${exerciseId}`;

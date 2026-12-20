@@ -1,4 +1,5 @@
 import { addDaysToLocalDate } from './dates';
+import { topicExercises } from './exercises';
 import type { TopicStatus } from './enums';
 import { REVIEW_STEPS } from './schemas';
 import type { EntityPatch, NewEntity, Task, Topic, Track } from './types';
@@ -208,6 +209,7 @@ export function exercisePrompt(track: Track | undefined, topic: Topic): string {
     '',
     'Me passe 1 exercício prático curto (uns 15 minutos) sobre esse tópico.',
     'NÃO mostre a solução: quero tentar sozinho primeiro.',
+    EXERCISE_FORMAT,
   );
   if (compare) {
     lines.push(
@@ -223,20 +225,54 @@ export function exercisePrompt(track: Track | undefined, topic: Topic): string {
 export function nextExercisePrompt(track: Track | undefined, topic: Topic): string {
   const language = track?.name ?? 'programação';
   const compare = compareLanguage(track);
-  const done = [topic.exercise, ...(topic.exercises ?? []).map((e) => e.statement)]
-    .map((s) => s?.trim())
-    .filter((s): s is string => Boolean(s));
+  const done = topicExercises(topic)
+    .filter((e) => e.title?.trim() || e.statement?.trim())
+    .map((e) => {
+      const summary = e.statement?.replace(/\s+/g, ' ').trim() ?? '';
+      const title = e.title?.trim();
+      const short = summary.length > 160 ? `${summary.slice(0, 157)}…` : summary;
+      return title ? `${title}${short ? ` (${short})` : ''}` : short;
+    });
   const lines = [`Estou estudando ${language}: ${topic.title}.`];
   if (compare) lines.push(`Já programo em ${compare}.`);
   if (done.length > 0) {
     lines.push('', 'Já fiz estes exercícios:');
-    done.forEach((statement, i) => lines.push(`${i + 1}. ${statement.replace(/\s+/g, ' ')}`));
+    done.forEach((summary, i) => lines.push(`${i + 1}. ${summary}`));
   }
   lines.push(
     '',
     'Me passe 1 exercício novo sobre esse tópico, num cenário diferente dos anteriores',
     '(outro tipo de dado, um caso real de back-end ou um caso de borda). Uns 15 minutos.',
     'NÃO mostre a solução: quero tentar sozinho primeiro.',
+    EXERCISE_FORMAT,
+  );
+  return lines.join('\n');
+}
+
+/** Formato pedido para o exercício: o app lê o título e o nível ao colar. */
+const EXERCISE_FORMAT =
+  'Comece com uma linha "Título: ..." e outra "Nível: fácil, médio ou difícil"; depois o enunciado com exemplos de entrada e saída.';
+
+/** Pedido para o Claude: uma dica para destravar, sem a resposta. */
+export function hintPrompt(
+  track: Track | undefined,
+  topic: Pick<Topic, 'title'>,
+  exercise: { statement?: string; attempt?: string },
+): string {
+  const language = track?.name ?? 'programação';
+  const lines = [
+    `Estou estudando ${language}: ${topic.title}.`,
+    '',
+    'Exercício:',
+    exercise.statement?.trim() || '(sem enunciado)',
+  ];
+  if (exercise.attempt?.trim()) {
+    lines.push('', 'Até agora escrevi:', '```', exercise.attempt.trim(), '```');
+  }
+  lines.push(
+    '',
+    'Travei. Me dê só UMA dica pequena para eu continuar sozinho.',
+    'NÃO mostre o código da solução nem a resposta.',
   );
   return lines.join('\n');
 }

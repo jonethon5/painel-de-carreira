@@ -2,6 +2,7 @@ import { useConfirm, useData, useToast } from '../../app/contexts';
 import { copyToClipboard } from '../../components/clipboard';
 import { formatDayMonth, toLocalDate } from '../../domain/dates';
 import type { TopicStatus } from '../../domain/enums';
+import { exercisesPatch, newExercise, topicExercises } from '../../domain/exercises';
 import {
   newTopic,
   nextOrder,
@@ -10,7 +11,21 @@ import {
   topicEditPatch,
   topicStatusPatch,
 } from '../../domain/learning';
-import type { EntityPatch, MistakeFields, Topic, Track, TrackFields } from '../../domain/types';
+import { MAX_TOPIC_EXERCISES } from '../../domain/schemas';
+import type {
+  EntityPatch,
+  MistakeFields,
+  Topic,
+  TopicExercise,
+  Track,
+  TrackFields,
+} from '../../domain/types';
+
+/**
+ * Gravações da lista de exercícios em fila: cada uma lê o tópico mais recente do banco,
+ * para dois campos salvos quase juntos (enunciado e solução, por exemplo) não se apagarem.
+ */
+let exerciseQueue: Promise<unknown> = Promise.resolve();
 
 /** Ações do Aprendizado usadas pelas várias telas. */
 export function useLearningActions() {
@@ -183,6 +198,36 @@ export function useLearningActions() {
     toast(ok ? 'Pedido copiado. Cole no Claude.' : 'Não foi possível copiar');
   };
 
+  /** Muda a lista de exercícios do tópico a partir da versão mais recente dele. */
+  const changeExercises = (
+    topicId: string,
+    change: (list: TopicExercise[], topic: Topic) => TopicExercise[],
+  ): Promise<Topic | undefined> => {
+    const run = exerciseQueue.then(async () => {
+      const current = await store.topics.get(topicId);
+      if (!current) return undefined;
+      const list = change(topicExercises(current), current);
+      return updateTopic(current, exercisesPatch(list));
+    });
+    exerciseQueue = run.catch(() => undefined);
+    return run;
+  };
+
+  /** Cria um exercício vazio no fim da lista e devolve o id. */
+  const addExercise = async (topicId: string): Promise<string | undefined> => {
+    const created = newExercise(new Date());
+    let full = false;
+    await changeExercises(topicId, (list) => {
+      full = list.length >= MAX_TOPIC_EXERCISES;
+      return full ? list : [...list, created];
+    });
+    if (full) {
+      toast(`Este tópico já tem ${MAX_TOPIC_EXERCISES} exercícios`);
+      return undefined;
+    }
+    return created.id;
+  };
+
   const topicTasks = (topic: Topic) => tasks.filter((t) => t.topicId === topic.id);
   const studyTask = (topic: Topic) => openStudyTask(topic, tasks);
 
@@ -202,6 +247,8 @@ export function useLearningActions() {
     saveMistake,
     removeMistake,
     copyPrompt,
+    changeExercises,
+    addExercise,
     topicTasks,
     studyTask,
   };

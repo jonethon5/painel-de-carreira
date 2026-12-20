@@ -215,3 +215,13 @@ export const MODALITY_LABELS: Record<Modality, string> = {
   online: 'Online (AVA)',
   onsite: 'Presencial (polo)',
 };
+
+/** Nível de um exercício do tópico. */
+export const EXERCISE_DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
+export type ExerciseDifficulty = (typeof EXERCISE_DIFFICULTIES)[number];
+
+export const EXERCISE_DIFFICULTY_LABELS: Record<ExerciseDifficulty, string> = {
+  easy: 'Fácil',
+  medium: 'Médio',
+  hard: 'Difícil',
+};

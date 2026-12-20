@@ -11,6 +11,8 @@ import { GapsPage } from '../features/learning/GapsPage';
 import { LearningPage } from '../features/learning/LearningPage';
 import { MistakesPage } from '../features/learning/MistakesPage';
 import { ReviewPage } from '../features/learning/ReviewPage';
+import { ExercisePage } from '../features/learning/ExercisePage';
+import { ExercisesPage } from '../features/learning/ExercisesPage';
 import { TopicPage } from '../features/learning/TopicPage';
 import { TrackPage } from '../features/learning/TrackPage';
 import { Layout } from './Layout';
@@ -26,6 +28,11 @@ export function AppRoutes() {
         <Route path="aprendizado" element={<LearningPage />} />
         <Route path="aprendizado/trilha/:trackId" element={<TrackPage />} />
         <Route path="aprendizado/topico/:topicId" element={<TopicPage />} />
+        <Route path="aprendizado/topico/:topicId/exercicios" element={<ExercisesPage />} />
+        <Route
+          path="aprendizado/topico/:topicId/exercicios/:exerciseId"
+          element={<ExercisePage />}
+        />
         <Route path="aprendizado/revisao" element={<ReviewPage />} />
         <Route path="aprendizado/lacunas" element={<GapsPage />} />
         <Route path="aprendizado/erros" element={<MistakesPage />} />

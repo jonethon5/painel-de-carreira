@@ -9,6 +9,7 @@ import {
   CLOSE_REASONS,
   DISCIPLINE_BLOCKS,
   DISCIPLINE_STATUSES,
+  EXERCISE_DIFFICULTIES,
   LESSON_ITEM_KINDS,
   LINK_KINDS,
   MODALITIES,
@@ -137,12 +138,26 @@ export const reviewQuestionSchema = z.object({
   answer: optionalText(3000),
 });
 
-/** Exercício extra do tópico (o primeiro fica nos campos do próprio tópico). */
+/** Quantos exercícios um tópico guarda. */
+export const MAX_TOPIC_EXERCISES = 100;
+
+/**
+ * Exercício do tópico. Registros antigos guardam o primeiro nos campos do próprio tópico
+ * (exercise, attempt, solvedAlone); ele passa para a lista na primeira edição.
+ */
 export const topicExerciseSchema = z.object({
   id: z.string().min(1).max(100),
-  statement: optionalText(5000),
+  title: optionalText(160),
+  difficulty: z.enum(EXERCISE_DIFFICULTIES).optional(),
+  statement: optionalText(10000),
   attempt: optionalText(20000),
   solvedAlone: z.boolean(),
+  /** Resolveu, mas com ajuda (dica, IA, resposta). */
+  solvedWithHelp: z.boolean().optional(),
+  /** O que aprendeu ou errou neste exercício. */
+  notes: optionalText(5000),
+  createdAt: instantSchema.optional(),
+  updatedAt: instantSchema.optional(),
 });
 
 /** Etapas da revisão espaçada: dias até a próxima revisão. */
@@ -160,7 +175,7 @@ export const topicSchema = baseEntitySchema.extend({
   attempt: optionalText(20000),
   solvedAlone: z.boolean(),
   /** Mais exercícios, em cenários diferentes. Registros antigos não têm. */
-  exercises: z.array(topicExerciseSchema).max(30).optional(),
+  exercises: z.array(topicExerciseSchema).max(MAX_TOPIC_EXERCISES).optional(),
   /** Com as suas palavras, sem olhar. */
   explanation: optionalText(5000),
   explainedAlone: z.boolean(),
