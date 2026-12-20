@@ -280,11 +280,17 @@ function resumeLines(resume: string): ResumeLine[] {
   return resumeOutline(resume).filter((line) => !line.heading);
 }
 
-const SECTION_LABELS: Partial<Record<ResumeSection, string>> = {
+/** Onde o termo foi achado, para explicar a nota 0,5. */
+const FOUND_IN: Record<ResumeSection, string> = {
   competencias: 'só em Competências',
   cursos: 'só em Cursos',
-  resumo: 'só no resumo',
+  resumo: 'só no Resumo',
   formacao: 'só em Formação',
+  idiomas: 'só em Idiomas',
+  outro: 'só numa seção sem experiência ou projeto',
+  topo: 'só no topo do currículo',
+  experiencia: 'em Experiência',
+  projetos: 'em Projetos',
 };
 
 /** Trecho curto da linha, centrado no termo. */
@@ -296,6 +302,8 @@ function excerpt(line: ResumeLine, regex: RegExp): string {
   return `${at > 0 ? '…' : ''}${piece}${at + 100 < text.length ? '…' : ''}`;
 }
 
+const inWork = (line: ResumeLine) => line.section === 'experiencia' || line.section === 'projetos';
+
 /** Nota de um item no currículo: 1 em experiência ou projeto, 0,5 só listado ou indireto. */
 export function scoreSkill(
   skill: CompiledSkill,
@@ -306,10 +314,7 @@ export function scoreSkill(
   for (const line of lines) {
     const regex = skill.resumeRegexes.find((r) => r.test(line.norm));
     if (!regex) continue;
-    const inContext =
-      line.section === 'experiencia' ||
-      line.section === 'projetos' ||
-      (line.section !== 'competencias' && ACTION.test(line.norm));
+    const inContext = inWork(line) || (line.section !== 'competencias' && ACTION.test(line.norm));
     const indirect = skill.fullCredit !== undefined && !skill.fullCredit.test(line.norm);
     const nota: Score = inContext && !indirect ? 1 : 0.5;
     if (nota <= best.nota) continue;
@@ -317,12 +322,94 @@ export function scoreSkill(
     best = { item: skill.name, nota, evidencia, grupo };
     if (nota === 0.5) {
       best.falta = indirect
-        ? `aparece de forma indireta ("${evidencia}"); deixe claro o uso direto, se você tiver`
-        : `aparece ${SECTION_LABELS[line.section] ?? 'sem contexto'}; mostre num projeto ou experiência onde usou`;
+        ? `encontrado de forma indireta ${FOUND_IN[line.section].replace(/^só /, '')} (“${evidencia}”); falta mostrar o uso direto, se você tiver`
+        : `encontrado ${FOUND_IN[line.section]} (“${evidencia}”); falta mostrar em Experiência ou Projetos onde você usou`;
     }
     if (nota === 1) break;
   }
+  // Uso mostrado sem o termo: "integração por API com OAuth e webhooks" vale como APIs REST.
+  const context = skill.contextRegex;
+  if (best.nota < 1 && context) {
+    const line = lines.find((l) => inWork(l) && context.test(l.norm));
+    if (line) {
+      return { item: skill.name, nota: 1, evidencia: excerpt(line, context), grupo };
+    }
+  }
   return best;
+}
+
+// ---------------------------------------------------------------------------
+// Idiomas
+// ---------------------------------------------------------------------------
+
+const LEVELS = ['basico', 'intermediario', 'avancado', 'fluente'] as const;
+type Level = (typeof LEVELS)[number];
+const LEVEL_LABELS: Record<Level, string> = {
+  basico: 'básico',
+  intermediario: 'intermediário',
+  avancado: 'avançado',
+  fluente: 'fluente',
+};
+
+const LEVEL_PATTERNS: [Level, RegExp][] = [
+  ['fluente', /\b(?:fluente|fluencia|nativo|native|fluent|proficiente|c2)\b/],
+  ['avancado', /\b(?:avancado|advanced|c1)\b/],
+  ['intermediario', /\b(?:intermediario|intermediate|b1|b2)\b/],
+  ['basico', /\b(?:basico|basic|iniciante|a1|a2)\b/],
+];
+/** Leitura e escrita técnica (documentação), sem fala. */
+const READING =
+  /\b(?:leitura|ler|le|documentac(?:ao|oes)|escrita tecnica|tecnico|instrumental|reading|technical|docs)\b/;
+/** Fala, conversação: o que a leitura sozinha não cobre. */
+const SPEAKING =
+  /\b(?:conversacao|conversar|conversation|conversational|fala|falado|oral|speaking|reunioes|comunicacao verbal)\b/;
+
+interface LanguageClaim {
+  /** "leitura": só leitura/escrita técnica; "geral": nível sem restrição (ou com fala). */
+  scope: 'leitura' | 'geral';
+  level: Level | null;
+}
+
+function languageClaim(text: string): LanguageClaim {
+  const level = LEVEL_PATTERNS.find(([, regex]) => regex.test(text))?.[0] ?? null;
+  const readingOnly = READING.test(text) && !SPEAKING.test(text);
+  return { scope: readingOnly ? 'leitura' : 'geral', level };
+}
+
+/**
+ * Idioma: vale o nível declarado (normalmente na seção Idiomas), comparado com o pedido.
+ * - vaga pede leitura/documentação: qualquer declaração cobre (salvo básico × avançado);
+ * - vaga pede fluente/conversação/avançado sem dizer leitura: só leitura vale 0,5.
+ */
+export function scoreLanguage(
+  skill: CompiledSkill,
+  jobText: string,
+  lines: ResumeLine[],
+  grupo: MatchGroup,
+): MatchItem {
+  const line = lines.find((l) => skill.regex.test(l.norm));
+  if (!line) return { item: skill.name, nota: 0, evidencia: null, grupo };
+  const evidencia = excerpt(line, skill.regex);
+  const declared = languageClaim(line.norm);
+  const asked = languageClaim(jobText);
+  const rank = (level: Level | null) => (level ? LEVELS.indexOf(level) : -1);
+  const full: MatchItem = { item: skill.name, nota: 1, evidencia, grupo };
+  const declaredText = `declarado: ${declared.level ? LEVEL_LABELS[declared.level] : 'sem nível'}${declared.scope === 'leitura' ? ' em leitura' : ''}`;
+
+  const jobAsksSpeaking =
+    asked.scope === 'geral' &&
+    (asked.level === 'avancado' || asked.level === 'fluente' || SPEAKING.test(jobText));
+  if (jobAsksSpeaking && declared.scope === 'leitura') {
+    return { ...full, nota: 0.5, falta: `${declaredText}; conversação não declarada` };
+  }
+  if (asked.level && rank(declared.level) >= 0 && rank(declared.level) < rank(asked.level)) {
+    return {
+      ...full,
+      nota: 0.5,
+      falta: `${declaredText}; a vaga pede ${LEVEL_LABELS[asked.level]}`,
+    };
+  }
+  return full;
 }
 
 // ---------------------------------------------------------------------------
@@ -431,7 +518,9 @@ const QUESTIONS: Record<string, string> = {
   'Testes automatizados':
     'Você já escreveu testes automatizados (JUnit, Jest...) em algum projeto? Se sim, cite qual e o que testou.',
   Inglês:
-    'Qual é o seu nível de inglês (leitura, escrita, conversação)? Se lê documentação em inglês, diga isso.',
+    'Qual é o seu nível de inglês em leitura, escrita e conversação? Declare cada um em Idiomas (ex.: “Inglês: avançado em leitura técnica, intermediário em conversação”).',
+  Espanhol:
+    'Qual é o seu nível de espanhol em leitura, escrita e conversação? Se tiver, declare em Idiomas.',
   'CI/CD':
     'Você já configurou deploy ou pipeline automático (GitHub Actions, por exemplo)? Se sim, cite em qual projeto.',
   Docker: 'Você já rodou algum projeto com Docker (Dockerfile, docker-compose)? Se sim, cite qual.',
@@ -459,8 +548,21 @@ export function resumeMatch(
 ): ResumeMatchReport {
   const job = extractJobItems(jobDescription);
   const lines = resumeLines(resumeText);
-  const exigidos = job.exigido.map((s) => scoreSkill(s, lines, 'exigido'));
-  const desejaveis = job.desejavel.map((s) => scoreSkill(s, lines, 'desejavel'));
+  const jobText = jobLines(jobDescription);
+  const score = (skill: CompiledSkill, grupo: MatchGroup) =>
+    skill.language
+      ? scoreLanguage(
+          skill,
+          jobText
+            .filter((l) => skill.regex.test(l.text))
+            .map((l) => l.text)
+            .join(' '),
+          lines,
+          grupo,
+        )
+      : scoreSkill(skill, lines, grupo);
+  const exigidos = job.exigido.map((s) => score(s, 'exigido'));
+  const desejaveis = job.desejavel.map((s) => score(s, 'desejavel'));
   const request = jobEducation(jobDescription);
   const formacao = request ? educationScore(request, lines, now) : null;
 

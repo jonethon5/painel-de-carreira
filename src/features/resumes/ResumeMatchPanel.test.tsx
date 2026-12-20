@@ -89,7 +89,11 @@ describe('currículo × vaga no formulário', () => {
     expect(screen.getByText('aderência muito alta')).toBeInTheDocument();
     const partial = screen.getByText('Parcial').closest('.match-group') as HTMLElement;
     expect(within(partial).getByText('AWS')).toBeInTheDocument();
-    expect(within(partial).getByText(/aparece só em Competências/)).toBeInTheDocument();
+    expect(
+      within(partial).getByText(
+        /encontrado só em Competências \(“AWS”\); falta mostrar em Experiência ou Projetos/,
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByText('Falta')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Usar esta' })).not.toBeInTheDocument();
   });

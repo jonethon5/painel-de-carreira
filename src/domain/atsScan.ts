@@ -409,8 +409,6 @@ const bareUrl = (url: string) =>
 // ---------------------------------------------------------------------------
 
 const BULLET = /^\s*[-–•*▪●◦·>]/;
-/** Itens do catálogo que não precisam aparecer "em uso" (idioma). */
-const NOT_SKILLS = new Set(['Inglês']);
 const withoutLinks = (text: string) =>
   text.replace(/\S*(?:https?:\/\/|www\.|\.com\b|\.io\b|\.dev\b|@)\S*/g, ' ');
 
@@ -789,9 +787,9 @@ function groupC({ text, lines }: Context): {
   // Links e e-mails não contam ("github.com/fulano" não é uso de Git).
   const plain = lines.map((l) => ({ ...l, norm: withoutLinks(l.norm) }));
   const norm = plain.map((l) => l.norm).join('\n');
-  const tecnologias = COMPILED_SKILLS.filter(
-    (s) => !NOT_SKILLS.has(s.name) && s.regex.test(norm),
-  ).map((s) => scoreSkill(s, plain, 'exigido'));
+  const tecnologias = COMPILED_SKILLS.filter((s) => !s.language && s.regex.test(norm)).map((s) =>
+    scoreSkill(s, plain, 'exigido'),
+  );
   const listedOnly = tecnologias.filter((t) => t.nota < 1).map((t) => t.item);
   const ratio =
     tecnologias.length === 0

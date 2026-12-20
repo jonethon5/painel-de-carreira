@@ -15,6 +15,13 @@ export interface SkillDefinition {
    * Ex.: "API de IA (Gemini)" não é o mesmo que usar IA para programar.
    */
   fullCredit?: string[];
+  /** Idioma: avaliado pelo nível declarado, em qualquer seção (normalmente Idiomas). */
+  language?: boolean;
+  /**
+   * Em Experiência ou Projetos, também valem como uso (nota 1,0) mesmo sem o termo.
+   * Ex.: "integração por API com OAuth e webhooks" mostra APIs REST na prática.
+   */
+  contextEvidence?: string[];
 }
 
 export const SKILLS: SkillDefinition[] = [
@@ -57,7 +64,18 @@ export const SKILLS: SkillDefinition[] = [
     patterns: ['bancos? de dados', 'databases?', 'modelagem de dados'],
     impliedBy: ['SQL', 'PostgreSQL', 'MySQL', 'MongoDB'],
   },
-  { name: 'APIs REST', patterns: ['rest', 'restful', 'apis? rest(?:ful)?'] },
+  {
+    name: 'APIs REST',
+    patterns: ['rest', 'restful', 'apis? rest(?:ful)?'],
+    contextEvidence: [
+      'apis?',
+      'webhooks?',
+      'oauth2?',
+      'endpoints?',
+      'express(?:\\.?js)?',
+      'integracao (?:via|por|com) apis?',
+    ],
+  },
   { name: 'GraphQL', patterns: ['graphql'] },
   { name: 'Swagger/OpenAPI', patterns: ['swagger', 'openapi'] },
   { name: 'JWT/OAuth', patterns: ['jwt', 'oauth2?'] },
@@ -166,7 +184,8 @@ export const SKILLS: SkillDefinition[] = [
       'assistentes? de (?:codigo|ia|programacao)',
     ],
   },
-  { name: 'Inglês', patterns: ['ingles', 'english'] },
+  { name: 'Inglês', patterns: ['ingles', 'english'], language: true },
+  { name: 'Espanhol', patterns: ['espanhol', 'spanish'], language: true },
   { name: 'Excel', patterns: ['excel'] },
   { name: 'Power BI', patterns: ['power ?bi'] },
 ];
@@ -189,6 +208,8 @@ export interface CompiledSkill {
   /** Regex de quem conta por este item no currículo (o próprio e os que o implicam). */
   resumeRegexes: RegExp[];
   fullCredit?: RegExp;
+  language: boolean;
+  contextRegex?: RegExp;
 }
 
 const byName = new Map(SKILLS.map((s) => [s.name, s]));
@@ -204,6 +225,8 @@ export const COMPILED_SKILLS: CompiledSkill[] = SKILLS.map((skill) => {
     regex,
     resumeRegexes: [regex, ...implied],
     fullCredit: skill.fullCredit ? wordRegex(skill.fullCredit) : undefined,
+    language: skill.language ?? false,
+    contextRegex: skill.contextEvidence ? wordRegex(skill.contextEvidence) : undefined,
   };
 });
 

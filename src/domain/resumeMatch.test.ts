@@ -140,7 +140,9 @@ describe('currículo × vaga: notas por item', () => {
     );
     const docker = report.exigidos.find((i) => i.item === 'Docker');
     expect(docker).toMatchObject({ nota: 0.5, evidencia: 'Docker, Git' });
-    expect(report.parciais[0]).toMatch(/^Docker: aparece só em Competências/);
+    expect(report.parciais[0]).toBe(
+      'Docker: encontrado só em Competências (“Docker, Git”); falta mostrar em Experiência ou Projetos onde você usou',
+    );
     expect(report.faltando).toEqual(['Mensageria']);
     // Só exigidos: o peso vai todo para eles.
     expect(report.grupos.exigido?.peso).toBe(1);
@@ -285,5 +287,92 @@ describe('currículo × vaga: outros', () => {
     expect(prompt).toContain('Não aparecem no currículo: React');
     expect(prompt).not.toContain('jonas@email.com');
     expect(prompt).not.toContain('98765-4321');
+  });
+});
+
+describe('currículo × vaga: idiomas', () => {
+  const resume = `Experiência
+Desenvolvi APIs em Node.js.
+Idiomas
+Inglês avançado em leitura técnica`;
+  const english = (job: string, text = resume) =>
+    resumeMatch(`Requisitos:\n- Node.js\n- ${job}`, text, now).exigidos.find(
+      (i) => i.item === 'Inglês',
+    );
+
+  it('vaga pede “Inglês avançado” e o currículo só declara leitura: 0,5 explicando a conversação', () => {
+    expect(english('Inglês avançado')).toEqual({
+      item: 'Inglês',
+      nota: 0.5,
+      evidencia: 'Inglês avançado em leitura técnica',
+      grupo: 'exigido',
+      falta: 'declarado: avançado em leitura; conversação não declarada',
+    });
+  });
+
+  it('vaga pede leitura de documentação em inglês: 1,0', () => {
+    expect(english('Leitura de documentação em inglês')).toMatchObject({ nota: 1 });
+    expect(english('Inglês técnico')).toMatchObject({ nota: 1 });
+  });
+
+  it('nível abaixo do pedido: 0,5 com os dois níveis', () => {
+    expect(english('Inglês fluente', 'Idiomas\nInglês: intermediário')).toMatchObject({
+      nota: 0.5,
+      falta: 'declarado: intermediário; a vaga pede fluente',
+    });
+    expect(english('Inglês fluente', 'Idiomas\nInglês: fluente')).toMatchObject({ nota: 1 });
+  });
+
+  it('em “Formação e Idiomas”: nunca “Falta” nem “só em Formação”', () => {
+    const report = resumeMatch(
+      'Requisitos:\n- Node.js\n- Inglês para conversação',
+      'Formação e Idiomas\nADS — em andamento\nInglês: leitura técnica',
+      now,
+    );
+    const item = report.exigidos.find((i) => i.item === 'Inglês');
+    expect(item?.nota).toBe(0.5);
+    expect(item?.falta).toBe('declarado: sem nível em leitura; conversação não declarada');
+    expect(report.faltando).not.toContain('Inglês');
+    expect(JSON.stringify(report)).not.toMatch(/só em Formação/);
+  });
+
+  it('sem idioma no currículo: falta', () => {
+    expect(english('Inglês avançado', 'Experiência\nDesenvolvi APIs em Node.js.')).toMatchObject({
+      nota: 0,
+    });
+  });
+});
+
+describe('currículo × vaga: APIs REST pela prática', () => {
+  const job = 'Requisitos:\n- APIs REST\n- Node.js';
+
+  it('“API REST” em Competências e integração por API na experiência: 1,0', () => {
+    const report = resumeMatch(
+      job,
+      `Competências
+API REST, Node.js
+Experiência
+- Sincronização de vendas por API com OAuth e webhooks em Node.js`,
+      now,
+    );
+    expect(report.exigidos.find((i) => i.item === 'APIs REST')).toEqual({
+      item: 'APIs REST',
+      nota: 1,
+      evidencia: '- Sincronização de vendas por API com OAuth e webhooks em Node.js',
+      grupo: 'exigido',
+    });
+    expect(report.parciais).toEqual([]);
+  });
+
+  it('vale mesmo sem a sigla REST, em projetos', () => {
+    const report = resumeMatch(job, 'Projetos\n- Criei endpoints com Express para o app', now);
+    expect(report.exigidos.find((i) => i.item === 'APIs REST')?.nota).toBe(1);
+  });
+
+  it('só “API REST” em Competências, sem prática: 0,5 dizendo onde e o que falta', () => {
+    const report = resumeMatch(job, 'Competências\nAPI REST, Node.js', now);
+    expect(report.exigidos.find((i) => i.item === 'APIs REST')?.falta).toBe(
+      'encontrado só em Competências (“API REST, Node.js”); falta mostrar em Experiência ou Projetos onde você usou',
+    );
   });
 });
