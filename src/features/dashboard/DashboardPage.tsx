@@ -9,7 +9,7 @@ import {
   Target,
 } from 'lucide-react';
 import { useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useData, useToast } from '../../app/contexts';
 import { useToday } from '../../app/useNow';
 import { copyToClipboard } from '../../components/clipboard';
@@ -18,50 +18,75 @@ import { Tile } from '../../components/Tile';
 import { Topbar } from '../../components/Topbar';
 import {
   applicationFunnel,
+  applicationsInPeriod,
   applicationStreak,
   buildSummary,
   dailyApplications,
+  dailyDetails,
   dashboardDeadlines,
+  type PeriodPreset,
+  resolvePeriod,
   todayTasks,
 } from '../../domain/dashboard';
 import { formatDeadline } from '../../domain/dates';
-import {
-  activityCalendar,
-  closeReasonBreakdown,
-  staleApplications,
-  studyRecommendations,
-} from '../../domain/insights';
+import { closeReasonBreakdown, studyRecommendations } from '../../domain/insights';
 import { dueTopics } from '../../domain/learning';
-import { ActivityCard } from './ActivityCard';
+import { ApplicationsChart } from './ApplicationsChart';
 import { CloseReasonsCard } from './CloseReasonsCard';
 import { FunnelChart } from './FunnelChart';
+import { PeriodPicker } from './PeriodPicker';
 import { ResultsCard } from './ResultsCard';
-import { StaleCard } from './StaleCard';
 import { StudyNowCard } from './StudyNowCard';
-import { WeekChart } from './WeekChart';
 
 export function DashboardPage() {
   const { applications, tasks, topics, tracks, mistakes, gaps, resumes, settings, ready } =
     useData();
   const { now, today } = useToday();
   const toast = useToast();
+  const [params, setParams] = useSearchParams();
+  const period = useMemo(
+    () =>
+      resolvePeriod(params.get('periodo'), today, {
+        start: params.get('de'),
+        end: params.get('ate'),
+      }),
+    [params, today],
+  );
+  const setPeriod = (preset: PeriodPreset, custom?: { start: string; end: string }) => {
+    const next = new URLSearchParams(params);
+    next.set('periodo', preset);
+    next.delete('de');
+    next.delete('ate');
+    if (custom) {
+      next.set('de', custom.start);
+      next.set('ate', custom.end);
+    }
+    setParams(next, { replace: true });
+  };
+
+  const inPeriod = useMemo(
+    () => applicationsInPeriod(applications, period),
+    [applications, period],
+  );
+  const chartDays = useMemo(
+    () => dailyDetails(applications, tasks, topics, period),
+    [applications, tasks, topics, period],
+  );
+  const sentInPeriod = chartDays.reduce((sum, d) => sum + d.sent.length, 0);
 
   const week = useMemo(() => dailyApplications(applications, today), [applications, today]);
   const streak = useMemo(() => applicationStreak(applications, today), [applications, today]);
-  const funnel = useMemo(() => applicationFunnel(applications), [applications]);
+  const funnel = useMemo(() => applicationFunnel(inPeriod), [inPeriod]);
+  /** Situação atual, sem o filtro de período (para os indicadores do topo). */
+  const current = useMemo(() => applicationFunnel(applications), [applications]);
   const deadlines = useMemo(
     () => dashboardDeadlines(applications, tasks, now),
     [applications, tasks, now],
   );
-  const stale = useMemo(() => staleApplications(applications, today), [applications, today]);
-  const reasons = useMemo(() => closeReasonBreakdown(applications), [applications]);
+  const reasons = useMemo(() => closeReasonBreakdown(inPeriod), [inPeriod]);
   const recommendations = useMemo(
     () => studyRecommendations({ topics, mistakes, gaps, today }),
     [topics, mistakes, gaps, today],
-  );
-  const activity = useMemo(
-    () => activityCalendar({ applications, tasks, topics, mistakes, today }),
-    [applications, tasks, topics, mistakes, today],
   );
   const trackById = useMemo(() => new Map(tracks.map((t) => [t.id, t])), [tracks]);
   const day = todayTasks(tasks, today);
@@ -146,8 +171,8 @@ export function DashboardPage() {
             <Tile
               to="/candidaturas"
               icon={<Briefcase size={16} aria-hidden />}
-              value={funnel.active}
-              label={`em andamento · ${funnel.interviewRate}% chegam a entrevista`}
+              value={current.active}
+              label={`em andamento · ${current.interviewRate}% chegam a entrevista`}
             />
             <Tile
               to="/tarefas"
@@ -171,9 +196,25 @@ export function DashboardPage() {
 
           <div className="dash-grid">
             <div className="dash-main">
+              <div className="dash-toolbar">
+                <PeriodPicker period={period} today={today} onChange={setPeriod} />
+                <span className="muted">
+                  Vale para o gráfico, o funil, Por que encerram e O que dá resultado.
+                </span>
+              </div>
+
               <section className="dash-card">
-                <h2 className="dash-card-title">Candidaturas nos últimos 7 dias</h2>
-                <WeekChart days={week} goal={goal} today={today} />
+                <h2 className="dash-card-title">
+                  Candidaturas por dia
+                  <span className="muted">
+                    {sentInPeriod} {sentInPeriod === 1 ? 'enviada' : 'enviadas'}
+                    {chartDays.length > 1 &&
+                      ` · média de ${(sentInPeriod / chartDays.length).toLocaleString('pt-BR', {
+                        maximumFractionDigits: 1,
+                      })} por dia`}
+                  </span>
+                </h2>
+                <ApplicationsChart days={chartDays} goal={goal} today={today} />
               </section>
 
               <div className="dash-pair">
@@ -190,8 +231,7 @@ export function DashboardPage() {
                 <CloseReasonsCard reasons={reasons} />
               </div>
 
-              <ResultsCard applications={applications} resumes={resumes} />
-              <ActivityCard calendar={activity} today={today} />
+              <ResultsCard applications={inPeriod} resumes={resumes} />
             </div>
 
             <div className="dash-side">
@@ -226,7 +266,6 @@ export function DashboardPage() {
                   </ul>
                 )}
               </section>
-              <StaleCard items={stale} />
               <StudyNowCard items={recommendations} tracks={trackById} />
             </div>
           </div>

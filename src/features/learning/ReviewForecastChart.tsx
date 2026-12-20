@@ -31,29 +31,35 @@ export function ReviewForecastChart({ forecast }: { forecast: ReviewForecast }) 
               : `${reviews(total)} no total`}
         </span>
       </h2>
-      <div className="week-plot forecast-plot" style={{ gridTemplateColumns: columns }} aria-hidden>
-        <div className="week-col is-overdue" title={`Atrasadas: ${reviews(overdue)}`}>
-          <span className="week-tip">{overdue}</span>
-          <span className="week-bar" style={{ height: `${(overdue / top) * 100}%` }} />
-        </div>
-        {days.map((d, i) => (
-          <div
-            key={d.date}
-            className={`week-col${i === 0 ? ' is-today' : ''}`}
-            title={`${formatWeekdayDate(d.date)}: ${reviews(d.count)}`}
-          >
-            <span className="week-tip">{d.count}</span>
-            <span className="week-bar" style={{ height: `${(d.count / top) * 100}%` }} />
+      <div className="forecast-body">
+        <div
+          className="week-plot forecast-plot"
+          style={{ gridTemplateColumns: columns }}
+          aria-hidden
+        >
+          <div className="week-col is-overdue" title={`Atrasadas: ${reviews(overdue)}`}>
+            <span className="week-tip">{overdue}</span>
+            <span className="week-bar" style={{ height: `${(overdue / top) * 100}%` }} />
           </div>
-        ))}
-      </div>
-      <div className="week-axis" style={{ gridTemplateColumns: columns }} aria-hidden>
-        <span className="is-late">atras.</span>
-        {days.map((d, i) => (
-          <span key={d.date} className={i === 0 ? 'is-today' : undefined}>
-            {i === 0 ? 'hoje' : i % 7 === 0 ? formatDayMonth(d.date) : ''}
-          </span>
-        ))}
+          {days.map((d, i) => (
+            <div
+              key={d.date}
+              className={`week-col${i === 0 ? ' is-today' : ''}`}
+              title={`${formatWeekdayDate(d.date)}: ${reviews(d.count)}`}
+            >
+              <span className="week-tip">{d.count}</span>
+              <span className="week-bar" style={{ height: `${(d.count / top) * 100}%` }} />
+            </div>
+          ))}
+        </div>
+        <div className="week-axis" style={{ gridTemplateColumns: columns }} aria-hidden>
+          <span className="is-late">atras.</span>
+          {days.map((d, i) => (
+            <span key={d.date} className={i === 0 ? 'is-today' : undefined}>
+              {i === 0 ? 'hoje' : i % 7 === 0 ? formatDayMonth(d.date) : ''}
+            </span>
+          ))}
+        </div>
       </div>
       <p className="sr-only">
         {overdue > 0 ? `${reviews(overdue)} atrasadas. ` : ''}

@@ -157,7 +157,6 @@ export function LearningPage() {
                   Nova trilha
                 </button>
               </div>
-              <ReviewForecastChart forecast={forecast} />
             </section>
 
             <section>
@@ -194,8 +193,12 @@ export function LearningPage() {
                   })}
                 </ul>
               )}
-              <StatusDonut progress={all} />
             </section>
+          </div>
+
+          <div className="learning-grid learning-charts">
+            <ReviewForecastChart forecast={forecast} />
+            <StatusDonut progress={all} />
           </div>
         </div>
       )}

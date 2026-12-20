@@ -3,8 +3,12 @@ import { at, makeApplication, makeTask, makeTopic } from '../test/factories';
 import {
   applicationFunnel,
   applicationStreak,
+  applicationsInPeriod,
   buildSummary,
   dailyApplications,
+  dailyDetails,
+  periodDays,
+  resolvePeriod,
   dashboardDeadlines,
   todayTasks,
 } from './dashboard';
@@ -150,5 +154,62 @@ describe('buildSummary', () => {
     });
     expect(text).toContain('- Nenhum nos próximos 7 dias');
     expect(text).not.toContain('Aprendizado');
+  });
+});
+
+describe('período do painel', () => {
+  it('resolve os atalhos em datas', () => {
+    expect(resolvePeriod('today', today)).toEqual({ preset: 'today', start: today, end: today });
+    expect(resolvePeriod('yesterday', today)).toMatchObject({
+      start: '2026-12-18',
+      end: '2026-12-18',
+    });
+    expect(resolvePeriod('15d', today)).toMatchObject({ start: '2026-12-05', end: today });
+    expect(resolvePeriod('90d', today).start).toBe('2026-09-21');
+  });
+
+  it('período personalizado aceita datas invertidas e cai em 7 dias quando é inválido', () => {
+    expect(resolvePeriod('custom', today, { start: '2026-11-15', end: '2026-11-01' })).toEqual({
+      preset: 'custom',
+      start: '2026-11-01',
+      end: '2026-11-15',
+    });
+    expect(resolvePeriod('custom', today, { start: 'ontem', end: today })).toMatchObject({
+      preset: '7d',
+      start: '2026-12-13',
+    });
+    expect(resolvePeriod('qualquer', today).preset).toBe('7d');
+  });
+
+  it('período personalizado longo é cortado em um ano', () => {
+    const period = resolvePeriod('custom', today, { start: '2020-01-01', end: today });
+    expect(periodDays(period)).toHaveLength(366);
+  });
+
+  it('filtra pela data de envio, ou pelo cadastro de quem ainda não foi enviada', () => {
+    const period = resolvePeriod('7d', today);
+    const inside = makeApplication({ appliedDate: '2026-12-15' });
+    const outside = makeApplication({ appliedDate: '2026-12-01' });
+    const draft = makeApplication({
+      status: 'to_apply',
+      appliedDate: undefined,
+      createdAt: '2026-12-18T15:00:00.000Z',
+    });
+    expect(applicationsInPeriod([inside, outside, draft], period)).toEqual([inside, draft]);
+  });
+
+  it('junta o que aconteceu em cada dia', () => {
+    const period = resolvePeriod('custom', today, { start: '2026-12-18', end: today });
+    const sent = makeApplication({ company: 'Nimbus', appliedDate: '2026-12-18' });
+    const days = dailyDetails(
+      [sent, makeApplication({ appliedDate: '2026-12-01' })],
+      [makeTask({ status: 'done', completedAt: '2026-12-19T15:00:00.000Z' })],
+      [makeTopic({ lastReviewedAt: '2026-12-19T13:00:00.000Z' })],
+      period,
+    );
+    expect(days).toEqual([
+      { date: '2026-12-18', sent: [sent], tasksDone: 0, reviews: 0 },
+      { date: today, sent: [], tasksDone: 1, reviews: 1 },
+    ]);
   });
 });

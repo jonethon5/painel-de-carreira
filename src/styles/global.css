@@ -8,7 +8,7 @@
   --font: 'Inter Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
   --mono: ui-monospace, 'Cascadia Code', 'SF Mono', Consolas, monospace;
 
-  --bg: #ffffff;
+  --bg: rgb(235, 235, 235);
   --sidebar: #f8f8fa;
   --surface: #ffffff;
   --surface-2: #f4f4f6;
@@ -3438,15 +3438,6 @@ dialog.palette::backdrop {
   font-size: 12px;
 }
 
-.section-count {
-  margin-left: 6px;
-  padding: 0 6px;
-  border-radius: 10px;
-  background: var(--warning-soft);
-  color: var(--warning-text);
-  font-size: 11px;
-}
-
 .btn-sm {
   height: 26px;
   padding: 0 8px;
@@ -3455,59 +3446,6 @@ dialog.palette::backdrop {
 
 .agenda-empty svg {
   vertical-align: -2px;
-}
-
-/* Paradas */
-.stale-list {
-  margin: 0;
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  list-style: none;
-  overflow: hidden;
-}
-
-.stale-list li {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 8px 8px 12px;
-}
-
-.stale-list li + li {
-  border-top: 1px solid var(--border);
-}
-
-.stale-main {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  color: var(--text);
-  text-decoration: none;
-}
-
-.stale-main:hover .stale-title {
-  text-decoration: underline;
-}
-
-.stale-title {
-  overflow: hidden;
-  font-weight: 500;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.stale-meta {
-  color: var(--warning-text);
-  font-size: 12px;
-}
-
-.stale-actions {
-  display: flex;
-  flex-shrink: 0;
-  gap: 4px;
 }
 
 /* O que estudar agora */
@@ -3624,82 +3562,6 @@ dialog.palette::backdrop {
   color: var(--success-text);
 }
 
-/* Quadriculado de atividade */
-.heatmap-scroll {
-  overflow-x: auto;
-}
-
-.heatmap {
-  display: grid;
-  gap: 3px;
-  min-width: 640px;
-}
-
-.heatmap-month {
-  overflow: visible;
-  color: var(--text-3);
-  font-size: 10px;
-  line-height: 14px;
-  white-space: nowrap;
-}
-
-.heatmap-day {
-  padding-right: 6px;
-  color: var(--text-3);
-  font-size: 10px;
-  line-height: 1;
-  align-self: center;
-}
-
-.heatmap-cell {
-  display: block;
-  aspect-ratio: 1;
-  border-radius: 3px;
-  background: var(--surface-3);
-}
-
-.heatmap-cell[data-level='1'] {
-  background: color-mix(in srgb, var(--accent) 30%, var(--surface));
-}
-
-.heatmap-cell[data-level='2'] {
-  background: color-mix(in srgb, var(--accent) 55%, var(--surface));
-}
-
-.heatmap-cell[data-level='3'] {
-  background: color-mix(in srgb, var(--accent) 78%, var(--surface));
-}
-
-.heatmap-cell[data-level='4'] {
-  background: var(--accent);
-}
-
-.heatmap-cell[data-today] {
-  outline: 1.5px solid var(--text);
-  outline-offset: 1px;
-}
-
-.heatmap-legend {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 10px;
-  color: var(--text-3);
-  font-size: 11px;
-}
-
-.heatmap-scale {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
-
-.heatmap-scale .heatmap-cell {
-  width: 11px;
-}
-
 @media (max-width: 699px) {
   .dash-pair {
     grid-template-columns: minmax(0, 1fr);
@@ -3707,8 +3569,29 @@ dialog.palette::backdrop {
 }
 
 /* Aprendizado: gráficos */
-.learning-grid > section > .dash-card {
+.learning-charts {
+  align-items: stretch;
   margin-top: 16px;
+}
+
+.learning-charts > .dash-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.forecast-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.learning-charts .donut-wrap {
+  flex: 1;
+}
+
+.learning-charts .forecast-plot {
+  height: 150px;
 }
 
 .forecast-plot {
@@ -3799,5 +3682,131 @@ dialog.palette::backdrop {
   .funnel-track > span,
   .goal-bar > span {
     transition: none;
+  }
+}
+
+/* Filtro de período e detalhe do gráfico */
+.dash-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.period-btn {
+  background: var(--surface);
+  font-weight: 500;
+}
+
+.menu-icon-space {
+  display: inline-block;
+  width: 14px;
+}
+
+.period-form {
+  margin-top: 14px;
+}
+
+.week-col {
+  cursor: default;
+}
+
+.week-col:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.week-col.is-active {
+  background: var(--hover);
+}
+
+.week-col.is-active .week-bar {
+  opacity: 1;
+}
+
+.week-col.is-active .week-tip {
+  visibility: visible;
+}
+
+.chart-tooltip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: max-content;
+  min-width: 200px;
+  max-width: 280px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--text);
+  font-size: 12px;
+  pointer-events: none;
+  animation: tooltip-in 120ms var(--ease-out);
+}
+
+.chart-tooltip.anchor-start {
+  left: 0;
+}
+
+.chart-tooltip.anchor-end {
+  right: 0;
+}
+
+.chart-tooltip.anchor-center {
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.chart-tooltip strong {
+  font-size: 13px;
+}
+
+.tooltip-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.tooltip-row .muted {
+  font-weight: 400;
+}
+
+.tooltip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0 0 0 14px;
+}
+
+.tooltip-list li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tooltip-foot {
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+  color: var(--text-2);
+}
+
+@keyframes tooltip-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart-tooltip {
+    animation: none;
   }
 }

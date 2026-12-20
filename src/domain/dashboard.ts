@@ -1,5 +1,12 @@
 import { reachedInterview, wasApplied } from './applications';
-import { addDaysToLocalDate, formatDeadline, formatWeekdayDate, lastNDays } from './dates';
+import {
+  addDaysToLocalDate,
+  formatDeadline,
+  formatFullDate,
+  formatWeekdayDate,
+  lastNDays,
+  toLocalDate,
+} from './dates';
 import { type DeadlineItem, openDeadlines } from './alerts';
 import { dueTopics } from './learning';
 import type { Application, Task, Topic } from './types';
@@ -169,4 +176,128 @@ export function buildSummary({
     );
   }
   return lines.join('\n');
+}
+
+// ---------- Período do painel ----------
+
+export const PERIOD_PRESETS = ['today', 'yesterday', '7d', '15d', '30d', '90d'] as const;
+export type PeriodPreset = (typeof PERIOD_PRESETS)[number] | 'custom';
+
+export const PERIOD_LABELS: Record<PeriodPreset, string> = {
+  today: 'Hoje',
+  yesterday: 'Ontem',
+  '7d': 'Últimos 7 dias',
+  '15d': 'Últimos 15 dias',
+  '30d': 'Últimos 30 dias',
+  '90d': 'Últimos 90 dias',
+  custom: 'Personalizado',
+};
+
+/** Maior intervalo aceito no período personalizado. */
+export const MAX_PERIOD_DAYS = 366;
+
+export interface Period {
+  preset: PeriodPreset;
+  /** Primeiro dia, inclusive. */
+  start: string;
+  /** Último dia, inclusive. */
+  end: string;
+}
+
+const LOCAL_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const PRESET_DAYS: Record<'7d' | '15d' | '30d' | '90d', number> = {
+  '7d': 7,
+  '15d': 15,
+  '30d': 30,
+  '90d': 90,
+};
+
+/**
+ * Transforma a escolha do filtro em datas. O personalizado aceita as datas em qualquer ordem,
+ * corta em {@link MAX_PERIOD_DAYS} dias e, se vier inválido, volta para os últimos 7 dias.
+ */
+export function resolvePeriod(
+  preset: string | null | undefined,
+  today: string,
+  custom?: { start?: string | null; end?: string | null },
+): Period {
+  if (preset === 'today') return { preset, start: today, end: today };
+  if (preset === 'yesterday') {
+    const day = addDaysToLocalDate(today, -1);
+    return { preset, start: day, end: day };
+  }
+  if (preset === 'custom' && custom?.start && custom.end) {
+    if (LOCAL_DATE.test(custom.start) && LOCAL_DATE.test(custom.end)) {
+      const [start, end] = [custom.start, custom.end].sort() as [string, string];
+      const limit = addDaysToLocalDate(end, -(MAX_PERIOD_DAYS - 1));
+      return { preset, start: start < limit ? limit : start, end };
+    }
+  }
+  const key = preset && preset in PRESET_DAYS ? (preset as keyof typeof PRESET_DAYS) : '7d';
+  return { preset: key, start: addDaysToLocalDate(today, -(PRESET_DAYS[key] - 1)), end: today };
+}
+
+/** Texto do período: o nome do atalho, ou as datas do personalizado. */
+export function periodLabel(period: Period): string {
+  if (period.preset !== 'custom') return PERIOD_LABELS[period.preset];
+  return period.start === period.end
+    ? formatFullDate(period.start)
+    : `${formatFullDate(period.start)} a ${formatFullDate(period.end)}`;
+}
+
+/** Todos os dias do período, em ordem. */
+export function periodDays(period: Period): string[] {
+  const days: string[] = [];
+  for (let day = period.start; day <= period.end; day = addDaysToLocalDate(day, 1)) {
+    days.push(day);
+  }
+  return days;
+}
+
+/** Dia que conta para o período: o envio, ou o cadastro de quem ainda não foi enviada. */
+export function applicationDate(app: Pick<Application, 'appliedDate' | 'createdAt'>): string {
+  return app.appliedDate ?? toLocalDate(new Date(app.createdAt));
+}
+
+export function applicationsInPeriod(applications: Application[], period: Period): Application[] {
+  return applications.filter((app) => {
+    const date = applicationDate(app);
+    return date >= period.start && date <= period.end;
+  });
+}
+
+/** O que aconteceu em um dia, para a barra do gráfico e o seu detalhe. */
+export interface DayDetail {
+  date: string;
+  /** Candidaturas enviadas no dia. */
+  sent: Application[];
+  tasksDone: number;
+  reviews: number;
+}
+
+export function dailyDetails(
+  applications: Application[],
+  tasks: Task[],
+  topics: Topic[],
+  period: Period,
+): DayDetail[] {
+  const byDate = new Map<string, DayDetail>(
+    periodDays(period).map((date) => [date, { date, sent: [], tasksDone: 0, reviews: 0 }]),
+  );
+  for (const app of applications) {
+    if (app.appliedDate) byDate.get(app.appliedDate)?.sent.push(app);
+  }
+  for (const task of tasks) {
+    if (task.status === 'done' && task.completedAt) {
+      const detail = byDate.get(toLocalDate(new Date(task.completedAt)));
+      if (detail) detail.tasksDone += 1;
+    }
+  }
+  for (const topic of topics) {
+    if (topic.lastReviewedAt) {
+      const detail = byDate.get(toLocalDate(new Date(topic.lastReviewedAt)));
+      if (detail) detail.reviews += 1;
+    }
+  }
+  return [...byDate.values()];
 }
