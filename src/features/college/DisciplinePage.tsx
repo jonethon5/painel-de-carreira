@@ -4,6 +4,7 @@ import {
   ExternalLink,
   ListTodo,
   Pencil,
+  PlayCircle,
   Plus,
   School,
   Trophy,
@@ -18,14 +19,20 @@ import {
   disciplineGrade,
   nextDeadline,
   pendingCount,
+  shouldSuggestCompletion,
   sortAssessments,
   timeLeftLabel,
 } from '../../domain/college';
+import { lessonsEngagement } from '../../domain/lessons';
 import { formatFullDate } from '../../domain/dates';
 import type { AssessmentKind } from '../../domain/enums';
 import type { Assessment } from '../../domain/types';
 import { AssessmentForm } from './AssessmentForm';
 import { AssessmentTable } from './AssessmentTable';
+import { CompletionNotice } from './CompletionNotice';
+import { CourseDialog } from './CourseDialog';
+import { GradeSimulator } from './GradeSimulator';
+import { LessonsSection } from './LessonsSection';
 import { DisciplineStatusChip } from './CollegeChips';
 import { DisciplineForm } from './DisciplineForm';
 import { capitalize, formatGrade, toneClass } from './presentation';
@@ -36,13 +43,14 @@ type Editing = { kind: AssessmentKind; item?: Assessment } | null;
 
 export function DisciplinePage() {
   const { disciplineId } = useParams();
-  const { disciplines, assessments, ready } = useData();
+  const { disciplines, assessments, settings, ready } = useData();
   const { now, today } = useToday();
   const navigate = useNavigate();
   const actions = useCollegeActions();
   const [editingDiscipline, setEditingDiscipline] = useState(false);
   const [editing, setEditing] = useState<Editing>(null);
   const [submitting, setSubmitting] = useState<Assessment | null>(null);
+  const [editingCourse, setEditingCourse] = useState(false);
 
   const discipline = disciplines.find((d) => d.id === disciplineId);
   const own = useMemo(
@@ -58,6 +66,7 @@ export function DisciplinePage() {
   const grade = disciplineGrade(own);
   const pending = pendingCount(discipline.id, own, now);
   const next = nextDeadline(discipline.id, own, now);
+  const engagement = lessonsEngagement(discipline.lessons);
 
   const meta = [
     discipline.code && `Código ${discipline.code}`,
@@ -101,6 +110,9 @@ export function DisciplinePage() {
       />
 
       <div className="content content-wide">
+        {shouldSuggestCompletion(discipline, own, now) && (
+          <CompletionNotice disciplines={[discipline]} />
+        )}
         <header className="college-head">
           <div>
             <h1>{discipline.name}</h1>
@@ -139,7 +151,18 @@ export function DisciplinePage() {
             label={next ? `próximo prazo · ${next.title}` : 'nenhum prazo em aberto'}
             highlight={next !== undefined && toneClass(next, now) === 'chip-danger'}
           />
+          <Tile
+            icon={<PlayCircle size={16} aria-hidden />}
+            value={engagement === null ? '—' : `${engagement}%`}
+            label={
+              engagement === null
+                ? 'engajamento · cadastre as aulas'
+                : `engajamento · ${discipline.lessons?.length ?? 0} aulas`
+            }
+          />
         </div>
+
+        <LessonsSection discipline={discipline} />
 
         <section className="college-section">
           <div className="college-section-head">
@@ -184,6 +207,12 @@ export function DisciplinePage() {
           )}
         </section>
 
+        <GradeSimulator
+          assessments={own}
+          passing={settings.college?.passingGrade}
+          onEditPassing={() => setEditingCourse(true)}
+        />
+
         {discipline.notes && (
           <section className="college-section">
             <h2 className="section-title">Anotações</h2>
@@ -226,6 +255,13 @@ export function DisciplinePage() {
               }
             : undefined
         }
+      />
+
+      <CourseDialog
+        open={editingCourse}
+        college={settings.college}
+        onClose={() => setEditingCourse(false)}
+        onSave={actions.saveCollege}
       />
 
       <SubmitDialog

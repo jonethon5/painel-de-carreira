@@ -1,10 +1,12 @@
 import { useConfirm, useData, useToast } from '../../app/contexts';
+import { finalGradeOnCompletion } from '../../domain/college';
 import type {
   Assessment,
   AssessmentFields,
   College,
   Discipline,
   DisciplineFields,
+  Lesson,
 } from '../../domain/types';
 
 /** Ações da aba Faculdade: disciplinas, avaliações, trabalhos e dados do curso. */
@@ -78,6 +80,19 @@ export function useCollegeActions() {
     toast('Entrega desfeita');
   };
 
+  /** Grava as aulas (com o progresso) da disciplina. */
+  const saveLessons = async (discipline: Discipline, lessons: Lesson[]) => {
+    await store.disciplines.update(discipline.id, { lessons });
+  };
+
+  /** Marca como Concluída, gravando a nota final quando todas as notas já saíram. */
+  const completeDiscipline = async (discipline: Discipline) => {
+    const own = assessments.filter((a) => a.disciplineId === discipline.id);
+    const finalGrade = discipline.finalGrade ?? finalGradeOnCompletion(own);
+    await store.disciplines.update(discipline.id, { status: 'done', finalGrade });
+    toast(`${discipline.name} foi para Concluídas`);
+  };
+
   const saveCollege = async (college: College) => {
     await store.settings.update({ college });
     toast('Curso salvo');
@@ -90,6 +105,8 @@ export function useCollegeActions() {
     removeAssessment,
     markSubmitted,
     undoSubmitted,
+    saveLessons,
+    completeDiscipline,
     saveCollege,
   };
 }

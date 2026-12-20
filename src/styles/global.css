@@ -5120,3 +5120,253 @@ dialog.palette::backdrop {
     display: none;
   }
 }
+
+/* ---------- Faculdade: aulas, simulador e conclusão ---------- */
+
+.aulas-engagement {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.aulas-bar {
+  display: block;
+  width: 120px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--surface-3);
+}
+
+.aulas-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.aulas-continue {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--accent-soft, var(--surface));
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.aulas-continue > svg {
+  flex: none;
+  color: var(--accent-text);
+}
+
+.aulas-continue:hover {
+  border-color: var(--accent);
+}
+
+.aula-list {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  list-style: none;
+}
+
+.aula-row + .aula-row {
+  border-top: 1px solid var(--border);
+}
+
+.aula-row summary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 120px 40px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.aula-row summary::-webkit-details-marker {
+  display: none;
+}
+
+.aula-row summary:hover {
+  background: var(--hover);
+}
+
+.aula-num {
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.aula-title {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aula-row[data-done] .aula-bar > span {
+  background: var(--s-done);
+}
+
+.aula-pct {
+  color: var(--text-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.aula-body {
+  padding: 4px 14px 12px 14px;
+  background: var(--surface-2, var(--surface));
+}
+
+.aula-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.aula-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.aula-item[data-done] .aula-item-bar > span {
+  background: var(--s-done);
+}
+
+.aula-item-pct {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.aula-item-pct .input {
+  width: 52px;
+  height: 28px;
+  padding: 0 6px;
+  text-align: right;
+}
+
+.aula-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.aula-add-item {
+  width: auto;
+  height: 30px;
+}
+
+.aula-rename {
+  height: 28px;
+}
+
+.aula-add {
+  margin-top: 10px;
+}
+
+.simulator {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.simulator-table {
+  max-width: 560px;
+}
+
+.simulator-input {
+  width: 90px;
+  height: 28px;
+  text-align: right;
+}
+
+.simulator-result {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 560px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.simulator-result p {
+  margin: 0;
+}
+
+.simulator-result > svg {
+  flex: none;
+  color: var(--text-3);
+}
+
+.simulator-result.is-secured,
+.simulator-result.is-passed {
+  border-color: color-mix(in srgb, var(--success-text) 40%, transparent);
+  background: var(--success-soft);
+}
+
+.simulator-result.is-impossible,
+.simulator-result.is-failed {
+  border-color: color-mix(in srgb, var(--danger-text) 40%, transparent);
+}
+
+.completion-notice {
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.completion-notice p {
+  flex: 1;
+  min-width: 220px;
+  margin: 0;
+}
+
+.completion-actions {
+  display: flex;
+  gap: 6px;
+}
+
+@media (max-width: 599px) {
+  .aula-row summary {
+    grid-template-columns: auto minmax(0, 1fr) 40px;
+  }
+
+  .aula-row summary .aula-bar {
+    display: none;
+  }
+
+  .aula-item {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .aula-item-bar {
+    display: none;
+  }
+}

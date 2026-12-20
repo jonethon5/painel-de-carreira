@@ -198,6 +198,17 @@ export const ASSESSMENT_CALL_LABELS: Record<AssessmentCall, string> = {
   recovery: 'Recuperação',
 };
 
+/** Itens de uma aula no AVA. */
+export const LESSON_ITEM_KINDS = ['route', 'video', 'reading', 'practice', 'other'] as const;
+export type LessonItemKind = (typeof LESSON_ITEM_KINDS)[number];
+export const LESSON_ITEM_LABELS: Record<LessonItemKind, string> = {
+  route: 'Rota de aprendizagem',
+  video: 'Videoaula',
+  reading: 'Leitura',
+  practice: 'Aula prática',
+  other: 'Outro material',
+};
+
 export const MODALITIES = ['online', 'onsite'] as const;
 export type Modality = (typeof MODALITIES)[number];
 export const MODALITY_LABELS: Record<Modality, string> = {

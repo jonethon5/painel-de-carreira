@@ -9,6 +9,7 @@ import {
   CLOSE_REASONS,
   DISCIPLINE_BLOCKS,
   DISCIPLINE_STATUSES,
+  LESSON_ITEM_KINDS,
   LINK_KINDS,
   MODALITIES,
   RECURRENCES,
@@ -224,7 +225,25 @@ export const disciplineFieldsSchema = z.object({
   notes: optionalText(5000),
 });
 
-export const disciplineSchema = baseEntitySchema.extend(disciplineFieldsSchema.shape);
+/** Item de uma aula (videoaula, leitura…) e quanto você já fez dele. */
+export const lessonItemSchema = z.object({
+  id: z.string().min(1).max(100),
+  kind: z.enum(LESSON_ITEM_KINDS),
+  progress: z.number().int().min(0).max(100),
+});
+
+/** Aula da disciplina, na ordem do AVA. */
+export const lessonSchema = z.object({
+  id: z.string().min(1).max(100),
+  title: z.string().trim().min(1, 'Dê um nome para a aula').max(160),
+  items: z.array(lessonItemSchema).max(10),
+});
+
+export const disciplineSchema = baseEntitySchema.extend({
+  ...disciplineFieldsSchema.shape,
+  /** Aulas com o progresso de cada item. Registros antigos não têm. */
+  lessons: z.array(lessonSchema).max(40).optional(),
+});
 
 /** Avaliação (prova) ou trabalho de uma disciplina. */
 export const assessmentFieldsSchema = z.object({
@@ -268,6 +287,8 @@ export const collegeSchema = z.object({
   institution: optionalText(120),
   course: optionalText(160),
   phase: optionalText(60),
+  /** Média mínima para passar direto (padrão 70), usada no simulador. */
+  passingGrade: gradeSchema.optional(),
 });
 
 /** Tipos de arquivo aceitos para currículo. */

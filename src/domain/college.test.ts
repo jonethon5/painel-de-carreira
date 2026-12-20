@@ -8,10 +8,12 @@ import {
   deadlineTone,
   disciplineFormSchema,
   disciplineGrade,
+  finalGradeOnCompletion,
   isPending,
   isRequired,
   nextDeadline,
   pendingCount,
+  shouldSuggestCompletion,
   sortDisciplines,
   timeLeftLabel,
 } from './college';
@@ -182,5 +184,47 @@ describe('formulários da faculdade', () => {
       endDate: '2026-10-19',
     });
     expect(result.error?.issues[0]?.path).toEqual(['endDate']);
+  });
+});
+
+describe('sugerir conclusão da disciplina', () => {
+  const disc = makeDiscipline({ id: 'd', endDate: '2026-12-05' });
+  const done = makeAssessment({
+    disciplineId: 'd',
+    weight: 30,
+    closesDate: '2026-12-01',
+    submittedDate: '2026-11-30',
+    grade: 80,
+  });
+
+  it('período acabou e tudo que conta foi entregue', () => {
+    expect(shouldSuggestCompletion(disc, [done], now)).toBe(true);
+  });
+
+  it('não sugere com pendência, com prova perdida ou antes do fim', () => {
+    const open = makeAssessment({ disciplineId: 'd', closesDate: '2027-01-18' });
+    const missed = makeAssessment({ disciplineId: 'd', closesDate: '2026-12-01' });
+    expect(shouldSuggestCompletion(disc, [done, open], now)).toBe(false);
+    expect(shouldSuggestCompletion(disc, [done, missed], now)).toBe(false);
+    expect(shouldSuggestCompletion({ ...disc, endDate: '2027-02-01' }, [done], now)).toBe(false);
+    expect(shouldSuggestCompletion({ ...disc, status: 'done' }, [done], now)).toBe(false);
+  });
+
+  it('prova regular perdida não segura se fez a 2ª chamada', () => {
+    const missed = makeAssessment({ disciplineId: 'd', closesDate: '2026-12-01' });
+    const second = makeAssessment({
+      disciplineId: 'd',
+      call: 'second_call',
+      willTake: true,
+      closesDate: '2026-12-10',
+      submittedDate: '2026-12-09',
+    });
+    expect(shouldSuggestCompletion(disc, [done, missed, second], now)).toBe(true);
+  });
+
+  it('nota final só quando todos os pesos têm nota', () => {
+    expect(finalGradeOnCompletion([done])).toBe(80);
+    const pending = makeAssessment({ disciplineId: 'd', weight: 30 });
+    expect(finalGradeOnCompletion([done, pending])).toBeUndefined();
   });
 });

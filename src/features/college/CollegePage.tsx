@@ -22,12 +22,14 @@ import {
   isActiveDiscipline,
   nextDeadline,
   pendingCount,
+  shouldSuggestCompletion,
   sortDisciplines,
   timeLeftLabel,
 } from '../../domain/college';
 import { formatDayMonth } from '../../domain/dates';
 import type { Assessment, Discipline } from '../../domain/types';
 import { AssessmentStateChip, DisciplineStatusChip } from './CollegeChips';
+import { CompletionNotice } from './CompletionNotice';
 import { CourseDialog } from './CourseDialog';
 import { DisciplineForm } from './DisciplineForm';
 import { assessmentKindLabel, formatGrade, toneClass } from './presentation';
@@ -62,6 +64,7 @@ export function CollegePage() {
       .filter((v): v is number => v !== null),
   );
   const college = settings.college;
+  const finished = sorted.filter((d) => shouldSuggestCompletion(d, assessments, now));
 
   const newButton = (
     <button type="button" className="btn btn-primary" onClick={() => setCreating(true)}>
@@ -98,6 +101,7 @@ export function CollegePage() {
         </EmptyState>
       ) : (
         <div className="content content-wide">
+          <CompletionNotice disciplines={finished} />
           <header className="college-head">
             <div>
               <h1>{college?.course ?? 'Seu curso'}</h1>

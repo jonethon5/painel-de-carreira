@@ -234,3 +234,36 @@ export function sortAssessments(items: Assessment[]): Assessment[] {
     (a, b) => key(a).localeCompare(key(b)) || a.createdAt.localeCompare(b.createdAt),
   );
 }
+
+/**
+ * A disciplina acabou e não sobrou nada: hora de marcar como Concluída?
+ * Pede que o período tenha terminado (ou, sem data de fim, que tudo tenha sido
+ * entregue) e que nada que conta tenha expirado sem entrega.
+ */
+export function shouldSuggestCompletion(
+  discipline: Discipline,
+  assessments: Assessment[],
+  now: Date,
+): boolean {
+  if (!isActiveDiscipline(discipline)) return false;
+  const required = assessments.filter((a) => a.disciplineId === discipline.id && isRequired(a));
+  // Fez 2ª chamada, exame ou recuperação: a regular perdida não segura mais a disciplina.
+  const recovered = required.some(
+    (a) => a.kind === 'exam' && a.call !== undefined && a.call !== 'regular' && a.submittedDate,
+  );
+  const blocking = required.filter((a) => {
+    const state = assessmentState(a, now);
+    if (state === 'submitted') return false;
+    return !(recovered && state === 'expired' && a.kind === 'exam');
+  });
+  if (blocking.length > 0) return false;
+  if (discipline.endDate) return discipline.endDate < toLocalDate(now);
+  return required.length > 0;
+}
+
+/** Nota final para gravar ao concluir: a média, se todos os pesos já têm nota. */
+export function finalGradeOnCompletion(assessments: Assessment[]): number | undefined {
+  const grade = disciplineGrade(assessments);
+  if (grade.average === null || grade.totalWeight === 0) return undefined;
+  return grade.gradedWeight === grade.totalWeight ? grade.average : undefined;
+}

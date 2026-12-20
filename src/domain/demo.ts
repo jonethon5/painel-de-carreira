@@ -8,6 +8,7 @@ import type {
   Assessment,
   Discipline,
   Gap,
+  Lesson,
   Mistake,
   NewEntity,
   Task,
@@ -613,6 +614,12 @@ export function buildDemoPlan(today: string, now: Date): DemoPlan {
           startDate: day(-30),
           endDate: day(30),
           status: 'in_progress',
+          lessons: [
+            demoLesson('Processos de software', [100, 100, 100, 100]),
+            demoLesson('Requisitos', [100, 100, 60, 0]),
+            demoLesson('Modelagem com UML', [0, 0, 0, 0]),
+            demoLesson('Testes e qualidade', [0, 0, 0, 0]),
+          ],
           ...demo,
         },
       },
@@ -745,5 +752,15 @@ export function buildDemoPlan(today: string, now: Date): DemoPlan {
         },
       },
     ],
+  };
+}
+
+/** Aula de exemplo com o progresso de rota, videoaula, leitura e aula prática. */
+function demoLesson(title: string, progress: [number, number, number, number]): Lesson {
+  const kinds = ['route', 'video', 'reading', 'practice'] as const;
+  return {
+    id: crypto.randomUUID(),
+    title,
+    items: kinds.map((kind, i) => ({ id: crypto.randomUUID(), kind, progress: progress[i] ?? 0 })),
   };
 }

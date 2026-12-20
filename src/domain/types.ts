@@ -12,6 +12,8 @@ import type {
   disciplineSchema,
   gapFieldsSchema,
   gapSchema,
+  lessonItemSchema,
+  lessonSchema,
   materialFileBackupSchema,
   materialSchema,
   mistakeFieldsSchema,
@@ -60,6 +62,8 @@ export type DisciplineFields = z.infer<typeof disciplineFieldsSchema>;
 export type Assessment = z.infer<typeof assessmentSchema>;
 export type AssessmentFields = z.infer<typeof assessmentFieldsSchema>;
 export type College = z.infer<typeof collegeSchema>;
+export type Lesson = z.infer<typeof lessonSchema>;
+export type LessonItem = z.infer<typeof lessonItemSchema>;
 
 export type PinHash = z.infer<typeof pinSchema>;
 export type Settings = z.infer<typeof settingsSchema>;

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { TextField } from '../../components/fields';
-import { emptyToUndefined } from '../../components/formUtils';
+import { emptyToUndefined, parseNumber } from '../../components/formUtils';
+import { DEFAULT_PASSING_GRADE } from '../../domain/gradeSimulation';
 import { Modal } from '../../components/Modal';
 import type { College } from '../../domain/types';
 
@@ -21,15 +22,26 @@ function CourseDialogContent({ college, onClose, onSave }: CourseDialogProps) {
   const [institution, setInstitution] = useState(college?.institution ?? '');
   const [course, setCourse] = useState(college?.course ?? '');
   const [phase, setPhase] = useState(college?.phase ?? '');
+  const [passing, setPassing] = useState(
+    college?.passingGrade !== undefined ? String(college.passingGrade) : '',
+  );
   const [saving, setSaving] = useState(false);
+  const passingValue = parseNumber(passing);
+  const passingError =
+    passingValue !== undefined &&
+    (Number.isNaN(passingValue) || passingValue < 0 || passingValue > 100)
+      ? 'Use um número de 0 a 100'
+      : undefined;
 
   const save = async () => {
+    if (passingError) return;
     setSaving(true);
     try {
       await onSave({
         institution: emptyToUndefined(institution),
         course: emptyToUndefined(course),
         phase: emptyToUndefined(phase),
+        passingGrade: passingValue,
       });
       onClose();
     } finally {
@@ -50,7 +62,7 @@ function CourseDialogContent({ college, onClose, onSave }: CourseDialogProps) {
           <button
             type="button"
             className="btn btn-primary"
-            disabled={saving}
+            disabled={saving || passingError !== undefined}
             onClick={() => void save()}
           >
             Salvar
@@ -86,6 +98,17 @@ function CourseDialogContent({ college, onClose, onSave }: CourseDialogProps) {
             maxLength={60}
           />
         </div>
+        <TextField
+          label="Média para passar direto"
+          value={passing}
+          onChange={setPassing}
+          inputMode="decimal"
+          placeholder={`Padrão: ${DEFAULT_PASSING_GRADE}`}
+          autoComplete="off"
+          maxLength={5}
+          error={passingError}
+          hint="Usada no simulador de notas. Confira em Simular Notas, no AVA."
+        />
       </div>
     </Modal>
   );
