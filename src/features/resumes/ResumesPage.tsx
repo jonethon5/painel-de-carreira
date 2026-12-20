@@ -1,4 +1,4 @@
-import { Briefcase, FileText, FolderOpen, Pencil, Trash2, Upload } from 'lucide-react';
+import { Briefcase, FileText, FolderOpen, Pencil, ScanText, Trash2, Upload } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { useConfirm, useData, useToast } from '../../app/contexts';
 import { EmptyState } from '../../components/EmptyState';
@@ -10,6 +10,7 @@ import { formatBytes } from '../../domain/base64';
 import { formatFullDate, toLocalDate } from '../../domain/dates';
 import type { Resume } from '../../domain/types';
 import { openResume, RESUME_ACCEPT, uploadResume } from './resumeFiles';
+import { ResumeTextDialog } from './ResumeTextDialog';
 
 /** Biblioteca de versões do currículo. */
 export function ResumesPage() {
@@ -20,6 +21,7 @@ export function ResumesPage() {
   const [error, setError] = useState('');
   const [renaming, setRenaming] = useState<Resume | null>(null);
   const [newName, setNewName] = useState('');
+  const [editingText, setEditingText] = useState<Resume | null>(null);
 
   const usage = useMemo(() => {
     const count = new Map<string, number>();
@@ -125,6 +127,18 @@ export function ResumesPage() {
                   <tr key={resume.id} onClick={() => void open(resume)}>
                     <td className="cell-main">
                       <div className="company">{resume.name}</div>
+                      {!resume.text?.trim() && (
+                        <button
+                          type="button"
+                          className="link-btn resume-no-text"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setEditingText(resume);
+                          }}
+                        >
+                          Colar texto para comparar com vagas
+                        </button>
+                      )}
                     </td>
                     <td className="col-optional muted">{resume.fileName}</td>
                     <td className="col-optional">{formatBytes(resume.size)}</td>
@@ -148,6 +162,11 @@ export function ResumesPage() {
                             label: 'Abrir',
                             icon: <FolderOpen size={14} aria-hidden />,
                             onSelect: () => void open(resume),
+                          },
+                          {
+                            label: 'Texto para comparar',
+                            icon: <ScanText size={14} aria-hidden />,
+                            onSelect: () => setEditingText(resume),
                           },
                           {
                             label: 'Renomear',
@@ -174,6 +193,8 @@ export function ResumesPage() {
           </table>
         </div>
       )}
+
+      <ResumeTextDialog resume={editingText} onClose={() => setEditingText(null)} />
 
       <Modal
         open={renaming !== null}

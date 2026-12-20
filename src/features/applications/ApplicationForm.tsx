@@ -21,6 +21,7 @@ import {
   type WorkModel,
 } from '../../domain/enums';
 import type { Application, ApplicationFields } from '../../domain/types';
+import { ResumeMatchPanel } from '../resumes/ResumeMatchPanel';
 import { ResumePicker } from '../resumes/ResumePicker';
 
 interface FormState {
@@ -301,6 +302,13 @@ function ApplicationFormContent({
             maxLength={20000}
             rows={7}
             hint="Cole o texto do anúncio. Serve para comparar com o seu currículo."
+          />
+          <ResumeMatchPanel
+            jobDescription={state.jobDescription}
+            resumeId={state.resumeId}
+            company={state.company}
+            role={state.role}
+            onPickResume={set('resumeId')}
           />
         </div>
       </form>

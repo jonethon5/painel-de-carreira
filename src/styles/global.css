@@ -5564,3 +5564,88 @@ dialog.palette::backdrop {
   padding-top: 12px;
   border-top: 1px dashed var(--border);
 }
+
+/* ---------- Currículo × vaga ---------- */
+
+.match-panel {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.match-panel > .btn {
+  justify-self: start;
+}
+
+.match-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.match-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.match-score {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.match-score strong {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.match-bar {
+  flex: 1 1 auto;
+  width: auto;
+  height: 6px;
+}
+
+.match-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+}
+
+.match-group {
+  display: grid;
+  gap: 6px;
+}
+
+.match-label {
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.match-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.match-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.resume-no-text {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+}

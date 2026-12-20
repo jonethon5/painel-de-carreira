@@ -1,5 +1,6 @@
 import { RESUME_MAX_BYTES, RESUME_MIME_TYPES } from '../../domain/schemas';
 import type { DataStore } from '../../storage';
+import { extractResumeText } from './resumeText';
 
 type ResumeMime = (typeof RESUME_MIME_TYPES)[number];
 
@@ -37,14 +38,18 @@ export async function uploadResume(store: DataStore, file: File, name?: string) 
   if (!mimeType) throw new Error('Formato não aceito. Use PDF, Word (.docx/.doc), .odt ou .txt.');
   if (file.size === 0) throw new Error('O arquivo está vazio.');
   if (file.size > RESUME_MAX_BYTES) throw new Error('Arquivo muito grande. O limite é 5 MB.');
+  const data = await file.arrayBuffer();
+  // .txt e .docx: o texto para comparar com as vagas já vem preenchido.
+  const text = await extractResumeText(data, mimeType);
   return store.resumes.createWithFile(
     {
       name: name?.trim() || suggestedResumeName(file.name),
       fileName: file.name.slice(0, 255),
       mimeType,
       size: file.size,
+      ...(text ? { text } : {}),
     },
-    await file.arrayBuffer(),
+    data,
   );
 }
 

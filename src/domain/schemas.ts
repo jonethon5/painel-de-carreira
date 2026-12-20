@@ -320,6 +320,8 @@ export const resumeSchema = baseEntitySchema.extend({
   mimeType: z.enum(RESUME_MIME_TYPES),
   size: z.number().int().min(1).max(RESUME_MAX_BYTES),
   notes: optionalText(2000),
+  /** Texto colado do currículo, para comparar com as vagas. */
+  text: optionalText(20000),
 });
 
 /** Arquivo de currículo dentro do backup, em base64. */
