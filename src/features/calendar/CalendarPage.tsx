@@ -1,13 +1,446 @@
-import { CalendarDays } from 'lucide-react';
+import {
+  Briefcase,
+  CalendarDays,
+  CalendarRange,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+} from 'lucide-react';
+import { type CSSProperties, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useData } from '../../app/contexts';
+import { useToday } from '../../app/useNow';
 import { Topbar } from '../../components/Topbar';
+import {
+  calendarItems,
+  calendarTitle,
+  type CalendarItem,
+  type CalendarView,
+  itemsByDate,
+  shiftAnchor,
+} from '../../domain/calendar';
+import { formatWeekdayDate, monthGrid, parseLocalDate, weekDays } from '../../domain/dates';
+import { TASK_CATEGORIES, TASK_CATEGORY_LABELS } from '../../domain/enums';
+import type { Task } from '../../domain/types';
+import { TaskForm, type TaskFormState } from '../tasks/TaskForm';
+import { CATEGORY_COLOR } from '../tasks/presentation';
+import { useTaskActions } from '../tasks/useTaskActions';
+
+type Editing = { mode: 'new'; defaults: Partial<TaskFormState> } | { mode: 'edit'; task: Task };
+
+const WEEKDAYS = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
+const MONTH_CELL_ITEMS = 3;
+const LOCAL_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function CalendarPage() {
+  const { applications, tasks } = useData();
+  const { now, today } = useToday();
+  const actions = useTaskActions();
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const [showDone, setShowDone] = useState(false);
+  const [editing, setEditing] = useState<Editing | null>(null);
+
+  const view: CalendarView = params.get('visao') === 'semana' ? 'semana' : 'mes';
+  const rawDate = params.get('data');
+  // O dia escolhido também ancora o mês ou a semana na tela.
+  const selected = rawDate && LOCAL_DATE.test(rawDate) ? rawDate : today;
+
+  const setParam = (changes: Record<string, string>) => {
+    const next = new URLSearchParams(params);
+    for (const [key, value] of Object.entries(changes)) next.set(key, value);
+    setParams(next, { replace: true });
+  };
+  const select = (date: string) => setParam({ data: date });
+
+  const byDate = useMemo(
+    () => itemsByDate(calendarItems(applications, tasks, { showDone, now })),
+    [applications, tasks, showDone, now],
+  );
+
+  const open = (item: CalendarItem) => {
+    if (item.kind === 'application') {
+      void navigate(`/candidaturas?abrir=${item.id}`);
+      return;
+    }
+    const task = tasks.find((t) => t.id === item.id);
+    if (task) setEditing({ mode: 'edit', task });
+  };
+  const add = (date: string) => setEditing({ mode: 'new', defaults: { dueDate: date } });
+
+  const editingTask = editing?.mode === 'edit' ? editing.task : undefined;
+  const reviewOfTitle = editingTask?.reviewOf
+    ? tasks.find((t) => t.id === editingTask.reviewOf)?.title
+    : undefined;
+
   return (
     <>
-      <Topbar crumbs={[{ label: 'Calendário', icon: <CalendarDays size={14} aria-hidden /> }]} />
-      <div className="content">
-        <p className="muted">Em construção.</p>
+      <Topbar
+        crumbs={[
+          { label: 'Calendário', icon: <CalendarDays size={14} aria-hidden /> },
+          { label: view === 'mes' ? 'Mês' : 'Semana' },
+        ]}
+        actions={
+          <>
+            <div className="toggle" role="group" aria-label="Visualização">
+              <button
+                type="button"
+                aria-pressed={view === 'mes'}
+                onClick={() => setParam({ visao: 'mes' })}
+              >
+                <CalendarDays size={14} aria-hidden />
+                Mês
+              </button>
+              <button
+                type="button"
+                aria-pressed={view === 'semana'}
+                onClick={() => setParam({ visao: 'semana' })}
+              >
+                <CalendarRange size={14} aria-hidden />
+                Semana
+              </button>
+            </div>
+            <button type="button" className="btn btn-primary" onClick={() => add(selected)}>
+              <Plus size={15} aria-hidden />
+              <span className="hide-mobile">Nova tarefa</span>
+              <span className="hide-desktop">Nova</span>
+            </button>
+          </>
+        }
+      />
+
+      <div className="subbar cal-bar">
+        <div className="cal-nav">
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={view === 'mes' ? 'Mês anterior' : 'Semana anterior'}
+            onClick={() => select(shiftAnchor(selected, view, -1))}
+          >
+            <ChevronLeft size={16} aria-hidden />
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => select(today)}
+            disabled={selected === today}
+          >
+            Hoje
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={view === 'mes' ? 'Próximo mês' : 'Próxima semana'}
+            onClick={() => select(shiftAnchor(selected, view, 1))}
+          >
+            <ChevronRight size={16} aria-hidden />
+          </button>
+          <h2 className="cal-title" aria-live="polite">
+            {calendarTitle(selected, view)}
+          </h2>
+        </div>
+        <div className="subbar-end">
+          <ul className="cal-legend" aria-label="Cores por categoria">
+            {TASK_CATEGORIES.map((category) => (
+              <li key={category}>
+                <span
+                  className="dot"
+                  style={{ '--dot': CATEGORY_COLOR[category] } as CSSProperties}
+                />
+                {TASK_CATEGORY_LABELS[category]}
+              </li>
+            ))}
+          </ul>
+          <label className="check-line">
+            <input
+              type="checkbox"
+              checked={showDone}
+              onChange={(e) => setShowDone(e.target.checked)}
+            />
+            Mostrar concluídas
+          </label>
+        </div>
       </div>
+
+      {view === 'mes' ? (
+        <div className="content content-wide cal-month-layout">
+          <MonthGrid
+            anchor={selected}
+            today={today}
+            byDate={byDate}
+            onSelect={select}
+            onOpen={open}
+            onAdd={add}
+          />
+          <DayPanel
+            date={selected}
+            today={today}
+            items={byDate.get(selected) ?? []}
+            onOpen={open}
+            onAdd={add}
+          />
+        </div>
+      ) : (
+        <div className="content content-wide">
+          <WeekGrid
+            anchor={selected}
+            today={today}
+            byDate={byDate}
+            onSelect={select}
+            onOpen={open}
+            onAdd={add}
+          />
+        </div>
+      )}
+
+      <TaskForm
+        open={editing !== null}
+        task={editingTask}
+        reviewOfTitle={reviewOfTitle}
+        defaults={editing?.mode === 'new' ? editing.defaults : undefined}
+        onClose={() => setEditing(null)}
+        onSubmit={async (fields) => {
+          await actions.save(editingTask, fields);
+          setEditing(null);
+        }}
+        onDelete={
+          editingTask
+            ? async () => {
+                if (await actions.remove(editingTask)) setEditing(null);
+              }
+            : undefined
+        }
+      />
     </>
   );
+}
+
+interface GridProps {
+  anchor: string;
+  today: string;
+  byDate: Map<string, CalendarItem[]>;
+  onSelect: (date: string) => void;
+  onOpen: (item: CalendarItem) => void;
+  onAdd: (date: string) => void;
+}
+
+function MonthGrid({ anchor, today, byDate, onSelect, onOpen, onAdd }: GridProps) {
+  const anchorDate = parseLocalDate(anchor);
+  const weeks = monthGrid(anchorDate.getFullYear(), anchorDate.getMonth());
+  const month = anchor.slice(0, 7);
+
+  return (
+    <div className="cal-month">
+      <div className="cal-weekdays" aria-hidden>
+        {WEEKDAYS.map((d) => (
+          <span key={d}>{d}</span>
+        ))}
+      </div>
+      {weeks.map((week) => (
+        <div key={week[0]} className="cal-week">
+          {week.map((date) => {
+            const items = byDate.get(date) ?? [];
+            const hidden = items.length - MONTH_CELL_ITEMS;
+            const classes = [
+              'cal-day',
+              date.slice(0, 7) !== month && 'is-outside',
+              date === today && 'is-today',
+              date === anchor && 'is-selected',
+            ]
+              .filter(Boolean)
+              .join(' ');
+            return (
+              // O clique no fundo do dia é atalho de mouse; pelo teclado, o número do dia faz o mesmo.
+              <div key={date} className={classes} onClick={() => onSelect(date)}>
+                <div className="cal-day-head">
+                  <button
+                    type="button"
+                    className="cal-day-num"
+                    aria-label={`${formatWeekdayDate(date)}, ${countLabel(items.length)}`}
+                    aria-pressed={date === anchor}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelect(date);
+                    }}
+                  >
+                    {Number(date.slice(8))}
+                  </button>
+                  <button
+                    type="button"
+                    className="cal-add"
+                    aria-label={`Nova tarefa em ${formatWeekdayDate(date)}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onAdd(date);
+                    }}
+                  >
+                    <Plus size={13} aria-hidden />
+                  </button>
+                </div>
+                <ul className="cal-items">
+                  {items.slice(0, MONTH_CELL_ITEMS).map((item) => (
+                    <li key={`${item.kind}-${item.id}`}>
+                      <ItemButton item={item} onOpen={onOpen} />
+                    </li>
+                  ))}
+                </ul>
+                {hidden > 0 && (
+                  <button
+                    type="button"
+                    className="cal-more"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelect(date);
+                    }}
+                  >
+                    +{hidden} {hidden === 1 ? 'outro' : 'outros'}
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function WeekGrid({ anchor, today, byDate, onSelect, onOpen, onAdd }: GridProps) {
+  return (
+    <div className="cal-weekview">
+      {weekDays(anchor).map((date) => {
+        const items = byDate.get(date) ?? [];
+        const classes = ['cal-col', date === today && 'is-today', date === anchor && 'is-selected']
+          .filter(Boolean)
+          .join(' ');
+        return (
+          <section key={date} className={classes} aria-label={formatWeekdayDate(date)}>
+            <header className="cal-col-head">
+              <button
+                type="button"
+                className="cal-col-date"
+                aria-pressed={date === anchor}
+                onClick={() => onSelect(date)}
+              >
+                <span>{WEEKDAYS[(parseLocalDate(date).getDay() + 6) % 7]}</span>
+                <strong>{Number(date.slice(8))}</strong>
+              </button>
+              <button
+                type="button"
+                className="icon-btn icon-btn-sm"
+                aria-label={`Nova tarefa em ${formatWeekdayDate(date)}`}
+                onClick={() => onAdd(date)}
+              >
+                <Plus size={14} aria-hidden />
+              </button>
+            </header>
+            {items.length === 0 ? (
+              <p className="cal-empty">Livre</p>
+            ) : (
+              <ul className="cal-items">
+                {items.map((item) => (
+                  <li key={`${item.kind}-${item.id}`}>
+                    <ItemButton item={item} onOpen={onOpen} />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function DayPanel({
+  date,
+  today,
+  items,
+  onOpen,
+  onAdd,
+}: {
+  date: string;
+  today: string;
+  items: CalendarItem[];
+  onOpen: (item: CalendarItem) => void;
+  onAdd: (date: string) => void;
+}) {
+  return (
+    <aside className="cal-panel" aria-label="Dia escolhido">
+      <header className="cal-panel-head">
+        <div>
+          <h2>{date === today ? 'Hoje' : formatWeekdayDate(date)}</h2>
+          <span className="muted">{countLabel(items.length)}</span>
+        </div>
+        <button type="button" className="btn btn-sm" onClick={() => onAdd(date)}>
+          <Plus size={14} aria-hidden />
+          Nova tarefa neste dia
+        </button>
+      </header>
+      {items.length === 0 ? (
+        <p className="cal-empty">Nada marcado para este dia.</p>
+      ) : (
+        <ul className="cal-items cal-panel-items">
+          {items.map((item) => (
+            <li key={`${item.kind}-${item.id}`}>
+              <ItemButton item={item} onOpen={onOpen} detailed />
+            </li>
+          ))}
+        </ul>
+      )}
+    </aside>
+  );
+}
+
+function ItemButton({
+  item,
+  onOpen,
+  detailed = false,
+}: {
+  item: CalendarItem;
+  onOpen: (item: CalendarItem) => void;
+  detailed?: boolean;
+}) {
+  const classes = [
+    'cal-item',
+    item.done && 'is-done',
+    item.late && 'is-late',
+    item.kind === 'application' && 'is-application',
+  ]
+    .filter(Boolean)
+    .join(' ');
+  const kindLabel =
+    item.kind === 'application' ? 'Prazo da vaga' : TASK_CATEGORY_LABELS[item.category];
+  const state = item.done ? ', concluída' : item.late ? ', atrasada' : '';
+  return (
+    <button
+      type="button"
+      className={classes}
+      style={{ '--dot': CATEGORY_COLOR[item.category] } as CSSProperties}
+      title={`${kindLabel}: ${item.title}${item.time ? ` às ${item.time}` : ''}`}
+      aria-label={`${kindLabel}: ${item.title}${item.time ? `, ${item.time}` : ''}${state}`}
+      onClick={(e) => {
+        e.stopPropagation();
+        onOpen(item);
+      }}
+    >
+      {item.kind === 'application' ? (
+        <Briefcase size={11} className="cal-item-icon" aria-hidden />
+      ) : (
+        <span className="dot" aria-hidden />
+      )}
+      {item.time && <span className="cal-item-time">{item.time}</span>}
+      <span className="cal-item-title">{item.title}</span>
+      {detailed && (
+        <span className="cal-item-kind">
+          {item.late ? 'Atrasada' : item.done ? 'Concluída' : kindLabel}
+        </span>
+      )}
+    </button>
+  );
+}
+
+function countLabel(n: number): string {
+  if (n === 0) return 'nada marcado';
+  return n === 1 ? '1 item' : `${n} itens`;
 }

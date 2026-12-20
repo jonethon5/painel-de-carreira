@@ -1,0 +1,114 @@
+import { addMonths, format } from 'date-fns';
+import { ptBR } from 'date-fns/locale';
+import {
+  addDaysToLocalDate,
+  deadlineInstant,
+  parseLocalDate,
+  toLocalDate,
+  weekDays,
+} from './dates';
+import type { TaskCategory } from './enums';
+import type { Application, Task } from './types';
+
+export type CalendarView = 'mes' | 'semana';
+
+/** Um item no calendário: prazo de candidatura ou tarefa com data. */
+export interface CalendarItem {
+  kind: 'application' | 'task';
+  id: string;
+  title: string;
+  date: string;
+  time?: string;
+  /** Cor no calendário; prazos de candidatura usam 'application'. */
+  category: TaskCategory;
+  /** Tarefa concluída ou candidatura encerrada. */
+  done: boolean;
+  /** Ainda em aberto e o prazo já passou. */
+  late: boolean;
+}
+
+export interface CalendarOptions {
+  /** Mostrar tarefas concluídas e candidaturas encerradas. */
+  showDone: boolean;
+  now: Date;
+}
+
+/** Itens do calendário em ordem: por dia, sem hora antes (dia todo), depois por hora. */
+export function calendarItems(
+  applications: Application[],
+  tasks: Task[],
+  { showDone, now }: CalendarOptions,
+): CalendarItem[] {
+  const items: CalendarItem[] = [];
+  const isLate = (done: boolean, date: string, time?: string) =>
+    !done && deadlineInstant(date, time).getTime() < now.getTime();
+
+  for (const app of applications) {
+    if (!app.deadlineDate) continue;
+    const done = app.status === 'closed';
+    if (done && !showDone) continue;
+    items.push({
+      kind: 'application',
+      id: app.id,
+      title: `${app.company}: ${app.role}`,
+      date: app.deadlineDate,
+      time: app.deadlineTime,
+      category: 'application',
+      done,
+      late: isLate(done, app.deadlineDate, app.deadlineTime),
+    });
+  }
+  for (const task of tasks) {
+    if (!task.dueDate) continue;
+    const done = task.status === 'done';
+    if (done && !showDone) continue;
+    items.push({
+      kind: 'task',
+      id: task.id,
+      title: task.title,
+      date: task.dueDate,
+      time: task.dueTime,
+      category: task.category,
+      done,
+      late: isLate(done, task.dueDate, task.dueTime),
+    });
+  }
+  return items.sort(
+    (a, b) =>
+      a.date.localeCompare(b.date) ||
+      (a.time ?? '').localeCompare(b.time ?? '') ||
+      a.title.localeCompare(b.title, 'pt-BR'),
+  );
+}
+
+/** Agrupa os itens por dia. */
+export function itemsByDate(items: CalendarItem[]): Map<string, CalendarItem[]> {
+  const map = new Map<string, CalendarItem[]>();
+  for (const item of items) {
+    const list = map.get(item.date);
+    if (list) list.push(item);
+    else map.set(item.date, [item]);
+  }
+  return map;
+}
+
+/** Avança ou volta um mês ou uma semana a partir do dia de referência. */
+export function shiftAnchor(anchor: string, view: CalendarView, step: number): string {
+  if (view === 'semana') return addDaysToLocalDate(anchor, step * 7);
+  return toLocalDate(addMonths(parseLocalDate(anchor), step));
+}
+
+/** Título do que está na tela: "dezembro de 2026" ou "14 a 20 de dez. de 2026". */
+export function calendarTitle(anchor: string, view: CalendarView): string {
+  if (view === 'mes') return format(parseLocalDate(anchor), "MMMM 'de' yyyy", { locale: ptBR });
+  const days = weekDays(anchor);
+  const start = parseLocalDate(days[0] ?? anchor);
+  const end = parseLocalDate(days[6] ?? anchor);
+  if (start.getFullYear() !== end.getFullYear()) {
+    return `${format(start, "d 'de' MMM 'de' yyyy", { locale: ptBR })} a ${format(end, "d 'de' MMM 'de' yyyy", { locale: ptBR })}`;
+  }
+  if (start.getMonth() !== end.getMonth()) {
+    return `${format(start, "d 'de' MMM", { locale: ptBR })} a ${format(end, "d 'de' MMM 'de' yyyy", { locale: ptBR })}`;
+  }
+  return `${format(start, 'd')} a ${format(end, "d 'de' MMM 'de' yyyy", { locale: ptBR })}`;
+}
