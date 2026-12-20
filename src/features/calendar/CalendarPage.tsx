@@ -1,6 +1,7 @@
 import {
   Briefcase,
   CalendarDays,
+  CalendarPlus,
   CalendarRange,
   ChevronLeft,
   ChevronRight,
@@ -24,6 +25,7 @@ import {
 import { formatWeekdayDate, monthGrid, parseLocalDate, weekDays } from '../../domain/dates';
 import { TASK_CATEGORIES, TASK_CATEGORY_LABELS } from '../../domain/enums';
 import type { Task } from '../../domain/types';
+import { IcsDialog } from '../alerts/IcsDialog';
 import { TaskForm, type TaskFormState } from '../tasks/TaskForm';
 import { CATEGORY_COLOR } from '../tasks/presentation';
 import { useTaskActions } from '../tasks/useTaskActions';
@@ -53,6 +55,7 @@ export function CalendarPage() {
   const [params, setParams] = useSearchParams();
   const [showDone, setShowDone] = useState(false);
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [exporting, setExporting] = useState(false);
 
   const view: CalendarView = params.get('visao') === 'semana' ? 'semana' : 'mes';
   const rawDate = params.get('data');
@@ -124,6 +127,10 @@ export function CalendarPage() {
                 Semana
               </button>
             </div>
+            <button type="button" className="btn" onClick={() => setExporting(true)}>
+              <CalendarPlus size={14} aria-hidden />
+              <span className="hide-mobile">Exportar .ics</span>
+            </button>
             <button type="button" className="btn btn-primary" onClick={() => add(selected)}>
               <Plus size={15} aria-hidden />
               <span className="hide-mobile">Nova tarefa</span>
@@ -214,6 +221,7 @@ export function CalendarPage() {
         </div>
       )}
 
+      <IcsDialog open={exporting} onClose={() => setExporting(false)} />
       <TaskForm
         open={editing !== null}
         task={editingTask}

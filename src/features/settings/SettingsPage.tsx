@@ -2,6 +2,7 @@ import { FlaskConical, Settings, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useConfirm, useData, useToast } from '../../app/contexts';
 import { Topbar } from '../../components/Topbar';
+import { AlertsCard } from '../alerts/AlertsCard';
 import { BackupCard } from '../backup/BackupCard';
 import { toLocalDate } from '../../domain/dates';
 import { buildDemoPlan } from '../../domain/demo';
@@ -59,6 +60,7 @@ export function SettingsPage() {
       <Topbar crumbs={[{ label: 'Ajustes', icon: <Settings size={14} aria-hidden /> }]} />
       <div className="content content-narrow settings">
         <BackupCard />
+        <AlertsCard />
         <section className="settings-card">
           <h2>
             <FlaskConical size={16} aria-hidden />

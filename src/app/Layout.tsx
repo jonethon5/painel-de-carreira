@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
+import { AlertsSummary } from '../features/alerts/AlertsSummary';
+import { useDeadlineNotifications } from '../features/alerts/useDeadlineNotifications';
 import { BackupBanner } from '../features/backup/BackupBanner';
 import { CommandPalette } from '../features/search/CommandPalette';
 import { useData } from './contexts';
@@ -67,6 +69,7 @@ function isActive(location: { pathname: string }, to: string): boolean {
 export function Layout() {
   const { applications, tasks, topics, disciplines, assessments } = useData();
   const { now, today } = useToday();
+  useDeadlineNotifications(now);
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -276,6 +279,7 @@ export function Layout() {
           <Outlet />
         </main>
       </div>
+      <AlertsSummary now={now} />
       <CommandPalette open={searchOpen} onClose={closeSearch} />
     </LayoutContext.Provider>
   );

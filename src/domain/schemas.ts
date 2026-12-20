@@ -313,6 +313,8 @@ export const settingsSchema = z.object({
   lastBackupAt: instantSchema.optional(),
   /** Específico do aparelho: não vai no backup. */
   pin: pinSchema.optional(),
+  /** Específico do aparelho: avisos do navegador ligados. Não vai no backup. */
+  notifications: z.boolean().optional(),
 });
 
 /** Configurações que viajam no backup (sem PIN e sem data do último backup). */

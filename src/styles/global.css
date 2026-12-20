@@ -4839,3 +4839,149 @@ dialog.palette::backdrop {
     font-weight: 400;
   }
 }
+
+/* ---------- Alertas ---------- */
+
+.alerts-summary {
+  position: fixed;
+  top: 56px;
+  right: 16px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  width: min(380px, calc(100vw - 32px));
+  max-height: min(70vh, 520px);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  animation: alerts-in 180ms ease-out;
+}
+
+@keyframes alerts-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .alerts-summary {
+    animation: none;
+  }
+}
+
+.alerts-summary-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px 10px 14px;
+  border-bottom: 1px solid var(--border);
+}
+
+.alerts-summary-head strong {
+  flex: 1;
+  font-size: 13px;
+}
+
+.alerts-summary-body {
+  overflow-y: auto;
+  padding: 4px 0;
+}
+
+.alerts-summary-body section + section {
+  border-top: 1px solid var(--border);
+}
+
+.alerts-summary-body h3 {
+  margin: 0;
+  padding: 10px 14px 4px;
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.alerts-summary-body h3.is-late {
+  color: var(--danger-text);
+}
+
+.alerts-summary-body ul {
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.alerts-summary-body a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  color: var(--text);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.alerts-summary-body a:hover {
+  background: var(--hover);
+}
+
+.alerts-summary-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.alerts-summary-when {
+  color: var(--text-3);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.alerts-summary-when.is-late {
+  color: var(--danger-text);
+}
+
+.alerts-summary-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 599px) {
+  .alerts-summary {
+    top: auto;
+    right: 8px;
+    bottom: 8px;
+    left: 8px;
+    width: auto;
+  }
+}
+
+.ics-reminders {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 0;
+  padding: 0;
+  border: 0;
+}
+
+.ics-reminders legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ics-help {
+  margin: 0;
+  color: var(--text-3);
+  font-size: 12px;
+  line-height: 1.5;
+}

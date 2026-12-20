@@ -29,22 +29,16 @@ import {
   resolvePeriod,
   todayTasks,
 } from '../../domain/dashboard';
-import type { DeadlineItem } from '../../domain/alerts';
 import { formatDeadline } from '../../domain/dates';
 import { closeReasonBreakdown, studyRecommendations } from '../../domain/insights';
 import { dueTopics } from '../../domain/learning';
+import { DEADLINE_KIND_LABELS, deadlineHref } from '../alerts/deadlineLinks';
 import { ApplicationsChart } from './ApplicationsChart';
 import { CloseReasonsCard } from './CloseReasonsCard';
 import { FunnelChart } from './FunnelChart';
 import { PeriodPicker } from './PeriodPicker';
 import { ResultsCard } from './ResultsCard';
 import { StudyNowCard } from './StudyNowCard';
-
-const KIND_LABELS: Record<DeadlineItem['kind'], string> = {
-  application: 'Vaga',
-  task: 'Tarefa',
-  assessment: 'Faculdade',
-};
 
 export function DashboardPage() {
   const {
@@ -269,20 +263,12 @@ export function DashboardPage() {
                       const late = item.at.getTime() < now.getTime();
                       return (
                         <li key={`${item.kind}-${item.id}`}>
-                          <Link
-                            to={
-                              item.kind === 'application'
-                                ? `/candidaturas?abrir=${item.id}`
-                                : item.kind === 'assessment'
-                                  ? `/faculdade/${item.disciplineId ?? ''}`
-                                  : `/tarefas?abrir=${item.id}`
-                            }
-                          >
+                          <Link to={deadlineHref(item)}>
                             <span className={`agenda-date${late ? ' is-late' : ''}`}>
                               {late ? 'Atrasado' : formatDeadline(item.date, item.time, today)}
                             </span>
                             <span className={`agenda-kind kind-${item.kind}`}>
-                              {KIND_LABELS[item.kind]}
+                              {DEADLINE_KIND_LABELS[item.kind]}
                             </span>
                             <span className="agenda-title">{item.title}</span>
                           </Link>
