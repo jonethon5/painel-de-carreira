@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
+import { BackupBanner } from '../features/backup/BackupBanner';
 import { CommandPalette } from '../features/search/CommandPalette';
 import { useData } from './contexts';
 import { LayoutContext } from './layoutContext';
@@ -253,6 +254,7 @@ export function Layout() {
         </aside>
 
         <main id="conteudo" className="main" tabIndex={-1}>
+          <BackupBanner />
           <Outlet />
         </main>
       </div>

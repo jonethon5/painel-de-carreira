@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { makeApplication, makeTask } from '../test/factories';
 import {
   buildBackup,
+  hasUserData,
   parseBackup,
   planImport,
   resumeFilesToImport,
@@ -193,5 +194,15 @@ describe('base64', () => {
   it('ida e volta preserva os bytes', () => {
     const bytes = new Uint8Array(100_000).map((_, i) => i % 256);
     expect(base64ToBytes(bytesToBase64(bytes))).toEqual(bytes);
+  });
+});
+
+describe('hasUserData', () => {
+  it('ignora os dados de exemplo', () => {
+    expect(hasUserData([[], []])).toBe(false);
+    expect(hasUserData([[makeApplication({ isDemo: true })], [makeTask({ isDemo: true })]])).toBe(
+      false,
+    );
+    expect(hasUserData([[makeApplication({ isDemo: true })], [makeTask()]])).toBe(true);
   });
 });

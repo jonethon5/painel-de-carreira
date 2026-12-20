@@ -218,3 +218,8 @@ export function shouldWarnBackup(
   const days = daysSinceBackup(lastBackupAt, now);
   return days === null || days > 7;
 }
+
+/** Há algo seu (fora os dados de exemplo) que valha um backup? */
+export function hasUserData(lists: readonly (readonly { isDemo?: boolean }[])[]): boolean {
+  return lists.some((list) => list.some((item) => !item.isDemo));
+}
