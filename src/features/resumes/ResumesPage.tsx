@@ -1,5 +1,15 @@
-import { Briefcase, FileText, FolderOpen, Pencil, ScanText, Trash2, Upload } from 'lucide-react';
+import {
+  Briefcase,
+  FileText,
+  FolderOpen,
+  Pencil,
+  ScanSearch,
+  ScanText,
+  Trash2,
+  Upload,
+} from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useConfirm, useData, useToast } from '../../app/contexts';
 import { EmptyState } from '../../components/EmptyState';
 import { TextField } from '../../components/fields';
@@ -7,11 +17,14 @@ import { Menu } from '../../components/Menu';
 import { Modal } from '../../components/Modal';
 import { Topbar } from '../../components/Topbar';
 import { formatBytes } from '../../domain/base64';
+import { atsBandOf } from '../../domain/atsScan';
 import { formatFullDate, toLocalDate } from '../../domain/dates';
 import type { Resume } from '../../domain/types';
 import { openResume, RESUME_ACCEPT, uploadResume } from './resumeFiles';
 import { ResumeTextDialog } from './ResumeTextDialog';
 import { useResumeTextBackfill } from './useResumeTextBackfill';
+
+const atsPath = (id: string) => `/curriculos/${id}/ats`;
 
 /** Biblioteca de versões do currículo. */
 export function ResumesPage() {
@@ -24,6 +37,7 @@ export function ResumesPage() {
   const [newName, setNewName] = useState('');
   const [editingText, setEditingText] = useState<Resume | null>(null);
   const readingText = useResumeTextBackfill();
+  const navigate = useNavigate();
 
   const usage = useMemo(() => {
     const count = new Map<string, number>();
@@ -117,6 +131,7 @@ export function ResumesPage() {
                 <th className="col-optional">Tamanho</th>
                 <th className="col-optional">Enviado em</th>
                 <th>Usado em</th>
+                <th>ATS</th>
                 <th className="cell-actions">
                   <span className="sr-only">Ações</span>
                 </th>
@@ -159,6 +174,21 @@ export function ResumesPage() {
                         `${used} vagas`
                       )}
                     </td>
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <Link
+                        to={atsPath(resume.id)}
+                        className="ats-chip"
+                        data-band={resume.ats ? atsBandOf(resume.ats.pontuacao) : undefined}
+                        aria-label={
+                          resume.ats
+                            ? `ATS ${resume.ats.pontuacao} de 100: ver análise de ${resume.name}`
+                            : `Analisar ${resume.name} no scanner de ATS`
+                        }
+                      >
+                        <ScanSearch size={13} aria-hidden />
+                        {resume.ats ? resume.ats.pontuacao : 'Analisar'}
+                      </Link>
+                    </td>
                     <td className="cell-actions" onClick={(e) => e.stopPropagation()}>
                       <Menu
                         label={`Ações de ${resume.name}`}
@@ -167,6 +197,11 @@ export function ResumesPage() {
                             label: 'Abrir',
                             icon: <FolderOpen size={14} aria-hidden />,
                             onSelect: () => void open(resume),
+                          },
+                          {
+                            label: 'Scanner de ATS',
+                            icon: <ScanSearch size={14} aria-hidden />,
+                            onSelect: () => void navigate(atsPath(resume.id)),
                           },
                           {
                             label: 'Texto para comparar',

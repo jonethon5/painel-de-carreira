@@ -3,6 +3,7 @@ import { ApplicationsPage } from '../features/applications/ApplicationsPage';
 import { CalendarPage } from '../features/calendar/CalendarPage';
 import { CollegePage } from '../features/college/CollegePage';
 import { DisciplinePage } from '../features/college/DisciplinePage';
+import { ResumeAtsPage } from '../features/resumes/ResumeAtsPage';
 import { ResumesPage } from '../features/resumes/ResumesPage';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
@@ -24,6 +25,7 @@ export function AppRoutes() {
         <Route index element={<DashboardPage />} />
         <Route path="candidaturas" element={<ApplicationsPage />} />
         <Route path="curriculos" element={<ResumesPage />} />
+        <Route path="curriculos/:resumeId/ats" element={<ResumeAtsPage />} />
         <Route path="tarefas" element={<TasksPage />} />
         <Route path="aprendizado" element={<LearningPage />} />
         <Route path="aprendizado/trilha/:trackId" element={<TrackPage />} />

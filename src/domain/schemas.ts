@@ -329,6 +329,32 @@ export const RESUME_MIME_TYPES = [
 export const RESUME_MAX_BYTES = 5 * 1024 * 1024;
 
 /** Uma versão do currículo (os bytes do arquivo ficam guardados à parte). */
+const atsGroupIdSchema = z.enum(['A', 'B', 'C', 'D', 'E']);
+
+/** Último resultado do scanner de ATS de um currículo (sem e-mail nem telefone). */
+export const atsResultSchema = z.object({
+  scannedAt: instantSchema,
+  pontuacao: z.number().int().min(0).max(100),
+  grupos: z
+    .array(z.object({ id: atsGroupIdSchema, nota: z.number().min(0).max(25), peso: z.number() }))
+    .max(5),
+  criterios: z
+    .array(
+      z.object({
+        grupo: atsGroupIdSchema,
+        criterio: z.string().max(120),
+        nota: z.number().min(0).max(25),
+        peso: z.number().min(0).max(25),
+        problema: z.string().max(1000).nullable(),
+        correcao: z.string().max(1000).nullable(),
+      }),
+    )
+    .max(40),
+  correcoesRapidas: z
+    .array(z.object({ texto: z.string().max(1000), ganho: z.number().min(0).max(25) }))
+    .max(5),
+});
+
 export const resumeSchema = baseEntitySchema.extend({
   name: z.string().trim().min(1, 'Dê um nome para esta versão').max(120),
   fileName: z.string().trim().min(1).max(255),
@@ -337,6 +363,8 @@ export const resumeSchema = baseEntitySchema.extend({
   notes: optionalText(2000),
   /** Texto colado do currículo, para comparar com as vagas. */
   text: optionalText(20000),
+  /** Último resultado do scanner de ATS. */
+  ats: atsResultSchema.optional(),
 });
 
 /** Arquivo de currículo dentro do backup, em base64. */

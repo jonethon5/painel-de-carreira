@@ -9,14 +9,24 @@ import { extractPdfText } from './pdfText';
  * O .doc antigo não é lido: o texto é colado à mão.
  */
 
-const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-const ODT = 'application/vnd.oasis.opendocument.text';
+export const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+export const ODT = 'application/vnd.oasis.opendocument.text';
 
 /** Tipos de arquivo dos quais o texto sai sozinho. */
 export function canExtractText(mimeType: string): boolean {
   return [DOCX, ODT, 'application/pdf', 'text/plain'].includes(mimeType);
 }
 const MAX_TEXT = 20000;
+
+/** Quebras de linha uniformes, sem espaços sobrando, no máximo uma linha em branco. */
+export function cleanText(text: string): string {
+  return text
+    .replace(/\r\n?/g, '\n')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .slice(0, MAX_TEXT);
+}
 
 export async function extractResumeText(
   data: ArrayBuffer,
@@ -34,12 +44,8 @@ export async function extractResumeText(
       text = xml === undefined ? undefined : odtXmlToText(xml);
     }
     if (mimeType === 'application/pdf') text = await extractPdfText(data);
-    const clean = text
-      ?.replace(/\r\n?/g, '\n')
-      .replace(/[ \t]+\n/g, '\n')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim();
-    return clean ? clean.slice(0, MAX_TEXT) : undefined;
+    const clean = text === undefined ? '' : cleanText(text);
+    return clean || undefined;
   } catch {
     return undefined;
   }

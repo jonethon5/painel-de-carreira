@@ -206,8 +206,16 @@ export function extractJobItems(job: string): JobItems {
 // Currículo: seções e notas
 // ---------------------------------------------------------------------------
 
-type ResumeSection =
-  'experiencia' | 'projetos' | 'competencias' | 'formacao' | 'cursos' | 'resumo' | 'outro' | 'topo';
+export type ResumeSection =
+  | 'experiencia'
+  | 'projetos'
+  | 'competencias'
+  | 'formacao'
+  | 'cursos'
+  | 'resumo'
+  | 'idiomas'
+  | 'outro'
+  | 'topo';
 
 const RESUME_HEADINGS: [ResumeSection, RegExp][] = [
   [
@@ -222,9 +230,10 @@ const RESUME_HEADINGS: [ResumeSection, RegExp][] = [
   ['formacao', /^(?:formacao|educacao|escolaridade|education|academico)\b/],
   ['cursos', /^(?:cursos|certificacoes|certificados|certifications)\b/],
   ['resumo', /^(?:resumo|sobre(?: mim)?$|perfil|objetivo|apresentacao|summary|about)\b/],
+  ['idiomas', /^(?:idiomas|linguas|languages)\b/],
   [
     'outro',
-    /^(?:idiomas|languages|contato|informacoes pessoais|dados pessoais|voluntariado|interesses|atividades complementares|links)\b/,
+    /^(?:contato|informacoes pessoais|dados pessoais|voluntariado|interesses|atividades complementares|links)\b/,
   ],
 ];
 
@@ -234,16 +243,19 @@ function resumeHeading(title: string): ResumeSection | undefined {
   return RESUME_HEADINGS.find(([, regex]) => regex.test(title))?.[0];
 }
 
-const ACTION =
+export const ACTION =
   /\b(?:desenvolvi|desenvolvo|desenvolvendo|criei|crio|criando|implementei|implemento|implementando|construi|construo|construindo|atuei|atuo|atuando|trabalhei|trabalho com|participei|integrei|automatizei|refatorei|mantive|mantenho|apliquei|utilizei|utilizo|utilizando|usei|uso|usando|com uso de|responsavel por|built|developed|implemented|created|designed|worked|using)\b/;
 
-interface ResumeLine {
+export interface ResumeLine {
   section: ResumeSection;
   norm: string;
   original: string;
+  /** Linha que é o próprio título da seção ("Experiência Profissional"). */
+  heading?: boolean;
 }
 
-function resumeLines(resume: string): ResumeLine[] {
+/** Todas as linhas com texto, cada uma com a seção em que está; os títulos vêm marcados. */
+export function resumeOutline(resume: string): ResumeLine[] {
   const lines: ResumeLine[] = [];
   let section: ResumeSection = 'topo';
   for (const original of resume.replace(/\r\n?/g, '\n').split('\n')) {
@@ -256,11 +268,16 @@ function resumeLines(resume: string): ResumeLine[] {
     const heading = resumeHeading(title);
     if (heading) {
       section = heading;
+      lines.push({ section, norm, original: original.trim(), heading: true });
       continue;
     }
     lines.push({ section, norm, original: original.trim() });
   }
   return lines;
+}
+
+function resumeLines(resume: string): ResumeLine[] {
+  return resumeOutline(resume).filter((line) => !line.heading);
 }
 
 const SECTION_LABELS: Partial<Record<ResumeSection, string>> = {
@@ -279,7 +296,12 @@ function excerpt(line: ResumeLine, regex: RegExp): string {
   return `${at > 0 ? '…' : ''}${piece}${at + 100 < text.length ? '…' : ''}`;
 }
 
-function scoreSkill(skill: CompiledSkill, lines: ResumeLine[], grupo: MatchGroup): MatchItem {
+/** Nota de um item no currículo: 1 em experiência ou projeto, 0,5 só listado ou indireto. */
+export function scoreSkill(
+  skill: CompiledSkill,
+  lines: ResumeLine[],
+  grupo: MatchGroup,
+): MatchItem {
   let best: MatchItem = { item: skill.name, nota: 0, evidencia: null, grupo };
   for (const line of lines) {
     const regex = skill.resumeRegexes.find((r) => r.test(line.norm));

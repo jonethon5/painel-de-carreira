@@ -4,6 +4,7 @@ import type {
   applicationSchema,
   assessmentFieldsSchema,
   assessmentSchema,
+  atsResultSchema,
   backupSchema,
   backupSettingsSchema,
   baseEntitySchema,
@@ -44,6 +45,7 @@ export type Task = z.infer<typeof taskSchema>;
 export type TaskFields = z.infer<typeof taskFieldsSchema>;
 
 export type Resume = z.infer<typeof resumeSchema>;
+export type AtsResult = z.infer<typeof atsResultSchema>;
 export type ResumeFileBackup = z.infer<typeof resumeFileBackupSchema>;
 export type Material = z.infer<typeof materialSchema>;
 export type MaterialFileBackup = z.infer<typeof materialFileBackupSchema>;
