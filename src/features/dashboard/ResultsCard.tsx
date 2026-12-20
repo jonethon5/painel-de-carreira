@@ -56,7 +56,7 @@ export function ResultsCard({ applications, resumes }: ResultsCardProps) {
       {rows.length === 0 ? (
         <p className="muted">Envie candidaturas para ver onde você tem mais retorno.</p>
       ) : (
-        <div className="table-wrap">
+        <div className="results-wrap">
           <table className="results-table">
             <thead>
               <tr>
