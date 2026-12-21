@@ -56,9 +56,9 @@ export function useTermActions() {
 
   const fresh = async (id: string) => store.terms.get(id);
 
-  /** Cria só com o nome. Se já existe um termo com o mesmo nome, devolve ele. */
+  /** Cria só com o nome. Se já existe um com o mesmo nome na mesma trilha, devolve ele. */
   const createTerm = async (name: string, extra: Partial<NewEntity<Term>> = {}) => {
-    const existing = findTermByName(await store.terms.list(), name);
+    const existing = findTermByName(await store.terms.list(), name, extra.trackId);
     if (existing) return { term: existing, created: false };
     const term = await store.terms.create({ ...newTerm(name), ...extra });
     return { term, created: true };
@@ -114,9 +114,9 @@ export function useTermActions() {
     }
   };
 
-  /** Cria um termo (ou acha o de mesmo nome) e liga ao termo atual. */
+  /** Cria um termo na mesma trilha (ou acha o de mesmo nome) e liga ao termo atual. */
   const createRelated = async (term: Term, name: string) => {
-    const { term: other, created } = await createTerm(name);
+    const { term: other, created } = await createTerm(name, { trackId: term.trackId });
     await linkRelated(term, other.id);
     toast(created ? `Termo “${other.name}” criado e ligado` : `Ligado a “${other.name}”`);
   };
@@ -132,9 +132,16 @@ export function useTermActions() {
     });
   };
 
-  /** No tópico ou no exercício: liga um termo pelo nome, criando se não existir. */
-  const linkByName = async (field: LinkField, id: string, name: string) => {
-    const { term, created } = await createTerm(name, { [field]: [id] });
+  /**
+   * No tópico ou no exercício: liga um termo pelo nome. Procura primeiro na trilha, depois
+   * entre os gerais; se não existir, cria na trilha.
+   */
+  const linkByName = async (field: LinkField, id: string, name: string, trackId?: string) => {
+    const list = await store.terms.list();
+    const existing = findTermByName(list, name, trackId) ?? findTermByName(list, name);
+    const { term, created } = existing
+      ? { term: existing, created: false }
+      : await createTerm(name, { [field]: [id], trackId });
     if (!created) await setLink(term.id, field, id, true);
     toast(created ? `Termo “${term.name}” criado (pendente)` : `Ligado a “${term.name}”`);
   };
@@ -143,6 +150,21 @@ export function useTermActions() {
   const release = async (term: Term) => {
     await store.terms.update(term.id, releasePatch(new Date(), true));
     toast('Liberado: entra na revisão de hoje');
+  };
+
+  /** Muda a trilha do termo (ou deixa geral). Não deixa repetir nome na trilha nova. */
+  const moveToTrack = async (term: Term, trackId: string | undefined) => {
+    const clash = findTermByName(
+      (await store.terms.list()).filter((t) => t.id !== term.id),
+      term.name,
+      trackId,
+    );
+    if (clash) {
+      toast(`Já existe “${clash.name}” ${trackId ? 'nessa trilha' : 'entre os termos gerais'}`);
+      return false;
+    }
+    await store.terms.update(term.id, { trackId });
+    return true;
   };
 
   const setKnown = async (term: Term, known: boolean) => {
@@ -173,16 +195,22 @@ export function useTermActions() {
     });
   };
 
-  /** Importação em lote: todos entram como pendentes. Ignora nomes que já existem. */
-  const importDrafts = async (drafts: readonly TermDraft[]) => {
+  /**
+   * Importação em lote: todos entram como pendentes, na trilha escolhida (ou gerais).
+   * Ignora nomes que já existem na mesma trilha.
+   */
+  const importDrafts = async (drafts: readonly TermDraft[], trackId?: string) => {
     const existing = await store.terms.list();
     let created = 0;
     const done: string[] = [];
     for (const draft of drafts) {
-      if (findTermByName(existing, draft.name) || done.some((n) => sameTermName(n, draft.name))) {
+      if (
+        findTermByName(existing, draft.name, trackId) ||
+        done.some((n) => sameTermName(n, draft.name))
+      ) {
         continue;
       }
-      await store.terms.create(newTerm(draft.name, draft));
+      await store.terms.create(newTerm(draft.name, { ...draft, trackId }));
       done.push(draft.name);
       created += 1;
     }
@@ -222,6 +250,7 @@ export function useTermActions() {
     createRelated,
     setLink,
     linkByName,
+    moveToTrack,
     release,
     setKnown,
     setReviewDate,

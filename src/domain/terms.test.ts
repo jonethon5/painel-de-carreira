@@ -3,15 +3,19 @@ import { makeTerm } from '../test/factories';
 import {
   areaOptions,
   DEFAULT_TERM_AREAS,
+  detachTrackTerms,
   dueTerms,
   filterTerms,
+  findTermByName,
   inTermReview,
   matchArea,
+  NO_TRACK,
   parseTermList,
   relatedTerms,
   releasePatch,
   termAreaList,
   termState,
+  termsForTrack,
   termsToRelease,
 } from './terms';
 
@@ -224,5 +228,72 @@ describe('importar lista de termos', () => {
     expect(parseTermList('  ', [], areas)).toEqual({ ok: false, error: 'Cole a lista de termos.' });
     expect(parseTermList('[{', [], areas).ok).toBe(false);
     expect(parseTermList('{"a": 1}', [], areas).ok).toBe(false);
+  });
+});
+
+describe('termos por trilha', () => {
+  const javaInterface = makeTerm({ name: 'Interface', trackId: 'java' });
+  const tsInterface = makeTerm({ name: 'Interface', trackId: 'ts' });
+  const idempotence = makeTerm({ name: 'Idempotência' });
+
+  it('o mesmo nome pode existir em trilhas diferentes; repetido só dentro da mesma', () => {
+    const terms = [javaInterface, tsInterface, idempotence];
+    expect(findTermByName(terms, 'interface', 'java')).toBe(javaInterface);
+    expect(findTermByName(terms, 'INTERFACE', 'ts')).toBe(tsInterface);
+    expect(findTermByName(terms, 'Interface')).toBeUndefined();
+    expect(findTermByName(terms, 'idempotencia')).toBe(idempotence);
+    expect(findTermByName(terms, 'Idempotência', 'java')).toBeUndefined();
+  });
+
+  it('na trilha aparecem os termos dela e os gerais', () => {
+    expect(termsForTrack([javaInterface, tsInterface, idempotence], 'java')).toEqual([
+      javaInterface,
+      idempotence,
+    ]);
+  });
+
+  it('filtra por trilha, com "sem trilha" para os gerais', () => {
+    const terms = [javaInterface, tsInterface, idempotence];
+    expect(filterTerms(terms, { tracks: ['java'] })).toEqual([javaInterface]);
+    expect(filterTerms(terms, { tracks: [NO_TRACK] })).toEqual([idempotence]);
+    expect(filterTerms(terms, { tracks: ['ts', NO_TRACK] })).toHaveLength(2);
+  });
+
+  it('na importação, "já existe" vale dentro da trilha escolhida', () => {
+    const existing = [javaInterface];
+    const inJava = parseTermList('Interface', existing, [], 'java');
+    const inTs = parseTermList('Interface', existing, [], 'ts');
+    const general = parseTermList('Interface', existing);
+    if (!inJava.ok || !inTs.ok || !general.ok) throw new Error('lista inválida');
+    expect(inJava.rows[0]?.status).toBe('exists');
+    expect(inTs.rows[0]?.status).toBe('new');
+    expect(general.rows[0]?.status).toBe('new');
+  });
+
+  it('ao excluir a trilha, os termos dela viram gerais e perdem as ligações que somem', () => {
+    const stream = makeTerm({ name: 'Stream', trackId: 'java', topicIds: ['t1', 'outro'] });
+    const clash = makeTerm({ name: 'Interface', trackId: 'java' });
+    const general = makeTerm({ name: 'interface' });
+    const linked = makeTerm({ name: 'Lambda', exerciseIds: ['e1'] });
+    const other = makeTerm({ name: 'Record', trackId: 'ts' });
+    const changes = detachTrackTerms(
+      [stream, clash, general, linked, other],
+      { id: 'java', name: 'Java' },
+      { topicIds: ['t1'], exerciseIds: ['e1'] },
+    );
+    expect(changes).toEqual([
+      {
+        id: stream.id,
+        patch: { trackId: undefined, name: 'Stream', topicIds: ['outro'], exerciseIds: [] },
+      },
+      {
+        id: clash.id,
+        patch: { trackId: undefined, name: 'Interface (Java)', topicIds: [], exerciseIds: [] },
+      },
+      {
+        id: linked.id,
+        patch: { trackId: undefined, name: 'Lambda', topicIds: [], exerciseIds: [] },
+      },
+    ]);
   });
 });

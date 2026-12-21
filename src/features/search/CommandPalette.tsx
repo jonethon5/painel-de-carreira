@@ -126,7 +126,9 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         id: `term-${t.id}`,
         group: 'Termos',
         title: t.acronym ? `${t.name} (${t.acronym})` : t.name,
-        hint: t.area,
+        hint:
+          [t.trackId ? trackNames.get(t.trackId) : undefined, t.area].filter(Boolean).join(' · ') ||
+          undefined,
         icon: BookA,
         to: `/aprendizado/termos/${t.id}`,
       }));

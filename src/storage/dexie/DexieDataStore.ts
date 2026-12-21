@@ -409,6 +409,14 @@ export class DexieDataStore implements DataStore {
       await db.materials.bulkDelete(demoMaterials);
       await db.materialFiles.bulkDelete(demoMaterials);
       await db.terms.filter((t) => t.isDemo === true).delete();
+      // Termos seus numa trilha de exemplo ficam, como gerais.
+      const stamp = this.now().toISOString();
+      await db.terms
+        .filter((t) => t.trackId !== undefined && demoTracks.has(t.trackId))
+        .modify((t) => {
+          delete t.trackId;
+          t.updatedAt = stamp;
+        });
       await db.mistakes.filter((m) => m.isDemo === true).delete();
       await db.gaps.filter((g) => g.isDemo === true).delete();
       // Avaliações de uma disciplina de exemplo saem junto com ela.

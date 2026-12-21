@@ -38,9 +38,10 @@ export async function loadDemoData(store: DataStore, plan: DemoPlan): Promise<vo
     await store.gaps.create({ ...data, trackId: idOf(trackIds, trackKey) });
   }
   const termIds = new Map<string, string>();
-  for (const { key, topicKeys = [], data } of plan.terms) {
+  for (const { key, trackKey, topicKeys = [], data } of plan.terms) {
     const ids = topicKeys.flatMap((k) => idOf(topicIds, k) ?? []);
-    termIds.set(key, (await store.terms.create({ ...data, topicIds: ids })).id);
+    const trackId = trackKey ? idOf(trackIds, trackKey) : undefined;
+    termIds.set(key, (await store.terms.create({ ...data, trackId, topicIds: ids })).id);
   }
   for (const { key, relatedKeys = [] } of plan.terms) {
     const id = termIds.get(key);

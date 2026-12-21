@@ -47,16 +47,18 @@ import { ProgressBar } from './ProgressBar';
 import { StudySources } from './StudySources';
 import { TrackBadge } from './TrackBadge';
 import { TrackDialog } from './TrackDialog';
+import { TermList } from './TermList';
 import { TrackExercises } from './TrackExercises';
 import { TOPIC_STATUS_ICON, trackColor } from './presentation';
 import { useLearningActions } from './useLearningActions';
 
 export function TrackPage() {
   const { trackId } = useParams();
-  const { tracks, topics, exercises, ready } = useData();
+  const { tracks, topics, exercises, terms, ready } = useData();
   const { today } = useToday();
   const [search, setSearch] = useSearchParams();
-  const tab: TrackTab = search.get('aba') === 'exercicios' ? 'exercicios' : 'topicos';
+  const aba = search.get('aba');
+  const tab: TrackTab = aba === 'exercicios' || aba === 'termos' ? aba : 'topicos';
   const navigate = useNavigate();
   const actions = useLearningActions();
   const [editing, setEditing] = useState(false);
@@ -82,8 +84,9 @@ export function TrackPage() {
   const visible = needle ? own.filter((t) => normalizeSearch(t.title).includes(needle)) : own;
   const ownExercises = trackExercises(exercises, track.id);
   const solved = exerciseStats(ownExercises);
+  const ownTerms = terms.filter((t) => !t.deletedAt && t.trackId === track.id).length;
   const changeTab = (next: TrackTab) =>
-    setSearch(next === 'exercicios' ? { aba: 'exercicios' } : {}, { replace: true });
+    setSearch(next === 'topicos' ? {} : { aba: next }, { replace: true });
 
   const addTopic = async (event: FormEvent) => {
     event.preventDefault();
@@ -179,6 +182,12 @@ export function TrackPage() {
                   ? `${solved.alone + solved.help}/${ownExercises.length}`
                   : undefined,
               badgeLabel: `${solved.alone + solved.help} de ${ownExercises.length} resolvidos`,
+            },
+            {
+              id: 'termos',
+              label: 'Termos',
+              badge: ownTerms > 0 ? String(ownTerms) : undefined,
+              badgeLabel: `${ownTerms} ${ownTerms === 1 ? 'termo' : 'termos'}`,
             },
           ]}
         />
@@ -286,6 +295,10 @@ export function TrackPage() {
           <TrackExercises track={track} />
         </TabPanel>
 
+        <TabPanel idPrefix="trilha" id="termos" active={tab === 'termos'} className="track-tab">
+          <TermList track={track} />
+        </TabPanel>
+
         <div className="track-extra">
           <section className="side-card">
             <h3>Onde estudar</h3>
@@ -314,7 +327,7 @@ export function TrackPage() {
   );
 }
 
-type TrackTab = 'topicos' | 'exercicios';
+type TrackTab = 'topicos' | 'exercicios' | 'termos';
 
 interface TopicRowProps {
   topic: Topic;

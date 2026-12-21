@@ -267,7 +267,7 @@ function ExerciseWorkspace({ exercise, track, list, topics }: WorkspaceProps) {
         </div>
 
         <ExerciseTopics exercise={exercise} />
-        <RelatedTermsPanel field="exerciseIds" id={exercise.id} />
+        <RelatedTermsPanel field="exerciseIds" id={exercise.id} trackId={exercise.trackId} />
       </div>
     </>
   );

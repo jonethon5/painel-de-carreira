@@ -288,7 +288,7 @@ function TopicLesson({ topic, track }: { topic: Topic; track: Track | undefined 
             </div>
           </section>
 
-          <RelatedTermsPanel field="topicIds" id={topic.id} />
+          <RelatedTermsPanel field="topicIds" id={topic.id} trackId={topic.trackId} />
 
           <section className="lesson-section" id="review">
             <h2>

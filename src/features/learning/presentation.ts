@@ -36,4 +36,6 @@ export const trackExercisesPath = (trackId: string) =>
 export const exercisePath = (exerciseId: string) => `/aprendizado/exercicio/${exerciseId}`;
 export const topicPath = (topicId: string) => `/aprendizado/topico/${topicId}`;
 export const termsPath = '/aprendizado/termos';
+/** Aba de termos da trilha. */
+export const trackTermsPath = (trackId: string) => `/aprendizado/trilha/${trackId}?aba=termos`;
 export const termPath = (termId: string) => `/aprendizado/termos/${termId}`;

@@ -225,7 +225,9 @@ describe('dados de exemplo', () => {
     expect(
       terms.flatMap((t) => t.relatedTermIds).every((id) => terms.some((other) => other.id === id)),
     ).toBe(true);
-    const myTerm = await store.terms.create(newTerm('Meu termo'));
+    expect(terms.some((t) => tracks.some((tr) => tr.id === t.trackId))).toBe(true);
+    // Termo do usuário numa trilha de exemplo: fica, como geral.
+    const myTerm = await store.terms.create(newTerm('Meu termo', { trackId: tracks[0]!.id }));
 
     // Um tópico do usuário criado dentro de uma trilha de exemplo sai junto com ela.
     await store.topics.create(newTopic(tracks[0]!.id, 'Meu tópico', 99));
@@ -240,6 +242,7 @@ describe('dados de exemplo', () => {
     expect(await store.disciplines.list()).toHaveLength(0);
     expect(await store.assessments.list()).toHaveLength(0);
     expect((await store.terms.list()).map((t) => t.id)).toEqual([myTerm.id]);
+    expect((await store.terms.get(myTerm.id))?.trackId).toBeUndefined();
   });
 });
 

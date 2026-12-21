@@ -14,16 +14,30 @@ const STATUS_LABELS: Record<TermImportRow['status'], string> = {
 const EXAMPLE = `Idempotência | Backend | Repetir a operação dá o mesmo resultado | Tentar de novo sem duplicar | PUT /pedidos/42
 Kanban | Metodologia | Quadro com o fluxo das tarefas | Ver o que está parado`;
 
-/** Importar vários termos de uma vez: colar, ver a prévia e confirmar. */
-export function TermImportPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
-  if (!open) return null;
-  return <TermImportContent onClose={onClose} />;
+interface Props {
+  open: boolean;
+  /** Trilha inicial dos termos (aba Termos da trilha). Sem ela, gerais. */
+  trackId?: string;
+  onClose: () => void;
 }
 
-function TermImportContent({ onClose }: { onClose: () => void }) {
-  const { terms } = useData();
+/** Importar vários termos de uma vez: colar, ver a prévia e confirmar. */
+export function TermImportPanel({ open, trackId, onClose }: Props) {
+  if (!open) return null;
+  return <TermImportContent initialTrack={trackId} onClose={onClose} />;
+}
+
+function TermImportContent({
+  initialTrack,
+  onClose,
+}: {
+  initialTrack: string | undefined;
+  onClose: () => void;
+}) {
+  const { terms, tracks } = useData();
   const actions = useTermActions();
   const id = useId();
+  const [trackId, setTrackId] = useState(initialTrack);
   const [text, setText] = useState('');
   const [rows, setRows] = useState<TermImportRow[] | null>(null);
   const [error, setError] = useState('');
@@ -31,7 +45,7 @@ function TermImportContent({ onClose }: { onClose: () => void }) {
   const fresh = rows?.filter((row) => row.status === 'new') ?? [];
 
   const preview = () => {
-    const result = parseTermList(text, terms, areaOptions(actions.areas, terms));
+    const result = parseTermList(text, terms, areaOptions(actions.areas, terms), trackId);
     if (!result.ok) {
       setError(result.error);
       setRows(null);
@@ -45,7 +59,10 @@ function TermImportContent({ onClose }: { onClose: () => void }) {
     if (fresh.length === 0) return;
     setBusy(true);
     try {
-      await actions.importDrafts(fresh.map((row) => row.draft));
+      await actions.importDrafts(
+        fresh.map((row) => row.draft),
+        trackId,
+      );
       onClose();
     } finally {
       setBusy(false);
@@ -76,8 +93,28 @@ function TermImportContent({ onClose }: { onClose: () => void }) {
             [{'{'}&quot;termo&quot;: &quot;MVC&quot;, &quot;area&quot;: &quot;Arquitetura&quot;{'}'}
             ]
           </code>
-          . Os termos entram como pendentes e os que já existem com o mesmo nome ficam de fora.
+          . Os termos entram como pendentes e os que já existem com o mesmo nome (na mesma trilha)
+          ficam de fora.
         </p>
+        <label className="field" htmlFor={`${id}-track`}>
+          <span className="field-label">Trilha dos termos</span>
+          <select
+            id={`${id}-track`}
+            className="input"
+            value={trackId ?? ''}
+            onChange={(e) => {
+              setTrackId(e.target.value || undefined);
+              setRows(null);
+            }}
+          >
+            <option value="">Nenhuma (termos gerais)</option>
+            {tracks.map((track) => (
+              <option key={track.id} value={track.id}>
+                {track.name}
+              </option>
+            ))}
+          </select>
+        </label>
         <label className="field" htmlFor={`${id}-text`}>
           <span className="field-label">Lista</span>
           <textarea

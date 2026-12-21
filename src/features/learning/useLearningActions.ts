@@ -17,6 +17,7 @@ import {
   reviewTaskPlan,
 } from '../../domain/review';
 import { taskStatusPatch } from '../../domain/tasks';
+import { detachTrackTerms } from '../../domain/terms';
 import type { EntityPatch, MistakeFields, Topic, Track, TrackFields } from '../../domain/types';
 
 /** Acertos das tarefas de revisão em fila, para duas mudanças seguidas não duplicarem tarefa. */
@@ -24,7 +25,7 @@ let reviewTaskQueue: Promise<unknown> = Promise.resolve();
 
 /** Ações do Aprendizado usadas pelas várias telas. */
 export function useLearningActions() {
-  const { store, topics, exercises, tasks, materials } = useData();
+  const { store, topics, exercises, tasks, materials, terms } = useData();
   const toast = useToast();
   const confirm = useConfirm();
 
@@ -62,6 +63,7 @@ export function useLearningActions() {
     const own = topics.filter((t) => t.trackId === track.id);
     const pdfs = materials.filter((m) => m.trackId === track.id);
     const ownExercises = exercises.filter((e) => e.trackId === track.id);
+    const ownTerms = terms.filter((t) => t.trackId === track.id).length;
     const parts = [
       own.length > 0 && `os ${own.length} tópicos`,
       ownExercises.length > 0 &&
@@ -72,9 +74,12 @@ export function useLearningActions() {
     const ok = await confirm({
       title: 'Excluir trilha?',
       message:
-        parts.length > 0
+        (parts.length > 0
           ? `${track.name} e ${parts.join(' e ')} dela serão excluídos. Isso não pode ser desfeito.`
-          : `${track.name}. Isso não pode ser desfeito.`,
+          : `${track.name}. Isso não pode ser desfeito.`) +
+        (ownTerms > 0
+          ? ` ${ownTerms === 1 ? 'O termo dela continua' : `Os ${ownTerms} termos dela continuam`} no glossário, como ${ownTerms === 1 ? 'geral' : 'gerais'}.`
+          : ''),
       confirmLabel: 'Excluir',
       destructive: true,
     });
@@ -82,6 +87,11 @@ export function useLearningActions() {
     for (const topic of own) await store.topics.remove(topic.id);
     for (const exercise of ownExercises) await store.exercises.remove(exercise.id);
     for (const material of pdfs) await store.materials.remove(material.id);
+    const detached = detachTrackTerms(await store.terms.list(), track, {
+      topicIds: own.map((t) => t.id),
+      exerciseIds: ownExercises.map((e) => e.id),
+    });
+    for (const { id, patch } of detached) await store.terms.update(id, patch);
     await store.tracks.remove(track.id);
     await syncReviewTasks();
     toast('Trilha excluída');

@@ -41,9 +41,13 @@ export interface DemoPlan {
     data: Omit<NewEntity<Mistake>, 'trackId' | 'topicId'>;
   }[];
   gaps: { trackKey?: string; data: Omit<NewEntity<Gap>, 'trackId' | 'topicId'> }[];
-  /** Termos do glossário; `topicKeys` e `relatedKeys` ligam a tópicos e a outros termos. */
+  /**
+   * Termos do glossário; `trackKey` põe o termo numa trilha (sem ela, geral), `topicKeys` e
+   * `relatedKeys` ligam a tópicos e a outros termos.
+   */
   terms: {
     key: string;
+    trackKey?: string;
     topicKeys?: string[];
     relatedKeys?: string[];
     data: NewEntity<Term>;
@@ -708,6 +712,7 @@ export function buildDemoPlan(today: string, now: Date): DemoPlan {
       },
       {
         key: 'forupdate',
+        trackKey: 'sql',
         topicKeys: ['select'],
         data: {
           ...newTerm('SELECT FOR UPDATE', {

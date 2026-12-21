@@ -148,8 +148,63 @@ export const byName = (a: Pick<Term, 'name'>, b: Pick<Term, 'name'>) =>
 /** Mesmo nome, sem diferença de maiúsculas e acentos. */
 export const sameTermName = (a: string, b: string) => fold(a) === fold(b);
 
-export const findTermByName = (terms: readonly Term[], name: string) =>
-  terms.find((t) => !t.deletedAt && sameTermName(t.name, name));
+/**
+ * Termo com o mesmo nome na mesma trilha (ou entre os gerais, sem trilha). O mesmo nome pode
+ * existir em trilhas diferentes: "Interface" em Java e em TypeScript são termos diferentes.
+ */
+export const findTermByName = (terms: readonly Term[], name: string, trackId?: string) =>
+  terms.find(
+    (t) => !t.deletedAt && sameTermName(t.name, name) && (t.trackId ?? undefined) === trackId,
+  );
+
+/** Valor do filtro "Trilha" para os termos gerais (sem trilha). */
+export const NO_TRACK = 'geral';
+
+/** Termos que fazem sentido num lugar da trilha: os dela e os gerais. */
+export const termsForTrack = (terms: readonly Term[], trackId: string | undefined) =>
+  terms.filter((t) => !t.deletedAt && (!t.trackId || t.trackId === trackId));
+
+/**
+ * Ao excluir uma trilha, os termos dela não somem: viram gerais. Se já existe um geral com o
+ * mesmo nome, o nome ganha a trilha entre parênteses, ex.: "Interface (Java)". Também tira as
+ * ligações com os tópicos e exercícios que vão embora junto com a trilha.
+ */
+export function detachTrackTerms(
+  terms: readonly Term[],
+  track: { id: string; name: string },
+  removed: { topicIds: readonly string[]; exerciseIds: readonly string[] },
+): { id: string; patch: Pick<Term, 'trackId' | 'name' | 'topicIds' | 'exerciseIds'> }[] {
+  const gone = new Set([...removed.topicIds, ...removed.exerciseIds]);
+  const general = terms.filter((t) => !t.deletedAt && !t.trackId).map((t) => t.name);
+  const changes: {
+    id: string;
+    patch: Pick<Term, 'trackId' | 'name' | 'topicIds' | 'exerciseIds'>;
+  }[] = [];
+  for (const term of terms) {
+    if (term.deletedAt) continue;
+    const topicIds = term.topicIds.filter((id) => !gone.has(id));
+    const exerciseIds = term.exerciseIds.filter((id) => !gone.has(id));
+    const own = term.trackId === track.id;
+    if (
+      !own &&
+      topicIds.length === term.topicIds.length &&
+      exerciseIds.length === term.exerciseIds.length
+    ) {
+      continue;
+    }
+    let name = term.name;
+    if (own) {
+      if (general.some((n) => sameTermName(n, name)))
+        name = `${term.name} (${track.name})`.slice(0, 120);
+      general.push(name);
+    }
+    changes.push({
+      id: term.id,
+      patch: { trackId: own ? undefined : term.trackId, name, topicIds, exerciseIds },
+    });
+  }
+  return changes;
+}
 
 /** "Termo (SIGLA)". */
 export const termLabel = (term: Pick<Term, 'name' | 'acronym'>) =>
@@ -160,13 +215,21 @@ export type TermSort = 'name' | 'recent';
 /** Busca por nome, sigla e textos; filtra por área e ordena. */
 export function filterTerms(
   terms: readonly Term[],
-  options: { query?: string; areas?: readonly string[]; sort?: TermSort },
+  options: {
+    query?: string;
+    areas?: readonly string[];
+    /** Ids de trilha; NO_TRACK para os gerais. */
+    tracks?: readonly string[];
+    sort?: TermSort;
+  },
 ): Term[] {
   const needle = fold(options.query ?? '');
   const areas = new Set((options.areas ?? []).map(fold));
+  const tracks = new Set(options.tracks ?? []);
   const found = terms.filter((t) => {
     if (t.deletedAt) return false;
     if (areas.size > 0 && !areas.has(fold(t.area ?? ''))) return false;
+    if (tracks.size > 0 && !tracks.has(t.trackId ?? NO_TRACK)) return false;
     if (!needle) return true;
     return fold(
       [t.name, t.acronym, t.meaning, t.purpose, t.example, t.seenAt].filter(Boolean).join(' '),
@@ -303,6 +366,8 @@ export function parseTermList(
   text: string,
   existing: readonly Term[],
   areas: readonly string[] = [],
+  /** Trilha onde os termos vão entrar (o "já existe" vale dentro dela). */
+  trackId?: string,
 ): { ok: true; rows: TermImportRow[] } | { ok: false; error: string } {
   const trimmed = text.trim();
   if (!trimmed) return { ok: false, error: 'Cole a lista de termos.' };
@@ -359,7 +424,7 @@ export function parseTermList(
       };
     }
     const key = fold(draft.name);
-    if (findTermByName(existing, draft.name)) return { line, draft, status: 'exists' };
+    if (findTermByName(existing, draft.name, trackId)) return { line, draft, status: 'exists' };
     if (seen.has(key)) return { line, draft, status: 'repeated' };
     seen.add(key);
     return { line, draft, status: 'new' };

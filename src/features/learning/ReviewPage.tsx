@@ -393,13 +393,17 @@ function TermReviewCard({
   term: Term;
   onGrade: (grade: ReviewGrade) => Promise<void>;
 }) {
+  const { tracks } = useData();
   const [shown, setShown] = useState(false);
+  const track = tracks.find((t) => t.id === term.trackId);
 
   return (
     <article className="review-card">
       <span className="lesson-kicker">
         <span className="review-kind review-kind-term">Termo</span>
-        {term.area ?? 'Sem área'} · {reviewStepLabel(term.reviewStep)}
+        {[track?.name, term.area ?? 'Sem área', reviewStepLabel(term.reviewStep)]
+          .filter(Boolean)
+          .join(' · ')}
       </span>
       <h1>{termLabel(term)}</h1>
 

@@ -19,13 +19,14 @@ import {
   hasMeaning,
   relatedTerms,
   termLabel,
+  termsForTrack,
   termState,
 } from '../../domain/terms';
 import type { EntityPatch, Term } from '../../domain/types';
 import { AutoField } from './AutoField';
 import { LinkPanel } from './LinkPanel';
 import { SourcesEditor } from './SourcesEditor';
-import { exercisePath, termPath, termsPath, topicPath } from './presentation';
+import { exercisePath, termPath, termsPath, topicPath, trackTermsPath } from './presentation';
 import { useTermActions } from './useTermActions';
 
 export function TermPage() {
@@ -49,6 +50,16 @@ function TermSheet({ term }: { term: Term }) {
   const linkedExercises = exercises.filter((e) => term.exerciseIds.includes(e.id));
   const exerciseLabel = (e: (typeof exercises)[number]) =>
     `${trackName.get(e.trackId) ?? ''} ${exerciseCode(e)} · ${e.title}`.trim();
+  const track = tracks.find((t) => t.id === term.trackId);
+  // Termo de uma trilha se liga aos da mesma trilha e aos gerais; um geral, a qualquer um.
+  const relatable = (term.trackId ? termsForTrack(terms, term.trackId) : terms).filter(
+    (t) => t.id !== term.id && !t.deletedAt,
+  );
+  const withTrack = (t: Term) => {
+    const name = t.trackId ? trackName.get(t.trackId) : undefined;
+    return name && t.trackId !== term.trackId ? `${t.name} (${name})` : t.name;
+  };
+  const back = track ? trackTermsPath(track.id) : termsPath;
 
   return (
     <>
@@ -59,7 +70,7 @@ function TermSheet({ term }: { term: Term }) {
             to: '/aprendizado',
             icon: <GraduationCap size={14} aria-hidden />,
           },
-          { label: 'Termos', to: termsPath },
+          track ? { label: `Termos de ${track.name}`, to: back } : { label: 'Termos', to: back },
           { label: term.name },
         ]}
         actions={<span className="muted hide-mobile">Salvo automaticamente</span>}
@@ -69,7 +80,8 @@ function TermSheet({ term }: { term: Term }) {
         <div className="lesson-main">
           <header className="lesson-head">
             <span className="lesson-kicker">
-              <BookA size={13} aria-hidden /> Termo{term.area && ` · ${term.area}`}
+              <BookA size={13} aria-hidden /> Termo{track && ` · ${track.name}`}
+              {term.area && ` · ${term.area}`}
             </span>
             <NameInput term={term} onSave={(name) => save({ name })} />
             <label className="term-acronym-field">
@@ -123,10 +135,7 @@ function TermSheet({ term }: { term: Term }) {
             title="Termos relacionados"
             emptyText="Nenhum termo ligado. O link vale nos dois sentidos."
             linked={related.map((t) => ({ id: t.id, label: termLabel(t), to: termPath(t.id) }))}
-            options={terms
-              .filter((t) => t.id !== term.id)
-              .sort(byName)
-              .map((t) => ({ id: t.id, label: t.name }))}
+            options={relatable.sort(byName).map((t) => ({ id: t.id, label: withTrack(t) }))}
             onLink={(id) => actions.linkRelated(term, id)}
             onUnlink={(id) => actions.unlinkRelated(term, id)}
             onCreate={(name) => actions.createRelated(term, name)}
@@ -139,8 +148,19 @@ function TermSheet({ term }: { term: Term }) {
             emptyText="Nenhum tópico ligado."
             linked={linkedTopics.map((t) => ({ id: t.id, label: t.title, to: topicPath(t.id) }))}
             options={[...topics]
-              .sort((a, b) => a.title.localeCompare(b.title, 'pt-BR'))
-              .map((t) => ({ id: t.id, label: t.title }))}
+              // Os tópicos da trilha do termo vêm primeiro.
+              .sort(
+                (a, b) =>
+                  Number(b.trackId === term.trackId) - Number(a.trackId === term.trackId) ||
+                  a.title.localeCompare(b.title, 'pt-BR'),
+              )
+              .map((t) => ({
+                id: t.id,
+                label:
+                  t.trackId === term.trackId
+                    ? t.title
+                    : `${t.title} (${trackName.get(t.trackId) ?? ''})`,
+              }))}
             onLink={(id) => actions.setLink(term.id, 'topicIds', id, true)}
             onUnlink={(id) => actions.setLink(term.id, 'topicIds', id, false)}
             placeholder="Procurar tópico"
@@ -169,6 +189,7 @@ function TermSheet({ term }: { term: Term }) {
         </div>
 
         <aside className="lesson-side">
+          <TrackCard term={term} />
           <AreaCard term={term} onSave={(area) => save({ area })} />
           <ReviewCard term={term} />
           <div className="side-card">
@@ -187,7 +208,7 @@ function TermSheet({ term }: { term: Term }) {
             type="button"
             className="btn btn-ghost btn-danger-text"
             onClick={async () => {
-              if (await actions.removeTerm(term)) navigate(termsPath);
+              if (await actions.removeTerm(term)) navigate(back);
             }}
           >
             <Trash2 size={14} aria-hidden />
@@ -209,9 +230,12 @@ function NameInput({ term, onSave }: { term: Term; onSave: (name: string) => voi
     const other = findTermByName(
       terms.filter((t) => t.id !== term.id),
       name,
+      term.trackId,
     );
     if (!name || other) {
-      if (other) toast(`Já existe um termo “${other.name}”`);
+      if (other) {
+        toast(`Já existe “${other.name}” ${term.trackId ? 'nesta trilha' : 'entre os gerais'}`);
+      }
       setDraft(term.name);
     } else if (name !== term.name) onSave(name);
   };
@@ -258,6 +282,33 @@ function AcronymInput({
         if (e.key === 'Enter') e.currentTarget.blur();
       }}
     />
+  );
+}
+
+/** Trilha: o termo pode ser de uma linguagem (ex.: "Interface" em Java) ou geral. */
+function TrackCard({ term }: { term: Term }) {
+  const { tracks } = useData();
+  const actions = useTermActions();
+  return (
+    <div className="side-card">
+      <h3>Trilha</h3>
+      <select
+        className="input"
+        aria-label="Trilha"
+        value={term.trackId ?? ''}
+        onChange={(e) => void actions.moveToTrack(term, e.target.value || undefined)}
+      >
+        <option value="">Nenhuma (termo geral)</option>
+        {tracks.map((track) => (
+          <option key={track.id} value={track.id}>
+            {track.name}
+          </option>
+        ))}
+      </select>
+      <p className="side-hint">
+        Com trilha, aparece na aba Termos dela. Geral serve para qualquer linguagem.
+      </p>
+    </div>
   );
 }
 

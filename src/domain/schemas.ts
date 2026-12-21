@@ -295,6 +295,8 @@ const idListSchema = z.array(z.string().min(1).max(100)).max(MAX_TERM_LINKS);
  */
 export const termFieldsSchema = z.object({
   name: z.string().trim().min(1, 'Dê um nome para o termo').max(120),
+  /** Trilha da linguagem (ex.: "Interface" em Java). Sem trilha: termo geral. */
+  trackId: z.string().min(1).optional(),
   acronym: optionalText(40),
   area: optionalText(40),
   /** O que é, com as suas palavras. */

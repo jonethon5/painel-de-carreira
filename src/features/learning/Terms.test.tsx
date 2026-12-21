@@ -15,6 +15,7 @@ import { ExercisePage } from './ExercisePage';
 import { ReviewPage } from './ReviewPage';
 import { TermPage } from './TermPage';
 import { TermsPage } from './TermsPage';
+import { TrackPage } from './TrackPage';
 
 vi.mock('../../components/Topbar', () => ({
   Topbar: ({ actions }: { actions?: ReactNode }) => <div>{actions}</div>,
@@ -34,6 +35,7 @@ function renderAt(store: DexieDataStore, path: string) {
               <Route path="/aprendizado/termos" element={<TermsPage />} />
               <Route path="/aprendizado/termos/:termId" element={<TermPage />} />
               <Route path="/aprendizado/exercicio/:exerciseId" element={<ExercisePage />} />
+              <Route path="/aprendizado/trilha/:trackId" element={<TrackPage />} />
             </Routes>
           </MemoryRouter>
         </ConfirmProvider>
@@ -173,6 +175,67 @@ describe('Glossário de termos', () => {
     );
     expect(await screen.findByRole('link', { name: 'Array' })).toBeInTheDocument();
     const [term] = await store.terms.list();
-    expect(term).toMatchObject({ name: 'Array', exerciseIds: [exercise.id] });
+    // Criado ali, o termo entra na trilha do exercício.
+    expect(term).toMatchObject({ name: 'Array', exerciseIds: [exercise.id], trackId: track.id });
+  }, 20_000);
+});
+
+describe('Termos dentro da trilha', () => {
+  it('a aba Termos mostra só os da trilha, e o termo criado ali entra nela', async () => {
+    const user = userEvent.setup();
+    const store = newStore();
+    const java = await store.tracks.create({ name: 'Java', color: 'orange', order: 0 });
+    const ts = await store.tracks.create({ name: 'TypeScript', color: 'blue', order: 1 });
+    await store.terms.create(newTerm('Interface', { trackId: java.id, meaning: 'Contrato' }));
+    await store.terms.create(newTerm('Interface', { trackId: ts.id, meaning: 'Formato' }));
+    await store.terms.create(newTerm('Idempotência'));
+    renderAt(store, `/aprendizado/trilha/${java.id}?aba=termos`);
+
+    expect(await screen.findByRole('tab', { name: /Termos/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(await screen.findByRole('button', { name: 'Abrir Interface' })).toBeInTheDocument();
+    expect(screen.getByText('Contrato')).toBeInTheDocument();
+    expect(screen.queryByText('Formato')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Abrir Idempotência' })).not.toBeInTheDocument();
+
+    await user.type(
+      screen.getByPlaceholderText('Novo termo de Java: digite o nome e aperte Enter'),
+      'Stream{Enter}',
+    );
+    expect(await screen.findByRole('button', { name: 'Liberar agora' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Trilha')).toHaveValue(java.id);
+    const stream = (await store.terms.list()).find((t) => t.name === 'Stream');
+    expect(stream?.trackId).toBe(java.id);
+
+    // Pode virar termo geral.
+    await user.selectOptions(screen.getByLabelText('Trilha'), '');
+    await vi.waitFor(async () => {
+      expect((await store.terms.get(stream?.id ?? ''))?.trackId).toBeUndefined();
+    });
+  }, 20_000);
+
+  it('na trilha, o mesmo nome de outra trilha não conta como repetido', async () => {
+    const user = userEvent.setup();
+    const store = newStore();
+    const java = await store.tracks.create({ name: 'Java', color: 'orange', order: 0 });
+    const ts = await store.tracks.create({ name: 'TypeScript', color: 'blue', order: 1 });
+    await store.terms.create(newTerm('Interface', { trackId: ts.id }));
+    renderAt(store, `/aprendizado/trilha/${java.id}?aba=termos`);
+
+    await user.type(
+      await screen.findByPlaceholderText('Novo termo de Java: digite o nome e aperte Enter'),
+      'interface{Enter}',
+    );
+    expect(await screen.findByRole('button', { name: 'Liberar agora' })).toBeInTheDocument();
+    const named = (await store.terms.list()).filter((t) => t.name.toLowerCase() === 'interface');
+    expect(named.map((t) => t.trackId).sort()).toEqual([java.id, ts.id].sort());
+
+    // Mover para TypeScript, onde já existe, é recusado.
+    await user.selectOptions(screen.getByLabelText('Trilha'), ts.id);
+    expect(await screen.findByText('Já existe “Interface” nessa trilha')).toBeInTheDocument();
+    const mine = (await store.terms.list()).find((t) => t.name === 'interface');
+    expect(mine?.trackId).toBe(java.id);
   }, 20_000);
 });
