@@ -15,10 +15,11 @@ import { useToday } from '../../app/useNow';
 import { DatePick } from '../../components/DatePick';
 import { StatusIcon } from '../../components/StatusIcon';
 import { Topbar } from '../../components/Topbar';
-import { formatDayMonth } from '../../domain/dates';
+import { formatDayMonth, toLocalDate } from '../../domain/dates';
 import {
   LINK_KIND_LABELS,
   LINK_KINDS,
+  REVIEW_GRADE_LABELS,
   TASK_STATUS_LABELS,
   TOPIC_STATUS_LABELS,
   TOPIC_STATUSES,
@@ -364,6 +365,9 @@ function TopicLesson({ topic, track }: { topic: Topic; track: Track | undefined 
 
           <div className="side-card">
             <h3>Revisões</h3>
+            {topic.status === 'mastered' && (
+              <p className="side-hint">Dominado: fica fora da fila de revisões.</p>
+            )}
             <div className="side-row">
               <span>Próxima</span>
               <DatePick
@@ -385,6 +389,19 @@ function TopicLesson({ topic, track }: { topic: Topic; track: Track | undefined 
                   ))}
                 </span>
                 <p className="side-hint">{reviewStepLabel(topic.reviewStep)}</p>
+                {(topic.reviewLog?.length ?? 0) > 0 && (
+                  <ul className="review-history" aria-label="Últimas revisões">
+                    {(topic.reviewLog ?? [])
+                      .slice(-5)
+                      .reverse()
+                      .map((entry) => (
+                        <li key={entry.at}>
+                          {formatDayMonth(toLocalDate(new Date(entry.at)))}:{' '}
+                          {REVIEW_GRADE_LABELS[entry.grade]}
+                        </li>
+                      ))}
+                  </ul>
+                )}
                 <button
                   type="button"
                   className="btn"
@@ -396,8 +413,8 @@ function TopicLesson({ topic, track }: { topic: Topic; track: Track | undefined 
               </>
             ) : (
               <p className="side-hint">
-                Começam sozinhas quando você escrever a explicação ({REVIEW_STEPS.join(', ')} dias
-                depois), ou agende acima.
+                Começam sozinhas quando você escrever a explicação, ou marque num exercício
+                (&quot;Revisar os tópicos em&quot;) ou acima.
               </p>
             )}
           </div>

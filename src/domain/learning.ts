@@ -1,11 +1,9 @@
 import { addDaysToLocalDate } from './dates';
 import { topicExercises } from './exercises';
 import type { TopicStatus } from './enums';
+import { inReview, stepDays } from './review';
 import { REVIEW_STEPS } from './schemas';
 import type { EntityPatch, Exercise, NewEntity, Task, Topic, Track } from './types';
-
-/** Depois da última etapa, o tópico volta de tempos em tempos (manutenção). */
-export const MAINTENANCE_DAYS = 60;
 
 /**
  * Linguagem que você já sabe, para comparar. Opcional: numa tecnologia nova
@@ -124,7 +122,8 @@ export function topicEditPatch(
       (Array.isArray(value) && value.length > 0),
   );
   if (merged.status === 'not_started' && wroteSomething) patch.status = 'studying';
-  if (!merged.reviewDue && merged.explanation?.trim()) {
+  // Tópico Dominado não precisa de revisão.
+  if (!merged.reviewDue && merged.explanation?.trim() && merged.status !== 'mastered') {
     patch.reviewStep = 0;
     patch.reviewDue = addDaysToLocalDate(today, REVIEW_STEPS[0]);
   }
@@ -135,45 +134,20 @@ export function topicEditPatch(
   return patch;
 }
 
-/**
- * Resultado de uma revisão. Lembrou: avança uma etapa (1 → 3 → 7 → 21 dias, depois
- * manutenção). Não lembrou: volta ao início e, se estava Dominado, volta para Praticando.
- */
-export function reviewOutcome(
-  topic: Topic,
-  remembered: boolean,
-  today: string,
-  now: Date,
-): EntityPatch<Topic> {
-  const lastReviewedAt = now.toISOString();
-  if (!remembered) {
-    return {
-      reviewStep: 0,
-      reviewDue: addDaysToLocalDate(today, REVIEW_STEPS[0]),
-      lastReviewedAt,
-      ...(topic.status === 'mastered' ? { status: 'practicing', masteredAt: undefined } : {}),
-    };
-  }
-  const step = Math.min(topic.reviewStep + 1, REVIEW_STEPS.length);
-  return {
-    reviewStep: step,
-    reviewDue: addDaysToLocalDate(today, REVIEW_STEPS[step] ?? MAINTENANCE_DAYS),
-    lastReviewedAt,
-  };
-}
-
-/** Rótulo da etapa atual da revisão, ex.: "Etapa 2 de 4 (3 dias)". */
+/** Rótulo da etapa atual da revisão, ex.: "Etapa 2 de 6 (3 dias)". */
 export function reviewStepLabel(step: number): string {
-  const days = REVIEW_STEPS[step];
-  return days === undefined
-    ? `Manutenção (a cada ${MAINTENANCE_DAYS} dias)`
-    : `Etapa ${step + 1} de ${REVIEW_STEPS.length} (${days} ${days === 1 ? 'dia' : 'dias'})`;
+  const position = Math.min(Math.max(0, step), REVIEW_STEPS.length - 1);
+  const days = stepDays(position);
+  return `Etapa ${position + 1} de ${REVIEW_STEPS.length} (${days} ${days === 1 ? 'dia' : 'dias'})`;
 }
 
-/** Tópicos com revisão vencida ou para hoje, os mais atrasados primeiro. */
+/**
+ * Tópicos com revisão vencida ou para hoje, os mais atrasados primeiro. Cada tópico entra
+ * uma vez; os Dominados ficam fora.
+ */
 export function dueTopics(topics: Topic[], today: string): Topic[] {
   return topics
-    .filter((t) => t.reviewDue !== undefined && t.reviewDue <= today)
+    .filter((t) => inReview(t) && t.reviewDue !== undefined && t.reviewDue <= today)
     .sort((a, b) => (a.reviewDue ?? '').localeCompare(b.reviewDue ?? '') || a.order - b.order);
 }
 
@@ -202,6 +176,9 @@ export function trackProgress(topics: Topic[], today: string): TrackProgress {
   };
 }
 
+/** Posição em REVIEW_STEPS a partir da qual o ciclo de revisões conta como feito (45 dias). */
+const REVIEW_DONE_STEP = REVIEW_STEPS.indexOf(45);
+
 export type CycleStepKey = 'guess' | 'exercise' | 'explanation' | 'review';
 
 export interface CycleStep {
@@ -220,7 +197,8 @@ export function cycleSteps(topic: Topic, exercises: readonly Exercise[] = []): C
       label: 'Explicação',
       done: Boolean(topic.explanation?.trim()) && topic.explainedAlone,
     },
-    { key: 'review', label: 'Revisões', done: topic.reviewStep >= REVIEW_STEPS.length },
+    // Feito ao passar da revisão de 21 dias.
+    { key: 'review', label: 'Revisões', done: topic.reviewStep >= REVIEW_DONE_STEP },
   ];
 }
 
@@ -384,7 +362,7 @@ export function materialPrompt(track: Track | undefined, topic: Pick<Topic, 'tit
 /** A tarefa de estudo do tópico que ainda não foi feita (a de data mais próxima). */
 export function openStudyTask(topic: Pick<Topic, 'id'>, tasks: Task[]): Task | undefined {
   return tasks
-    .filter((t) => t.topicId === topic.id && t.status !== 'done')
+    .filter((t) => t.topicId === topic.id && t.status !== 'done' && t.category !== 'review')
     .sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'))[0];
 }
 
@@ -406,11 +384,13 @@ export function studyAgenda(topics: Topic[], tasks: Task[], today: string, days 
   const items: AgendaItem[] = [];
   for (const task of tasks) {
     const topic = task.topicId ? byId.get(task.topicId) : undefined;
+    // As tarefas de revisão já aparecem como a revisão do tópico.
+    if (task.category === 'review') continue;
     if (!topic || task.status === 'done' || !task.dueDate || task.dueDate > limit) continue;
     items.push({ date: task.dueDate, kind: 'study', topic, taskId: task.id });
   }
   for (const topic of topics) {
-    if (topic.reviewDue && topic.reviewDue <= limit) {
+    if (inReview(topic) && topic.reviewDue && topic.reviewDue <= limit) {
       items.push({ date: topic.reviewDue, kind: 'review', topic });
     }
   }
@@ -432,7 +412,7 @@ export function reviewForecast(topics: Topic[], today: string, days = 30): Revie
   const counts = new Map<string, number>();
   let overdue = 0;
   for (const topic of topics) {
-    if (!topic.reviewDue) continue;
+    if (!inReview(topic) || !topic.reviewDue) continue;
     if (topic.reviewDue < today) overdue += 1;
     else counts.set(topic.reviewDue, (counts.get(topic.reviewDue) ?? 0) + 1);
   }

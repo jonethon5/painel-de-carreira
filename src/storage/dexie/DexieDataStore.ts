@@ -10,6 +10,7 @@ import {
 import { base64ToBytes, bytesToBase64 } from '../../domain/base64';
 import { migrateBackupExercises } from '../../domain/exerciseMigration';
 import { mergeById } from '../../domain/merge';
+import { withReviewTasks } from '../../domain/review';
 import {
   applicationSchema,
   assessmentSchema,
@@ -240,6 +241,8 @@ export class DexieDataStore implements DataStore {
   readonly assessments: DexieEntityRepository<Assessment>;
   readonly materials: DexieFileRepository<Material>;
   readonly settings: DexieSettingsRepository;
+  private readonly now: () => Date;
+  private readonly newId: () => string;
 
   constructor(
     private readonly db: CareerDatabase = new CareerDatabase(),
@@ -247,6 +250,8 @@ export class DexieDataStore implements DataStore {
   ) {
     const now = options.now ?? (() => new Date());
     const newId = options.newId ?? (() => crypto.randomUUID());
+    this.now = now;
+    this.newId = newId;
     this.applications = new DexieEntityRepository(db.applications, applicationSchema, now, newId);
     this.tasks = new DexieEntityRepository(db.tasks, taskSchema, now, newId);
     this.resumes = new DexieFileRepository(db.resumes, db.resumeFiles, resumeSchema, now, newId);
@@ -331,6 +336,8 @@ export class DexieDataStore implements DataStore {
     const tables = [...this.entityTables, db.settings, db.resumeFiles, db.materialFiles];
     await db.transaction('rw', tables, async () => {
       const next = planImport(await this.snapshot(), data, mode);
+      // Tópicos com revisão marcada ganham a tarefa "Revisar: <tópico>" (backups antigos não têm).
+      next.tasks = withReviewTasks(next, this.now(), this.newId);
       await db.applications.clear();
       await db.applications.bulkPut(
         next.applications.map((a) => compact(applicationSchema.parse(a))),

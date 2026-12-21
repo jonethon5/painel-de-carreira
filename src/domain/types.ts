@@ -26,6 +26,7 @@ import type {
   pinSchema,
   resumeFileBackupSchema,
   resumeSchema,
+  reviewLogEntrySchema,
   reviewQuestionSchema,
   settingsSchema,
   statusChangeSchema,
@@ -64,6 +65,7 @@ export type TopicExercise = z.infer<typeof topicExerciseSchema>;
 export type Exercise = z.infer<typeof exerciseSchema>;
 export type ExerciseFields = z.infer<typeof exerciseFieldsSchema>;
 export type ReviewQuestion = z.infer<typeof reviewQuestionSchema>;
+export type ReviewLogEntry = z.infer<typeof reviewLogEntrySchema>;
 export type Mistake = z.infer<typeof mistakeSchema>;
 export type MistakeFields = z.infer<typeof mistakeFieldsSchema>;
 export type Gap = z.infer<typeof gapSchema>;

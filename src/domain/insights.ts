@@ -176,7 +176,7 @@ export function studyRecommendations(
     if (topic.lastReviewedAt && topic.reviewStep === 0) {
       add(topic, 'não conseguiu explicar na última revisão', 60);
     }
-    if (topic.reviewDue && topic.reviewDue < today) {
+    if (topic.status !== 'mastered' && topic.reviewDue && topic.reviewDue < today) {
       const late = daysBetween(topic.reviewDue, today);
       add(topic, `revisão atrasada há ${days(late)}`, 40 + late);
     }

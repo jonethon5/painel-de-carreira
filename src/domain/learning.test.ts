@@ -14,7 +14,6 @@ import {
   nextOrder,
   openStudyTask,
   reviewForecast,
-  reviewOutcome,
   solutionCheckPrompt,
   solvedAnyAlone,
   studyAgenda,
@@ -92,31 +91,13 @@ describe('aprendizado: edição do tópico', () => {
 });
 
 describe('aprendizado: revisão espaçada', () => {
-  it('lembrou: 1 → 3 → 7 → 21 dias, depois manutenção', () => {
-    let topic = makeTopic({ reviewStep: 0, reviewDue: today });
-    const dues: string[] = [];
-    for (let i = 0; i < 5; i += 1) {
-      const patch = reviewOutcome(topic, true, today, now);
-      dues.push(patch.reviewDue ?? '');
-      topic = { ...topic, ...patch };
-    }
-    expect(dues).toEqual(['2026-12-22', '2026-12-26', '2027-01-09', '2027-02-17', '2027-02-17']);
-    expect(topic.reviewStep).toBe(4);
-  });
-
-  it('não lembrou: volta para amanhã e sai do Dominado', () => {
-    const topic = makeTopic({ ...ready, status: 'mastered', reviewStep: 3, reviewDue: today });
-    const patch = reviewOutcome(topic, false, today, now);
-    expect(patch).toMatchObject({ reviewStep: 0, reviewDue: '2026-12-20', status: 'practicing' });
-    expect(patch.lastReviewedAt).toBe(now.toISOString());
-  });
-
   it('lista as revisões vencidas, as mais atrasadas primeiro', () => {
     const topics = [
       makeTopic({ title: 'hoje', reviewDue: today }),
       makeTopic({ title: 'futuro', reviewDue: '2026-12-30' }),
       makeTopic({ title: 'atrasado', reviewDue: '2026-12-10' }),
       makeTopic({ title: 'sem revisão' }),
+      makeTopic({ title: 'dominado', status: 'mastered', reviewDue: today }),
     ];
     expect(dueTopics(topics, today).map((t) => t.title)).toEqual(['atrasado', 'hoje']);
   });

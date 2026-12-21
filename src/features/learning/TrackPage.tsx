@@ -416,7 +416,7 @@ function TopicRow({ topic, track, index, count, today, dragDisabled = false }: T
         />
       </span>
       <span className="hide-mobile topic-review">
-        {topic.reviewDue ? (
+        {topic.reviewDue && topic.status !== 'mastered' ? (
           <span className={`chip ${overdue ? 'chip-danger' : dueNow ? 'chip-warning' : ''}`}>
             {overdue ? 'Atrasada' : dueNow ? 'Hoje' : formatRelativeDay(topic.reviewDue, today)}
           </span>

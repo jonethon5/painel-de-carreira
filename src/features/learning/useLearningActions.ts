@@ -1,23 +1,51 @@
 import { useConfirm, useData, useToast } from '../../app/contexts';
 import { copyToClipboard } from '../../components/clipboard';
-import { formatDayMonth, toLocalDate } from '../../domain/dates';
-import type { TopicStatus } from '../../domain/enums';
+import { addDaysToLocalDate, formatDayMonth, toLocalDate } from '../../domain/dates';
+import type { ReviewGrade, TopicStatus } from '../../domain/enums';
 import { withoutTopic } from '../../domain/exercises';
 import {
   newTopic,
   nextOrder,
   openStudyTask,
-  reviewOutcome,
   topicEditPatch,
   topicStatusPatch,
 } from '../../domain/learning';
+import {
+  firstReviewPatch,
+  isTopicReviewTask,
+  reviewOutcome,
+  reviewTaskPlan,
+} from '../../domain/review';
+import { taskStatusPatch } from '../../domain/tasks';
 import type { EntityPatch, MistakeFields, Topic, Track, TrackFields } from '../../domain/types';
+
+/** Acertos das tarefas de revisão em fila, para duas mudanças seguidas não duplicarem tarefa. */
+let reviewTaskQueue: Promise<unknown> = Promise.resolve();
 
 /** Ações do Aprendizado usadas pelas várias telas. */
 export function useLearningActions() {
   const { store, topics, exercises, tasks, materials } = useData();
   const toast = useToast();
   const confirm = useConfirm();
+
+  /**
+   * Deixa Tarefas de acordo com as revisões: uma tarefa "Revisar: <tópico>" aberta, na data
+   * da revisão, para cada tópico na fila; nenhuma para Dominado, sem revisão ou excluído.
+   */
+  const syncReviewTasks = () => {
+    const run = reviewTaskQueue.then(async () => {
+      const plan = reviewTaskPlan(
+        await store.topics.list(),
+        await store.tasks.list(),
+        await store.tracks.list(),
+      );
+      for (const id of plan.remove) await store.tasks.remove(id);
+      for (const { id, patch } of plan.update) await store.tasks.update(id, patch);
+      for (const task of plan.create) await store.tasks.create(task);
+    });
+    reviewTaskQueue = run.catch(() => undefined);
+    return run;
+  };
 
   const createTrack = async (fields: TrackFields, order: number) => {
     const track = await store.tracks.create({ ...fields, order });
@@ -55,6 +83,7 @@ export function useLearningActions() {
     for (const exercise of ownExercises) await store.exercises.remove(exercise.id);
     for (const material of pdfs) await store.materials.remove(material.id);
     await store.tracks.remove(track.id);
+    await syncReviewTasks();
     toast('Trilha excluída');
     return true;
   };
@@ -68,6 +97,9 @@ export function useLearningActions() {
   const updateTopic = async (topic: Topic, changes: EntityPatch<Topic>) => {
     const patch = topicEditPatch(topic, changes, toLocalDate(new Date()), exercises);
     const saved = await store.topics.update(topic.id, patch);
+    if (saved.reviewDue !== topic.reviewDue || saved.status !== topic.status) {
+      await syncReviewTasks();
+    }
     if (topic.status === 'mastered' && saved.status !== 'mastered') {
       toast('Voltou para Praticando: a regra do Dominado deixou de valer');
     } else if (!topic.reviewDue && saved.reviewDue) {
@@ -83,6 +115,7 @@ export function useLearningActions() {
       return;
     }
     await store.topics.update(topic.id, patch);
+    await syncReviewTasks();
   };
 
   const moveTopic = async (topic: Topic, direction: -1 | 1) => {
@@ -116,13 +149,57 @@ export function useLearningActions() {
       });
     }
     await store.topics.remove(topic.id);
+    await syncReviewTasks();
     toast('Tópico excluído');
     return true;
   };
 
-  const review = async (topic: Topic, remembered: boolean) => {
+  /** Dá a nota da revisão: conclui a tarefa de hoje e cria a próxima na nova data. */
+  const review = async (topic: Topic, grade: ReviewGrade) => {
     const now = new Date();
-    await store.topics.update(topic.id, reviewOutcome(topic, remembered, toLocalDate(now), now));
+    const open = (await store.tasks.list()).filter(
+      (t) => isTopicReviewTask(t) && t.topicId === topic.id && t.status !== 'done',
+    );
+    for (const task of open) await store.tasks.update(task.id, taskStatusPatch(task, 'done', now));
+    const current = (await store.topics.get(topic.id)) ?? topic;
+    const saved = await store.topics.update(
+      topic.id,
+      reviewOutcome(current, grade, toLocalDate(now), now),
+    );
+    await syncReviewTasks();
+    return saved;
+  };
+
+  /**
+   * "Revisar os tópicos em N dias" (no exercício): marca a primeira revisão de cada tópico.
+   * Se um tópico já tem revisão antes, fica a mais próxima; Dominado fica de fora.
+   */
+  const scheduleTopicsReview = async (topicIds: readonly string[], days: number) => {
+    const date = addDaysToLocalDate(toLocalDate(new Date()), days);
+    let changed = 0;
+    let kept = 0;
+    let mastered = 0;
+    for (const id of topicIds) {
+      const topic = await store.topics.get(id);
+      if (!topic) continue;
+      if (topic.status === 'mastered') {
+        mastered += 1;
+        continue;
+      }
+      const patch = firstReviewPatch(topic, date);
+      if (patch) {
+        await store.topics.update(id, patch);
+        changed += 1;
+      } else kept += 1;
+    }
+    await syncReviewTasks();
+    const parts = [
+      changed > 0 &&
+        `${changed === 1 ? 'Revisão marcada' : `${changed} revisões marcadas`} para ${formatDayMonth(date)}`,
+      kept > 0 && `${kept === 1 ? '1 tópico já tinha' : `${kept} tópicos já tinham`} uma antes`,
+      mastered > 0 && `${mastered === 1 ? '1 Dominado' : `${mastered} Dominados`} sem revisão`,
+    ].filter(Boolean);
+    toast(parts.join(' · ') || 'Nenhum tópico para revisar');
   };
 
   /**
@@ -160,6 +237,7 @@ export function useLearningActions() {
       reviewDue: date,
       reviewStep: date ? topic.reviewStep : 0,
     });
+    await syncReviewTasks();
     toast(date ? `Revisão marcada para ${formatDayMonth(date)}` : 'Revisões pausadas');
   };
 
@@ -208,6 +286,8 @@ export function useLearningActions() {
     moveTopic,
     removeTopic,
     review,
+    scheduleTopicsReview,
+    syncReviewTasks,
     planStudy,
     setReviewDate,
     reorderTopics,

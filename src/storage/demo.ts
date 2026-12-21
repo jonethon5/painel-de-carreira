@@ -1,4 +1,5 @@
 import type { DemoPlan } from '../domain/demo';
+import { reviewTaskPlan } from '../domain/review';
 import type { DataStore } from './types';
 
 /** Grava os dados de demonstração, ligando trilhas, tópicos e tarefas pelos ids gerados. */
@@ -36,6 +37,13 @@ export async function loadDemoData(store: DataStore, plan: DemoPlan): Promise<vo
   for (const { trackKey, data } of plan.gaps) {
     await store.gaps.create({ ...data, trackId: idOf(trackIds, trackKey) });
   }
+  // Tópicos de exemplo com revisão marcada ganham a tarefa "Revisar:".
+  const reviews = reviewTaskPlan(
+    await store.topics.list(),
+    await store.tasks.list(),
+    await store.tracks.list(),
+  );
+  for (const task of reviews.create) await store.tasks.create(task);
   const disciplineIds = new Map<string, string>();
   for (const { key, data } of plan.disciplines) {
     disciplineIds.set(key, (await store.disciplines.create(data)).id);

@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie';
 import { withProcessLists } from '../../domain/applications';
 import { migrateTopicExercises } from '../../domain/exerciseMigration';
+import { withReviewTasks } from '../../domain/review';
 import type {
   Application,
   Assessment,
@@ -84,6 +85,23 @@ export class CareerDatabase extends Dexie {
         const { created, topics: changed } = migrateTopicExercises(topics, existing);
         await tx.table('exercises').bulkAdd(created);
         await tx.table('topics').bulkPut(changed);
+      });
+    // Revisão estilo Anki: cada tópico com revisão marcada ganha a tarefa "Revisar: <tópico>".
+    this.version(8)
+      .stores({})
+      .upgrade(async (tx) => {
+        const tasks = (await tx.table('tasks').toArray()) as Task[];
+        const next = withReviewTasks(
+          {
+            topics: (await tx.table('topics').toArray()) as Topic[],
+            tasks,
+            tracks: (await tx.table('tracks').toArray()) as Track[],
+          },
+          new Date(),
+          () => crypto.randomUUID(),
+        );
+        const before = new Set(tasks);
+        await tx.table('tasks').bulkPut(next.filter((task) => !before.has(task)));
       });
   }
 }

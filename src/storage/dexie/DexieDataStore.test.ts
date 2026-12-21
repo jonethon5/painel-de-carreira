@@ -514,3 +514,88 @@ describe('backup antigo (exercícios dentro dos tópicos)', () => {
     },
   );
 });
+
+describe('migração do banco para a versão 8 (revisão estilo Anki)', () => {
+  it('tópico com revisão marcada ganha a tarefa "Revisar:", sem tocar no resto', async () => {
+    const name = `test-v7-${Math.random()}`;
+    const old = new Dexie(name);
+    old.version(7).stores({ ...V6_STORES, exercises: 'id, trackId, updatedAt' });
+    await old.open();
+    await old.table('tracks').put({
+      id: 'java',
+      createdAt: stamp,
+      updatedAt: stamp,
+      name: 'Java',
+      color: 'orange',
+      order: 0,
+    });
+    await old
+      .table('topics')
+      .bulkPut([
+        oldTopic('t1', 0, { reviewDue: '2026-12-21', explanation: 'x' }),
+        oldTopic('t2', 1, { status: 'mastered', reviewDue: '2026-12-21' }),
+        oldTopic('t3', 2),
+      ]);
+    const later = {
+      id: 'later',
+      createdAt: stamp,
+      updatedAt: stamp,
+      title: 'Revisar: anotação',
+      category: 'review',
+      status: 'done',
+      dueDate: '2026-12-22',
+      tags: [],
+      recurrence: 'none',
+      reviewOf: 'x',
+    };
+    await old.table('tasks').put(later);
+    await old.table('exercises').put({
+      id: 'e1',
+      createdAt: stamp,
+      updatedAt: stamp,
+      trackId: 'java',
+      number: 1,
+      title: 'Soma',
+      topicIds: ['t1'],
+    });
+    old.close();
+
+    const store = new DexieDataStore(new CareerDatabase(name));
+    const tasks = await store.tasks.list();
+    expect(tasks).toHaveLength(2);
+    expect(tasks.find((t) => t.id === 'later')).toEqual(later);
+    expect(tasks.find((t) => t.topicId === 't1')).toMatchObject({
+      title: 'Revisar: Tópico t1',
+      category: 'review',
+      status: 'todo',
+      dueDate: '2026-12-21',
+      tags: ['Java'],
+      recurrence: 'none',
+    });
+    expect(await store.exercises.list()).toHaveLength(1);
+    expect((await store.topics.list()).map((t) => t.reviewDue)).toEqual([
+      '2026-12-21',
+      '2026-12-21',
+      undefined,
+    ]);
+
+    // Abrir de novo não duplica.
+    const again = new DexieDataStore(new CareerDatabase(name));
+    expect(await again.tasks.list()).toHaveLength(2);
+  });
+
+  it('backup antigo com revisão marcada ganha a tarefa ao importar, uma vez só', async () => {
+    const source = createStore();
+    const track = await source.tracks.create({ name: 'Java', color: 'orange', order: 0 });
+    await source.topics.create({ ...newTopic(track.id, 'if/else', 0), reviewDue: '2026-12-21' });
+    const backup = await source.exportBackup(clock);
+    const parsed = parseBackup(JSON.stringify(backup));
+    if (!parsed.ok) throw new Error(parsed.error);
+    const target = createStore();
+    await target.importBackup(parsed.data, 'replace');
+    await target.importBackup(parsed.data, 'merge');
+    const tasks = await target.tasks.list();
+    expect(tasks).toHaveLength(1);
+    expect(tasks[0]).toMatchObject({ title: 'Revisar: if/else', dueDate: '2026-12-21' });
+  });
+});

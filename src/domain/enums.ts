@@ -226,6 +226,17 @@ export const EXERCISE_DIFFICULTY_LABELS: Record<ExerciseDifficulty, string> = {
   hard: 'Difícil',
 };
 
+/** Nota de uma revisão, como no Anki. */
+export const REVIEW_GRADES = ['again', 'hard', 'good', 'easy'] as const;
+export type ReviewGrade = (typeof REVIEW_GRADES)[number];
+
+export const REVIEW_GRADE_LABELS: Record<ReviewGrade, string> = {
+  again: 'Errei',
+  hard: 'Difícil',
+  good: 'Bom',
+  easy: 'Fácil',
+};
+
 /** Como o exercício foi resolvido. */
 export const SOLVED_BY = ['alone', 'help'] as const;
 export type SolvedBy = (typeof SOLVED_BY)[number];

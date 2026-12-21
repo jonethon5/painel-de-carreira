@@ -16,6 +16,7 @@ import {
   MODALITIES,
   PHASE_STATUSES,
   RECURRENCES,
+  REVIEW_GRADES,
   SOLVED_BY,
   TASK_CATEGORIES,
   TASK_STATUSES,
@@ -206,7 +207,19 @@ export const topicExerciseSchema = z.object({
 });
 
 /** Etapas da revisão espaçada: dias até a próxima revisão. */
-export const REVIEW_STEPS = [1, 3, 7, 21] as const;
+export const REVIEW_STEPS = [1, 3, 7, 21, 45, 90] as const;
+
+/** Quantas revisões o histórico do tópico guarda (as mais antigas saem). */
+export const MAX_REVIEW_LOG = 500;
+
+/** Uma revisão feita: quando, a nota e para quando ficou a próxima. */
+export const reviewLogEntrySchema = z.object({
+  at: instantSchema,
+  grade: z.enum(REVIEW_GRADES),
+  /** Dias até a próxima revisão. */
+  days: z.number().int().min(1).max(3650),
+  due: localDateSchema,
+});
 
 /** Um tópico de estudo, preenchido no ciclo: palpite → exercício → explicação → revisões. */
 export const topicSchema = baseEntitySchema.extend({
@@ -238,6 +251,8 @@ export const topicSchema = baseEntitySchema.extend({
   reviewStep: z.number().int().min(0).max(REVIEW_STEPS.length),
   reviewDue: localDateSchema.optional(),
   lastReviewedAt: instantSchema.optional(),
+  /** Histórico das revisões (data e nota). Registros antigos não têm. */
+  reviewLog: z.array(reviewLogEntrySchema).max(MAX_REVIEW_LOG).optional(),
   masteredAt: instantSchema.optional(),
 });
 

@@ -1,4 +1,4 @@
-import { Plus, X } from 'lucide-react';
+import { CalendarClock, Plus, X } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useData } from '../../app/contexts';
@@ -7,6 +7,10 @@ import { MAX_EXERCISE_TOPICS } from '../../domain/schemas';
 import type { Exercise } from '../../domain/types';
 import { topicPath } from './presentation';
 import { useExerciseActions } from './useExerciseActions';
+import { useLearningActions } from './useLearningActions';
+
+/** Prazos oferecidos para a primeira revisão dos tópicos do exercício. */
+const REVIEW_IN_DAYS = [1, 3, 7] as const;
 
 /**
  * "Tópicos usados" do exercício: links para os tópicos, marcar os que já existem na trilha
@@ -15,6 +19,7 @@ import { useExerciseActions } from './useExerciseActions';
 export function ExerciseTopics({ exercise }: { exercise: Exercise }) {
   const { topics } = useData();
   const actions = useExerciseActions();
+  const { scheduleTopicsReview } = useLearningActions();
   const id = useId();
   const [name, setName] = useState('');
   const own = topics
@@ -43,6 +48,23 @@ export function ExerciseTopics({ exercise }: { exercise: Exercise }) {
     <section className="exercise-panel exercise-topics" aria-labelledby={`${id}-title`}>
       <div className="exercise-panel-head">
         <h2 id={`${id}-title`}>Tópicos usados</h2>
+        {linked.length > 0 && (
+          <div className="exercise-review-schedule" role="group" aria-label="Revisar os tópicos em">
+            <CalendarClock size={14} aria-hidden />
+            <span>Revisar os tópicos em:</span>
+            <div className="toggle">
+              {REVIEW_IN_DAYS.map((days) => (
+                <button
+                  key={days}
+                  type="button"
+                  onClick={() => void scheduleTopicsReview(exercise.topicIds, days)}
+                >
+                  {days === 1 ? '1 dia' : `${days} dias`}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       {linked.length === 0 ? (

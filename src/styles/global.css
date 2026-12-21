@@ -6509,6 +6509,7 @@ dialog.palette::backdrop {
 
 .exercise-panel-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -8121,4 +8122,106 @@ dialog.panel.panel-wide {
   margin: 0;
   padding: 12px 4px;
   font-size: 13px;
+}
+
+/* Revisão do tópico (estilo Anki) */
+.review-block {
+  display: grid;
+  gap: 8px;
+}
+
+.review-block > h2 {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.review-question-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: question;
+}
+
+.review-question-list li {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+}
+
+.review-question {
+  margin: 0;
+  font-weight: 550;
+}
+
+.review-question-answer {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--accent);
+  color: var(--text-2);
+}
+
+.review-grades {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.review-grade {
+  flex-direction: column;
+  gap: 2px;
+  height: auto;
+  padding: 8px 6px;
+}
+
+.review-grade span {
+  color: var(--text-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.review-grade[data-grade='again'] strong {
+  color: var(--danger-text);
+}
+
+.review-grade[data-grade='hard'] strong {
+  color: var(--warning-text);
+}
+
+.review-grade[data-grade='good'] strong {
+  color: var(--success-text);
+}
+
+.review-grade[data-grade='easy'] strong {
+  color: var(--accent-text);
+}
+
+/* Revisar os tópicos do exercício */
+.exercise-review-schedule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.review-history {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0;
+  padding: 0;
+  color: var(--text-3);
+  font-size: 12px;
+  list-style: none;
 }
