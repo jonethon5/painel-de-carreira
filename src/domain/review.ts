@@ -49,6 +49,7 @@ export function reviewSchedule(
 /** O que tópicos e termos têm em comum na revisão. */
 interface Reviewable {
   reviewStep: number;
+  reviewDue?: string;
   reviewLog?: ReviewLogEntry[];
 }
 
@@ -60,7 +61,10 @@ export function reviewPatch(item: Reviewable, grade: ReviewGrade, today: string,
     reviewStep: step,
     reviewDue: due,
     lastReviewedAt: at,
-    reviewLog: [...(item.reviewLog ?? []), { at, grade, days, due }].slice(-MAX_REVIEW_LOG),
+    reviewLog: [
+      ...(item.reviewLog ?? []),
+      { at, grade, days, due, ...(item.reviewDue ? { from: item.reviewDue } : {}) },
+    ].slice(-MAX_REVIEW_LOG),
   };
 }
 

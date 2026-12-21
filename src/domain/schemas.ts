@@ -221,6 +221,8 @@ export const reviewLogEntrySchema = z.object({
   /** Dias até a próxima revisão. */
   days: z.number().int().min(1).max(3650),
   due: localDateSchema,
+  /** Data em que estava marcada antes desta revisão (para saber o atraso do dia). */
+  from: localDateSchema.optional(),
 });
 
 /** Um tópico de estudo, preenchido no ciclo: palpite → exercício → explicação → revisões. */

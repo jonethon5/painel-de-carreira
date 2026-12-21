@@ -2886,7 +2886,7 @@ dialog.palette::backdrop {
   gap: 10px;
 }
 
-.track-card-head > span:last-child {
+.track-card-head > .track-card-title {
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -8472,4 +8472,91 @@ dialog.panel.panel-wide {
 
 .limit-field .input {
   width: 90px;
+}
+
+/* Ordem das trilhas (prioridade na Revisão de hoje) */
+ol.track-grid {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.track-order-hint {
+  margin: -4px 0 10px;
+}
+
+.track-card-head > .track-card-title {
+  flex: 1;
+}
+
+.track-card-link {
+  overflow: hidden;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* O link do nome cobre o cartão; os botões da ordem ficam por cima. */
+.track-card-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.track-card-link:focus-visible {
+  outline: none;
+}
+
+.track-card:has(.track-card-link:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.track-card-head > .track-order {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: 1px;
+  align-self: flex-start;
+  margin: -4px -6px 0 auto;
+}
+
+.track-position {
+  padding: 0 4px;
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.track-move:disabled {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+@media (hover: hover) {
+  .track-card:not(:hover, :focus-within) .track-move {
+    opacity: 0;
+  }
+}
+
+.track-card[data-dragging] {
+  z-index: 2;
+  box-shadow: var(--shadow-pop);
+}
+
+.track-grid-add {
+  display: grid;
+}
+
+.track-grid-add > .track-add {
+  width: 100%;
+}
+
+.review-split {
+  margin: -6px 0 12px;
+  color: var(--text-3);
+  font-size: 12px;
 }

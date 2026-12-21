@@ -6,6 +6,7 @@ import { withoutTopic } from '../../domain/exercises';
 import {
   newTopic,
   nextOrder,
+  orderedTracks,
   openStudyTask,
   topicEditPatch,
   topicStatusPatch,
@@ -19,6 +20,9 @@ import {
 import { taskStatusPatch } from '../../domain/tasks';
 import { detachTrackTerms } from '../../domain/terms';
 import type { EntityPatch, MistakeFields, Topic, Track, TrackFields } from '../../domain/types';
+
+/** Mudanças na ordem das trilhas em fila: cada uma parte da ordem deixada pela anterior. */
+let trackOrderQueue: Promise<unknown> = Promise.resolve();
 
 /** Acertos das tarefas de revisão em fila, para duas mudanças seguidas não duplicarem tarefa. */
 let reviewTaskQueue: Promise<unknown> = Promise.resolve();
@@ -252,6 +256,38 @@ export function useLearningActions() {
   };
 
   /** Grava a nova ordem depois de arrastar. */
+  /**
+   * Nova ordem das trilhas (posição 1 = mais importante na Revisão de hoje). Regrava 0, 1, 2…
+   * só nas que mudaram; vale no próximo carregamento da revisão.
+   */
+  const reorderTracks = (orderedIds: string[]) => {
+    const run = trackOrderQueue.then(async () => {
+      const current = new Map((await store.tracks.list()).map((t) => [t.id, t.order]));
+      for (const [order, id] of orderedIds.entries()) {
+        if (current.has(id) && current.get(id) !== order) await store.tracks.update(id, { order });
+      }
+    });
+    trackOrderQueue = run.catch(() => undefined);
+    return run;
+  };
+
+  /** Subir (-1) ou descer (+1) uma posição, para teclado e celular. Lê a ordem atual. */
+  const moveTrack = (track: Track, direction: -1 | 1) => {
+    const run = trackOrderQueue.then(async () => {
+      const ids = orderedTracks(await store.tracks.list()).map((t) => t.id);
+      const from = ids.indexOf(track.id);
+      const to = from + direction;
+      if (from < 0 || to < 0 || to >= ids.length) return;
+      [ids[from], ids[to]] = [ids[to] ?? track.id, track.id];
+      for (const [order, id] of ids.entries()) {
+        const current = (await store.tracks.get(id))?.order;
+        if (current !== order) await store.tracks.update(id, { order });
+      }
+    });
+    trackOrderQueue = run.catch(() => undefined);
+    return run;
+  };
+
   const reorderTopics = async (orderedIds: string[]) => {
     const current = new Map(topics.map((t) => [t.id, t.order]));
     for (const [order, id] of orderedIds.entries()) {
@@ -301,6 +337,8 @@ export function useLearningActions() {
     planStudy,
     setReviewDate,
     reorderTopics,
+    reorderTracks,
+    moveTrack,
     saveMistake,
     removeMistake,
     copyPrompt,

@@ -33,6 +33,13 @@ export function nextOrder(items: readonly { order: number }[]): number {
   return items.reduce((max, item) => Math.max(max, item.order + 1), 0);
 }
 
+/** Trilhas na ordem escolhida (posição 1 = mais importante). Empate: a mais antiga antes. */
+export function orderedTracks<T extends Pick<Track, 'order' | 'createdAt'>>(
+  tracks: readonly T[],
+): T[] {
+  return [...tracks].sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt));
+}
+
 type MasteryFields = Pick<
   Topic,
   'id' | 'explanation' | 'explainedAlone' | 'solvedAlone' | 'exercises' | 'exercise' | 'attempt'

@@ -109,7 +109,9 @@ export function DashboardPage() {
   );
   const trackById = useMemo(() => new Map(tracks.map((t) => [t.id, t])), [tracks]);
   const day = todayTasks(tasks, today);
-  const reviews = dailyReviewCount(dailyReview(topics, terms, today, studyLimitsOf(settings)));
+  const reviews = dailyReviewCount(
+    dailyReview(topics, terms, today, studyLimitsOf(settings), tracks),
+  );
   const college = useMemo(
     () => collegeSnapshot(disciplines, assessments, now),
     [disciplines, assessments, now],

@@ -20,17 +20,19 @@ import { useTermActions } from './useTermActions';
 
 /** Fila de hoje (com os limites do dia) ou um item só (?topico= ou ?termo=). */
 function useReviewQueue() {
-  const { topics, terms, settings } = useData();
+  const { topics, terms, tracks, settings } = useData();
   const [params] = useSearchParams();
   const topicId = params.get('topico');
   const termId = params.get('termo');
   const limits = studyLimitsOf(settings);
-  const daily = dailyReview(topics, terms, toLocalDate(new Date()), limits);
+  // A ordem das trilhas decide a divisão do limite de tópicos (posição 1 recebe mais).
+  const daily = dailyReview(topics, terms, toLocalDate(new Date()), limits, tracks);
   if (topicId) {
     return {
       key: `topico-${topicId}`,
       items: topics.filter((t) => t.id === topicId).map((t) => ({ kind: 'topic', id: t.id })),
       deferred: 0,
+      split: '',
       limits,
     } as const;
   }
@@ -39,13 +41,24 @@ function useReviewQueue() {
       key: `termo-${termId}`,
       items: terms.filter((t) => t.id === termId).map((t) => ({ kind: 'term', id: t.id })),
       deferred: 0,
+      split: '',
       limits,
     } as const;
   }
+  const names = new Map(tracks.map((t) => [t.id, t.name]));
+  const termCount = daily.doneTerms + daily.terms.length;
+  const split = [
+    daily.byTrack.length > 0 &&
+      `Tópicos: ${daily.byTrack.map((s) => `${names.get(s.trackId) ?? 'Sem trilha'} ${s.count}`).join(', ')}`,
+    termCount > 0 && `Termos: ${termCount}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return {
     key: 'hoje',
     items: dailyQueue(daily),
     deferred: daily.deferredTopics + daily.deferredTerms,
+    split,
     limits,
   } as const;
 }
@@ -59,6 +72,7 @@ export function ReviewPage() {
       key={queue.key}
       latest={queue.items as ReviewItem[]}
       deferred={queue.deferred}
+      split={queue.split}
       limitsText={`${queue.limits.topicReviewsPerDay} tópicos e ${queue.limits.termReviewsPerDay} termos por dia`}
     />
   );
@@ -76,10 +90,13 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 function ReviewSession({
   latest,
   deferred,
+  split,
   limitsText,
 }: {
   latest: ReviewItem[];
   deferred: number;
+  /** A conta do dia por trilha, ex.: "Tópicos: Java 2, SQL 1 · Termos: 3". */
+  split: string;
   limitsText: string;
 }) {
   const { topics, terms } = useData();
@@ -112,7 +129,7 @@ function ReviewSession({
           }
         >
           {deferred > 0
-            ? deferredText
+            ? `${split ? `Hoje — ${split}. ` : ''}${deferredText}`
             : `Os tópicos entram aqui depois de você escrever a explicação ou marcar a revisão num exercício; os termos, quando são liberados. Os intervalos crescem com a nota: ${REVIEW_STEPS.join(', ')} dias.`}
         </EmptyState>
       </>
@@ -137,6 +154,7 @@ function ReviewSession({
             .map((g) => `${REVIEW_GRADE_LABELS[g]}: ${count(g)}`)
             .join(' · ')}
           {count('again') > 0 ? '. Os que você errou voltam amanhã.' : '.'}
+          {split && ` Hoje — ${split}.`}
           {deferredText && ` ${deferredText}`}
         </EmptyState>
       </>
@@ -180,6 +198,11 @@ function ReviewSession({
           {left === 1 ? 'Falta 1' : `Faltam ${left}`}
           {deferred > 0 && ` · ${plural(deferred, 'ficou', 'ficaram')} para amanhã`}
         </p>
+        {split && (
+          <p className="review-split" title="Pela ordem das trilhas em Aprendizado">
+            Conta do dia — {split}
+          </p>
+        )}
         {/* A chave zera o que foi mostrado ao passar para o próximo item. */}
         {topic ? (
           <TopicReviewCard

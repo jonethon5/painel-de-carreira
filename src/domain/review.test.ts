@@ -59,7 +59,8 @@ describe('revisão: notas no estilo Anki', () => {
     expect(patch).toMatchObject({ reviewStep: 0, reviewDue: '2026-12-20', status: 'practicing' });
     expect(patch.lastReviewedAt).toBe(now.toISOString());
     expect(patch.reviewLog).toEqual([
-      { at: now.toISOString(), grade: 'again', days: 1, due: '2026-12-20' },
+      // `from`: a data marcada antes da revisão (para a conta do dia na Revisão de hoje).
+      { at: now.toISOString(), grade: 'again', days: 1, due: '2026-12-20', from: today },
     ]);
     const after = reviewOutcome({ ...topic, ...patch }, 'good', '2026-12-20', now);
     expect(after.reviewLog?.map((e) => e.grade)).toEqual(['again', 'good']);

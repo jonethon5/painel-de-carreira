@@ -68,10 +68,13 @@ function isActive(location: { pathname: string }, to: string): boolean {
 }
 
 export function Layout() {
-  const { applications, tasks, topics, terms, settings, disciplines, assessments } = useData();
+  const { applications, tasks, tracks, topics, terms, settings, disciplines, assessments } =
+    useData();
   const { now, today } = useToday();
   useTermAutoRelease();
-  const reviewsToday = dailyReviewCount(dailyReview(topics, terms, today, studyLimitsOf(settings)));
+  const reviewsToday = dailyReviewCount(
+    dailyReview(topics, terms, today, studyLimitsOf(settings), tracks),
+  );
   useDeadlineNotifications(now);
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);

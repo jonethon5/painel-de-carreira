@@ -9,7 +9,7 @@ import {
   Plus,
   Repeat,
 } from 'lucide-react';
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useData } from '../../app/contexts';
 import { useToday } from '../../app/useNow';
@@ -20,12 +20,10 @@ import { formatRelativeDay, formatWeekdayShort } from '../../domain/dates';
 import { dailyReview, dailyReviewCount, studyLimitsOf } from '../../domain/dailyReview';
 import { nextOrder, reviewForecast, studyAgenda, trackProgress } from '../../domain/learning';
 import { REVIEW_STEPS } from '../../domain/schemas';
-import { ProgressBar } from './ProgressBar';
 import { ReviewForecastChart } from './ReviewForecastChart';
 import { StatusDonut } from './StatusDonut';
-import { TrackBadge } from './TrackBadge';
 import { TrackDialog } from './TrackDialog';
-import { trackColor } from './presentation';
+import { TrackGrid } from './TrackGrid';
 import { useLearningActions } from './useLearningActions';
 
 export function LearningPage() {
@@ -35,12 +33,11 @@ export function LearningPage() {
   const actions = useLearningActions();
   const [creating, setCreating] = useState(false);
 
-  const sortedTracks = useMemo(() => [...tracks].sort((a, b) => a.order - b.order), [tracks]);
   const trackById = useMemo(() => new Map(tracks.map((t) => [t.id, t])), [tracks]);
   const agenda = useMemo(() => studyAgenda(topics, tasks, today), [topics, tasks, today]);
   const all = trackProgress(topics, today);
   const forecast = useMemo(() => reviewForecast(topics, today), [topics, today]);
-  const due = dailyReviewCount(dailyReview(topics, terms, today, studyLimitsOf(settings)));
+  const due = dailyReviewCount(dailyReview(topics, terms, today, studyLimitsOf(settings), tracks));
   const studyToday = agenda.filter((i) => i.kind === 'study' && i.date <= today).length;
   const openGaps = gaps.filter((g) => !g.resolvedAt).length;
 
@@ -118,47 +115,10 @@ export function LearningPage() {
           <div className="learning-grid">
             <section>
               <h2 className="section-title">Trilhas</h2>
-              <div className="track-grid">
-                {sortedTracks.map((track) => {
-                  const own = topics.filter((t) => t.trackId === track.id);
-                  const progress = trackProgress(own, today);
-                  return (
-                    <Link
-                      key={track.id}
-                      to={`/aprendizado/trilha/${track.id}`}
-                      className="track-card"
-                      style={{ '--track': trackColor(track.color) } as CSSProperties}
-                    >
-                      <span className="track-card-head">
-                        <TrackBadge track={track} size={36} />
-                        <span>
-                          <span className="track-name">{track.name}</span>
-                          {track.description && (
-                            <span className="track-desc">{track.description}</span>
-                          )}
-                        </span>
-                      </span>
-                      <ProgressBar progress={progress} />
-                      <span className="track-meta">
-                        {progress.total === 0
-                          ? 'Nenhum tópico ainda'
-                          : `${progress.byStatus.mastered} de ${progress.total} dominados · ${progress.percent}%`}
-                        {progress.due > 0 && (
-                          <span className="chip chip-warning">{progress.due} para revisar</span>
-                        )}
-                      </span>
-                    </Link>
-                  );
-                })}
-                <button
-                  type="button"
-                  className="track-card track-add"
-                  onClick={() => setCreating(true)}
-                >
-                  <Plus size={16} aria-hidden />
-                  Nova trilha
-                </button>
-              </div>
+              <p className="section-hint track-order-hint">
+                A ordem define a prioridade na Revisão de hoje: arraste ou use as setas.
+              </p>
+              <TrackGrid onCreate={() => setCreating(true)} />
             </section>
 
             <section>
