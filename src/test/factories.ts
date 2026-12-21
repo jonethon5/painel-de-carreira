@@ -2,6 +2,7 @@ import type {
   Application,
   Assessment,
   Discipline,
+  Exercise,
   Gap,
   Mistake,
   Task,
@@ -109,6 +110,20 @@ export function makeAssessment(overrides: Partial<Assessment> = {}): Assessment 
     type: 'objective',
     title: 'Prova Objetiva',
     call: 'regular',
+    ...overrides,
+  };
+}
+
+export function makeExercise(overrides: Partial<Exercise> = {}): Exercise {
+  return {
+    id: nextId(),
+    createdAt: '2026-12-01T12:00:00.000Z',
+    updatedAt: '2026-12-01T12:00:00.000Z',
+    trackId: 'java',
+    number: 1,
+    title: 'Soma de pares',
+    difficulty: 'easy',
+    topicIds: [],
     ...overrides,
   };
 }

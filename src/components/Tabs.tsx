@@ -16,6 +16,8 @@ interface TabsProps<T extends string> {
   tabs: readonly TabItem<T>[];
   active: T;
   onChange: (id: T) => void;
+  /** Classe extra (ex.: abas no meio de uma página, sem o recuo do modal). */
+  className?: string;
 }
 
 const tabId = (prefix: string, id: string) => `${prefix}-tab-${id}`;
@@ -52,7 +54,14 @@ export function TabPanel({
 }
 
 /** Abas no padrão WAI-ARIA: setas, Home e End trocam de aba; Tab vai para o conteúdo. */
-export function Tabs<T extends string>({ idPrefix, label, tabs, active, onChange }: TabsProps<T>) {
+export function Tabs<T extends string>({
+  idPrefix,
+  label,
+  tabs,
+  active,
+  onChange,
+  className,
+}: TabsProps<T>) {
   const refs = useRef(new Map<string, HTMLButtonElement>());
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -80,7 +89,12 @@ export function Tabs<T extends string>({ idPrefix, label, tabs, active, onChange
   };
 
   return (
-    <div className="tabs" role="tablist" aria-label={label} onKeyDown={onKeyDown}>
+    <div
+      className={className ? `tabs ${className}` : 'tabs'}
+      role="tablist"
+      aria-label={label}
+      onKeyDown={onKeyDown}
+    >
       {tabs.map((tab) => {
         const selected = tab.id === active;
         return (

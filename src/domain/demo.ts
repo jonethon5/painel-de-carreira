@@ -6,6 +6,7 @@ import type {
   Application,
   Assessment,
   Discipline,
+  Exercise,
   Gap,
   Lesson,
   Mistake,
@@ -24,6 +25,12 @@ export interface DemoPlan {
   applications: NewEntity<Application>[];
   tracks: { key: string; data: NewEntity<Track> }[];
   topics: { key: string; trackKey: string; data: Omit<NewEntity<Topic>, 'trackId'> }[];
+  /** Exercícios da trilha; `topicKeys` são os tópicos usados. */
+  exercises: {
+    trackKey: string;
+    topicKeys: string[];
+    data: Omit<NewEntity<Exercise>, 'trackId' | 'topicIds'>;
+  }[];
   /** Tarefas; `topicKey` liga a tarefa a um tópico do exemplo. */
   tasks: { topicKey?: string; data: Omit<NewEntity<Task>, 'topicId'> }[];
   mistakes: {
@@ -329,9 +336,6 @@ export function buildDemoPlan(today: string, now: Date): DemoPlan {
         status: 'mastered',
         masteredAt: now.toISOString(),
         guess: 'Cada variável tem um tipo fixo, diferente do JS.',
-        exercise: 'Declare um int, um double, um char e um boolean e imprima a soma de dois chars.',
-        attempt: "char a = 'A';\nchar b = 'B';\nSystem.out.println(a + b); // 131, não \"AB\"",
-        solvedAlone: true,
         explanation:
           'Em Java toda variável tem um tipo definido na declaração e ele não muda. Os primitivos (int, double, char, boolean…) guardam o valor direto. char é numérico, por isso char + char vira um número.',
         explainedAlone: true,
@@ -353,10 +357,6 @@ export function buildDemoPlan(today: string, now: Date): DemoPlan {
       topic('ifelse', 'java', 1, 'if / else e operadores', {
         status: 'practicing',
         guess: 'Igual ao JS, mas a condição tem que ser boolean.',
-        exercise: 'Leia uma nota e mostre "aprovado", "recuperação" ou "reprovado".',
-        attempt:
-          'if (nota >= 7) {\n    System.out.println("aprovado");\n} else if (nota >= 5) {\n    System.out.println("recuperação");\n} else {\n    System.out.println("reprovado");\n}',
-        solvedAlone: false,
         explanation:
           'O if avalia uma expressão boolean e executa o bloco se for true. Diferente do JS, não existe truthy/falsy: if (1) nem compila.',
         explainedAlone: true,
@@ -376,9 +376,6 @@ export function buildDemoPlan(today: string, now: Date): DemoPlan {
       topic('loops', 'java', 2, 'for e for-each', {
         status: 'studying',
         guess: 'O for-each é um for mais curto, sem índice.',
-        exercise: 'Some todos os números de um array de inteiros usando for-each.',
-        attempt: 'int soma = 0;\nfor (int n : numeros) {\n    soma += n;\n}',
-        solvedAlone: true,
         links: [
           { id: 'l-loops-1', kind: 'ai', label: 'Conversa: for-each vs for com índice' },
           {
@@ -432,6 +429,49 @@ export function buildDemoPlan(today: string, now: Date): DemoPlan {
         guess: 'Funções que devolvem HTML e recebem parâmetros.',
       }),
       topic('state', 'react', 1, 'useState'),
+    ],
+
+    exercises: [
+      {
+        trackKey: 'java',
+        topicKeys: ['types'],
+        data: {
+          number: 1,
+          title: 'Soma de dois chars',
+          difficulty: 'easy',
+          statement:
+            'Declare um int, um double, um char e um boolean e imprima a soma de dois chars.',
+          solution: "char a = 'A';\nchar b = 'B';\nSystem.out.println(a + b); // 131, não \"AB\"",
+          solvedBy: 'alone',
+          ...demo,
+        },
+      },
+      {
+        trackKey: 'java',
+        topicKeys: ['ifelse'],
+        data: {
+          number: 2,
+          title: 'Aprovado, recuperação ou reprovado',
+          difficulty: 'easy',
+          statement: 'Leia uma nota e mostre "aprovado", "recuperação" ou "reprovado".',
+          solution:
+            'if (nota >= 7) {\n    System.out.println("aprovado");\n} else if (nota >= 5) {\n    System.out.println("recuperação");\n} else {\n    System.out.println("reprovado");\n}',
+          ...demo,
+        },
+      },
+      {
+        trackKey: 'java',
+        topicKeys: ['loops', 'types'],
+        data: {
+          number: 3,
+          title: 'Somar um array com for-each',
+          difficulty: 'medium',
+          statement: 'Some todos os números de um array de inteiros usando for-each.',
+          solution: 'int soma = 0;\nfor (int n : numeros) {\n    soma += n;\n}',
+          solvedBy: 'alone',
+          ...demo,
+        },
+      },
     ],
 
     tasks: [

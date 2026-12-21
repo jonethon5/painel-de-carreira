@@ -16,6 +16,7 @@ import {
   MODALITIES,
   PHASE_STATUSES,
   RECURRENCES,
+  SOLVED_BY,
   TASK_CATEGORIES,
   TASK_STATUSES,
   TOPIC_STATUSES,
@@ -238,6 +239,32 @@ export const topicSchema = baseEntitySchema.extend({
   reviewDue: localDateSchema.optional(),
   lastReviewedAt: instantSchema.optional(),
   masteredAt: instantSchema.optional(),
+});
+
+/** Quantos tópicos um exercício pode usar. */
+export const MAX_EXERCISE_TOPICS = 30;
+
+/**
+ * Exercício da trilha, numerado (d01, d02…) e ligado aos tópicos que usou.
+ * Só o título e a dificuldade são pedidos ao criar.
+ */
+export const exerciseFieldsSchema = z.object({
+  title: z.string().trim().min(1, 'Dê um título').max(160),
+  difficulty: z.enum(EXERCISE_DIFFICULTIES).optional(),
+  statement: optionalText(10000),
+  /** Minha solução (código). */
+  solution: optionalText(20000),
+  solvedBy: z.enum(SOLVED_BY).optional(),
+  notes: optionalText(5000),
+  /** Tópicos usados; o primeiro é o de origem. */
+  topicIds: z.array(z.string().min(1).max(100)).max(MAX_EXERCISE_TOPICS),
+});
+
+export const exerciseSchema = baseEntitySchema.extend({
+  ...exerciseFieldsSchema.shape,
+  trackId: z.string().min(1),
+  /** Número na trilha: 1 vira "d01". */
+  number: z.number().int().min(1).max(9999),
 });
 
 /** Diário de erros: um erro real e a causa. */
@@ -477,6 +504,8 @@ export const backupSchema = z.object({
   resumeFiles: z.array(resumeFileBackupSchema).default([]),
   tracks: z.array(trackSchema).default([]),
   topics: z.array(topicSchema).default([]),
+  /** Backups antigos não têm: os exercícios ficavam dentro dos tópicos. */
+  exercises: z.array(exerciseSchema).default([]),
   materials: z.array(materialSchema).default([]),
   materialFiles: z.array(materialFileBackupSchema).default([]),
   mistakes: z.array(mistakeSchema).default([]),

@@ -12,6 +12,8 @@ import type {
   contactSchema,
   disciplineFieldsSchema,
   disciplineSchema,
+  exerciseFieldsSchema,
+  exerciseSchema,
   gapFieldsSchema,
   gapSchema,
   lessonItemSchema,
@@ -59,6 +61,8 @@ export type TrackFields = z.infer<typeof trackFieldsSchema>;
 export type Topic = z.infer<typeof topicSchema>;
 export type StudyLink = z.infer<typeof studyLinkSchema>;
 export type TopicExercise = z.infer<typeof topicExerciseSchema>;
+export type Exercise = z.infer<typeof exerciseSchema>;
+export type ExerciseFields = z.infer<typeof exerciseFieldsSchema>;
 export type ReviewQuestion = z.infer<typeof reviewQuestionSchema>;
 export type Mistake = z.infer<typeof mistakeSchema>;
 export type MistakeFields = z.infer<typeof mistakeFieldsSchema>;

@@ -1,6 +1,7 @@
 import Dexie from 'dexie';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { newTopic } from '../../domain/learning';
+import { parseBackup } from '../../domain/backup';
 import { buildDemoPlan } from '../../domain/demo';
 import { loadDemoData } from '../demo';
 import type { NewEntity, Task } from '../../domain/types';
@@ -202,6 +203,11 @@ describe('dados de exemplo', () => {
     const tracks = await store.tracks.list();
     expect(tracks.length).toBeGreaterThan(0);
     expect(topics.every((t) => tracks.some((tr) => tr.id === t.trackId))).toBe(true);
+    const exercises = await store.exercises.list();
+    expect(exercises.length).toBeGreaterThan(0);
+    expect(
+      exercises.every((e) => e.topicIds.every((id) => topics.some((tp) => tp.id === id))),
+    ).toBe(true);
     const linked = (await store.tasks.list()).filter((t) => t.topicId);
     expect(linked.length).toBeGreaterThan(0);
     expect(linked.every((t) => topics.some((tp) => tp.id === t.topicId))).toBe(true);
@@ -216,6 +222,7 @@ describe('dados de exemplo', () => {
     await store.removeDemoData();
     expect((await store.tasks.list()).map((t) => t.id)).toEqual([mine.id]);
     expect(await store.topics.list()).toHaveLength(0);
+    expect(await store.exercises.list()).toHaveLength(0);
     expect(await store.tracks.list()).toHaveLength(0);
     expect(await store.applications.list()).toHaveLength(0);
     expect(await store.mistakes.list()).toHaveLength(0);
@@ -329,4 +336,181 @@ describe('migração do banco para a versão 6', () => {
     expect(saved.phases).toHaveLength(1);
     expect(saved.notes).toBe('Entrevista marcada.');
   });
+});
+
+const V6_STORES = {
+  applications: 'id, status, updatedAt',
+  tasks: 'id, status, dueDate, updatedAt',
+  settings: 'key',
+  resumes: 'id, updatedAt',
+  resumeFiles: 'id',
+  tracks: 'id, updatedAt',
+  topics: 'id, trackId, reviewDue, updatedAt',
+  mistakes: 'id, trackId, topicId, updatedAt',
+  gaps: 'id, updatedAt',
+  disciplines: 'id, status, updatedAt',
+  assessments: 'id, disciplineId, closesDate, updatedAt',
+  materials: 'id, trackId, topicId, updatedAt',
+  materialFiles: 'id',
+};
+
+const stamp = '2026-12-05T12:00:00.000Z';
+
+/** Tópico como era gravado antes da versão 7, com os exercícios dentro. */
+function oldTopic(id: string, order: number, fields: Record<string, unknown> = {}) {
+  return {
+    id,
+    createdAt: stamp,
+    updatedAt: stamp,
+    trackId: 'java',
+    title: `Tópico ${id}`,
+    order,
+    status: 'practicing',
+    solvedAlone: false,
+    explainedAlone: false,
+    links: [],
+    questions: [],
+    reviewStep: 0,
+    ...fields,
+  };
+}
+
+const oldExercise = (id: string, title: string, fields: Record<string, unknown> = {}) => ({
+  id,
+  title,
+  difficulty: 'easy',
+  statement: `Enunciado de ${title}`,
+  attempt: 'código',
+  solvedAlone: false,
+  createdAt: stamp,
+  updatedAt: stamp,
+  ...fields,
+});
+
+describe('migração do banco para a versão 7', () => {
+  it('exercícios saem dos tópicos para a lista da trilha, sem perder nem duplicar', async () => {
+    const name = `test-v6-${Math.random()}`;
+    const old = new Dexie(name);
+    old.version(6).stores(V6_STORES);
+    await old.open();
+    await old.table('tracks').put({
+      id: 'java',
+      createdAt: stamp,
+      updatedAt: stamp,
+      name: 'Java',
+      color: 'orange',
+      order: 0,
+    });
+    await old.table('topics').bulkPut([
+      oldTopic('t1', 0, {
+        status: 'mastered',
+        masteredAt: stamp,
+        explanation: 'Explicado',
+        explainedAlone: true,
+        exercises: [
+          oldExercise('e1', 'Desafio 01: Soma', { solvedAlone: true, notes: 'anotação' }),
+          oldExercise('e2', 'Desafio 02: Média', { solvedWithHelp: true }),
+        ],
+      }),
+      oldTopic('t2', 1, { exercises: [oldExercise('e3', 'Desafio 03: Vogais')] }),
+      oldTopic('t3', 2, { exercise: 'Somar pares', attempt: 'for', solvedAlone: true }),
+      oldTopic('t4', 3, { deletedAt: stamp, exercises: [oldExercise('e9', 'Apagado')] }),
+    ]);
+    await old.table('mistakes').put({
+      id: 'm1',
+      createdAt: stamp,
+      updatedAt: stamp,
+      title: 'Esqueci o break',
+      date: '2026-12-05',
+      trackId: 'java',
+      topicId: 't2',
+    });
+    old.close();
+
+    const store = new DexieDataStore(new CareerDatabase(name), {
+      now: () => clock,
+      newId: () => `id-${++idSeq}`,
+    });
+    const exercises = (await store.exercises.list()).sort((a, b) => a.number - b.number);
+    expect(exercises.map((e) => [e.id, e.number, e.title, e.topicIds])).toEqual([
+      ['e1', 1, 'Soma', ['t1']],
+      ['e2', 2, 'Média', ['t1']],
+      ['e3', 3, 'Vogais', ['t2']],
+      ['t3-1', 4, 'Somar pares', ['t3']],
+    ]);
+    expect(exercises[0]).toMatchObject({
+      solution: 'código',
+      solvedBy: 'alone',
+      notes: 'anotação',
+      difficulty: 'easy',
+    });
+    expect(exercises[1]?.solvedBy).toBe('help');
+    const topics = await store.topics.list();
+    expect(topics).toHaveLength(3);
+    for (const topic of topics) {
+      expect(topic).not.toHaveProperty('exercises');
+      expect(topic).not.toHaveProperty('exercise');
+    }
+    expect(topics.find((t) => t.id === 't1')?.status).toBe('mastered');
+    expect(await store.mistakes.list()).toHaveLength(1);
+    // O tópico excluído continua como lápide, com o que tinha.
+    const all = await store.topics.exportAll();
+    expect(all.find((t) => t.id === 't4')?.exercises).toHaveLength(1);
+
+    // Abrir de novo não duplica.
+    const again = new DexieDataStore(new CareerDatabase(name));
+    expect(await again.exercises.list()).toHaveLength(4);
+  });
+});
+
+describe('backup antigo (exercícios dentro dos tópicos)', () => {
+  async function oldBackupText() {
+    const source = createStore();
+    const track = await source.tracks.create({ name: 'Java', color: 'orange', order: 0 });
+    const topic = await source.topics.create({
+      ...newTopic(track.id, 'for-each', 0),
+      exercises: [
+        { id: 'x1', title: 'Desafio 01: Soma', attempt: 'int s;', solvedAlone: true },
+        { id: 'x2', title: 'Desafio 02: Média', solvedAlone: false },
+      ],
+    });
+    await source.mistakes.create({ title: 'Erro', date: '2026-12-01', topicId: topic.id });
+    const backup = await source.exportBackup(clock);
+    // Arquivos antigos não tinham a lista de exercícios.
+    const { exercises: _none, ...old } = backup;
+    return { text: JSON.stringify(old), topicId: topic.id };
+  }
+
+  it('lê o arquivo antigo e mostra os exercícios no resumo', async () => {
+    const { text } = await oldBackupText();
+    const parsed = parseBackup(text);
+    if (!parsed.ok) throw new Error(parsed.error);
+    expect(parsed.data.exercises.map((e) => e.id)).toEqual(['x1', 'x2']);
+  });
+
+  it.each(['replace', 'merge'] as const)(
+    'importa (%s) com os exercícios migrados',
+    async (mode) => {
+      const { text, topicId } = await oldBackupText();
+      const parsed = parseBackup(text);
+      if (!parsed.ok) throw new Error(parsed.error);
+      const target = createStore();
+      await target.importBackup(parsed.data, mode);
+      // Duas vezes, para provar que não duplica.
+      await target.importBackup(parsed.data, 'merge');
+      const exercises = await target.exercises.list();
+      expect(exercises.map((e) => [e.id, e.number, e.title, e.topicIds])).toEqual([
+        ['x1', 1, 'Soma', [topicId]],
+        ['x2', 2, 'Média', [topicId]],
+      ]);
+      expect(exercises[0]?.solvedBy).toBe('alone');
+      const [topic] = await target.topics.list();
+      expect(topic).not.toHaveProperty('exercises');
+      expect(await target.mistakes.list()).toHaveLength(1);
+
+      // E o backup novo leva os exercícios.
+      const fresh = await target.exportBackup(clock);
+      expect(fresh.exercises).toHaveLength(2);
+    },
+  );
 });

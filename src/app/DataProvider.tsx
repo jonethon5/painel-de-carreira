@@ -4,6 +4,7 @@ import {
   type Application,
   type Assessment,
   type Discipline,
+  type Exercise,
   type Gap,
   type Material,
   type Mistake,
@@ -25,6 +26,7 @@ export function DataProvider({ store, children }: { store: DataStore; children: 
   const [resumes, setResumes] = useState<Resume[] | null>(null);
   const [tracks, setTracks] = useState<Track[] | null>(null);
   const [topics, setTopics] = useState<Topic[] | null>(null);
+  const [exercises, setExercises] = useState<Exercise[] | null>(null);
   const [mistakes, setMistakes] = useState<Mistake[] | null>(null);
   const [gaps, setGaps] = useState<Gap[] | null>(null);
   const [disciplines, setDisciplines] = useState<Discipline[] | null>(null);
@@ -39,6 +41,7 @@ export function DataProvider({ store, children }: { store: DataStore; children: 
       store.resumes.watch(setResumes),
       store.tracks.watch(setTracks),
       store.topics.watch(setTopics),
+      store.exercises.watch(setExercises),
       store.mistakes.watch(setMistakes),
       store.gaps.watch(setGaps),
       store.disciplines.watch(setDisciplines),
@@ -55,6 +58,7 @@ export function DataProvider({ store, children }: { store: DataStore; children: 
       resumes,
       tracks,
       topics,
+      exercises,
       mistakes,
       gaps,
       disciplines,
@@ -68,6 +72,7 @@ export function DataProvider({ store, children }: { store: DataStore; children: 
       resumes: resumes ?? [],
       tracks: tracks ?? [],
       topics: topics ?? [],
+      exercises: exercises ?? [],
       mistakes: mistakes ?? [],
       gaps: gaps ?? [],
       disciplines: disciplines ?? [],
@@ -84,6 +89,7 @@ export function DataProvider({ store, children }: { store: DataStore; children: 
     resumes,
     tracks,
     topics,
+    exercises,
     mistakes,
     gaps,
     disciplines,

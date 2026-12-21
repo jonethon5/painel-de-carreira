@@ -17,6 +17,12 @@ export async function loadDemoData(store: DataStore, plan: DemoPlan): Promise<vo
     if (!trackId) throw new Error(`Trilha de exemplo inexistente: ${trackKey}`);
     topicIds.set(key, (await store.topics.create({ ...data, trackId })).id);
   }
+  for (const { trackKey, topicKeys, data } of plan.exercises) {
+    const trackId = trackIds.get(trackKey);
+    if (!trackId) throw new Error(`Trilha de exemplo inexistente: ${trackKey}`);
+    const ids = topicKeys.flatMap((key) => idOf(topicIds, key) ?? []);
+    await store.exercises.create({ ...data, trackId, topicIds: ids });
+  }
   for (const { topicKey, data } of plan.tasks) {
     await store.tasks.create({ ...data, topicId: idOf(topicIds, topicKey) });
   }

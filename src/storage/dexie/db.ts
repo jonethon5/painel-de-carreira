@@ -1,9 +1,11 @@
 import Dexie, { type Table } from 'dexie';
 import { withProcessLists } from '../../domain/applications';
+import { migrateTopicExercises } from '../../domain/exerciseMigration';
 import type {
   Application,
   Assessment,
   Discipline,
+  Exercise,
   Gap,
   Material,
   Mistake,
@@ -29,6 +31,7 @@ export class CareerDatabase extends Dexie {
   resumeFiles!: Table<FileRow, string>;
   tracks!: Table<Track, string>;
   topics!: Table<Topic, string>;
+  exercises!: Table<Exercise, string>;
   mistakes!: Table<Mistake, string>;
   gaps!: Table<Gap, string>;
   disciplines!: Table<Discipline, string>;
@@ -72,5 +75,15 @@ export class CareerDatabase extends Dexie {
             Object.assign(app, withProcessLists(app));
           }),
       );
+    // Exercícios saem de dentro dos tópicos e viram uma lista da trilha (mesmos ids).
+    this.version(7)
+      .stores({ exercises: 'id, trackId, updatedAt' })
+      .upgrade(async (tx) => {
+        const topics = (await tx.table('topics').toArray()) as Topic[];
+        const existing = (await tx.table('exercises').toArray()) as Exercise[];
+        const { created, topics: changed } = migrateTopicExercises(topics, existing);
+        await tx.table('exercises').bulkAdd(created);
+        await tx.table('topics').bulkPut(changed);
+      });
   }
 }

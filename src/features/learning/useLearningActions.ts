@@ -2,7 +2,7 @@ import { useConfirm, useData, useToast } from '../../app/contexts';
 import { copyToClipboard } from '../../components/clipboard';
 import { formatDayMonth, toLocalDate } from '../../domain/dates';
 import type { TopicStatus } from '../../domain/enums';
-import { exercisesPatch, newExercise, topicExercises } from '../../domain/exercises';
+import { withoutTopic } from '../../domain/exercises';
 import {
   newTopic,
   nextOrder,
@@ -11,25 +11,11 @@ import {
   topicEditPatch,
   topicStatusPatch,
 } from '../../domain/learning';
-import { MAX_TOPIC_EXERCISES } from '../../domain/schemas';
-import type {
-  EntityPatch,
-  MistakeFields,
-  Topic,
-  TopicExercise,
-  Track,
-  TrackFields,
-} from '../../domain/types';
-
-/**
- * Gravações da lista de exercícios em fila: cada uma lê o tópico mais recente do banco,
- * para dois campos salvos quase juntos (enunciado e solução, por exemplo) não se apagarem.
- */
-let exerciseQueue: Promise<unknown> = Promise.resolve();
+import type { EntityPatch, MistakeFields, Topic, Track, TrackFields } from '../../domain/types';
 
 /** Ações do Aprendizado usadas pelas várias telas. */
 export function useLearningActions() {
-  const { store, topics, tasks, materials } = useData();
+  const { store, topics, exercises, tasks, materials } = useData();
   const toast = useToast();
   const confirm = useConfirm();
 
@@ -47,8 +33,11 @@ export function useLearningActions() {
   const removeTrack = async (track: Track) => {
     const own = topics.filter((t) => t.trackId === track.id);
     const pdfs = materials.filter((m) => m.trackId === track.id);
+    const ownExercises = exercises.filter((e) => e.trackId === track.id);
     const parts = [
       own.length > 0 && `os ${own.length} tópicos`,
+      ownExercises.length > 0 &&
+        (ownExercises.length === 1 ? 'o exercício' : `os ${ownExercises.length} exercícios`),
       pdfs.length > 0 &&
         (pdfs.length === 1 ? 'o PDF guardado' : `os ${pdfs.length} PDFs guardados`),
     ].filter(Boolean);
@@ -63,6 +52,7 @@ export function useLearningActions() {
     });
     if (!ok) return false;
     for (const topic of own) await store.topics.remove(topic.id);
+    for (const exercise of ownExercises) await store.exercises.remove(exercise.id);
     for (const material of pdfs) await store.materials.remove(material.id);
     await store.tracks.remove(track.id);
     toast('Trilha excluída');
@@ -76,7 +66,7 @@ export function useLearningActions() {
 
   /** Salva campos do tópico aplicando as regras (status, agenda de revisão). */
   const updateTopic = async (topic: Topic, changes: EntityPatch<Topic>) => {
-    const patch = topicEditPatch(topic, changes, toLocalDate(new Date()));
+    const patch = topicEditPatch(topic, changes, toLocalDate(new Date()), exercises);
     const saved = await store.topics.update(topic.id, patch);
     if (topic.status === 'mastered' && saved.status !== 'mastered') {
       toast('Voltou para Praticando: a regra do Dominado deixou de valer');
@@ -87,7 +77,7 @@ export function useLearningActions() {
   };
 
   const setTopicStatus = async (topic: Topic, next: TopicStatus) => {
-    const patch = topicStatusPatch(topic, next, new Date());
+    const patch = topicStatusPatch(topic, next, new Date(), exercises);
     if (!patch) {
       toast('Para marcar como Dominado, explique sem olhar e resolva um exercício sem ajuda');
       return;
@@ -108,16 +98,23 @@ export function useLearningActions() {
 
   const removeTopic = async (topic: Topic) => {
     const pdfs = materials.filter((m) => m.topicId === topic.id);
+    const linked = exercises.filter((e) => e.topicIds.includes(topic.id));
     const ok = await confirm({
       title: 'Excluir tópico?',
       message:
         `${topic.title}. Isso não pode ser desfeito.` +
-        (pdfs.length > 0 ? ' Os PDFs dele continuam nos materiais da trilha.' : ''),
+        (pdfs.length > 0 ? ' Os PDFs dele continuam nos materiais da trilha.' : '') +
+        (linked.length > 0 ? ' Os exercícios que usaram ele continuam na trilha.' : ''),
       confirmLabel: 'Excluir',
       destructive: true,
     });
     if (!ok) return false;
     for (const material of pdfs) await store.materials.update(material.id, { topicId: undefined });
+    for (const exercise of linked) {
+      await store.exercises.update(exercise.id, {
+        topicIds: withoutTopic(exercise.topicIds, topic.id),
+      });
+    }
     await store.topics.remove(topic.id);
     toast('Tópico excluído');
     return true;
@@ -198,36 +195,6 @@ export function useLearningActions() {
     toast(ok ? 'Pedido copiado. Cole no Claude.' : 'Não foi possível copiar');
   };
 
-  /** Muda a lista de exercícios do tópico a partir da versão mais recente dele. */
-  const changeExercises = (
-    topicId: string,
-    change: (list: TopicExercise[], topic: Topic) => TopicExercise[],
-  ): Promise<Topic | undefined> => {
-    const run = exerciseQueue.then(async () => {
-      const current = await store.topics.get(topicId);
-      if (!current) return undefined;
-      const list = change(topicExercises(current), current);
-      return updateTopic(current, exercisesPatch(list));
-    });
-    exerciseQueue = run.catch(() => undefined);
-    return run;
-  };
-
-  /** Cria um exercício vazio no fim da lista e devolve o id. */
-  const addExercise = async (topicId: string): Promise<string | undefined> => {
-    const created = newExercise(new Date());
-    let full = false;
-    await changeExercises(topicId, (list) => {
-      full = list.length >= MAX_TOPIC_EXERCISES;
-      return full ? list : [...list, created];
-    });
-    if (full) {
-      toast(`Este tópico já tem ${MAX_TOPIC_EXERCISES} exercícios`);
-      return undefined;
-    }
-    return created.id;
-  };
-
   const topicTasks = (topic: Topic) => tasks.filter((t) => t.topicId === topic.id);
   const studyTask = (topic: Topic) => openStudyTask(topic, tasks);
 
@@ -247,8 +214,6 @@ export function useLearningActions() {
     saveMistake,
     removeMistake,
     copyPrompt,
-    changeExercises,
-    addExercise,
     topicTasks,
     studyTask,
   };

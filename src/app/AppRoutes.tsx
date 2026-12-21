@@ -13,7 +13,10 @@ import { LearningPage } from '../features/learning/LearningPage';
 import { MistakesPage } from '../features/learning/MistakesPage';
 import { ReviewPage } from '../features/learning/ReviewPage';
 import { ExercisePage } from '../features/learning/ExercisePage';
-import { ExercisesPage } from '../features/learning/ExercisesPage';
+import {
+  OldExerciseRedirect,
+  OldTopicExercisesRedirect,
+} from '../features/learning/ExerciseRedirects';
 import { TopicPage } from '../features/learning/TopicPage';
 import { TrackPage } from '../features/learning/TrackPage';
 import { Layout } from './Layout';
@@ -30,10 +33,15 @@ export function AppRoutes() {
         <Route path="aprendizado" element={<LearningPage />} />
         <Route path="aprendizado/trilha/:trackId" element={<TrackPage />} />
         <Route path="aprendizado/topico/:topicId" element={<TopicPage />} />
-        <Route path="aprendizado/topico/:topicId/exercicios" element={<ExercisesPage />} />
+        <Route path="aprendizado/exercicio/:exerciseId" element={<ExercisePage />} />
+        {/* Endereços antigos, de quando os exercícios ficavam dentro do tópico. */}
+        <Route
+          path="aprendizado/topico/:topicId/exercicios"
+          element={<OldTopicExercisesRedirect />}
+        />
         <Route
           path="aprendizado/topico/:topicId/exercicios/:exerciseId"
-          element={<ExercisePage />}
+          element={<OldExerciseRedirect />}
         />
         <Route path="aprendizado/revisao" element={<ReviewPage />} />
         <Route path="aprendizado/lacunas" element={<GapsPage />} />

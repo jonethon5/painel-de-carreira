@@ -4,6 +4,7 @@ import type {
   BackupData,
   BaseEntity,
   Discipline,
+  Exercise,
   Gap,
   Material,
   Mistake,
@@ -74,6 +75,7 @@ export interface DataStore {
   resumes: ResumeRepository;
   tracks: EntityRepository<Track>;
   topics: EntityRepository<Topic>;
+  exercises: EntityRepository<Exercise>;
   mistakes: EntityRepository<Mistake>;
   gaps: EntityRepository<Gap>;
   disciplines: EntityRepository<Discipline>;

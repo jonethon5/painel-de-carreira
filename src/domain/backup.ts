@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { migrateBackupExercises } from './exerciseMigration';
 import { mergeById } from './merge';
 import { BACKUP_SCHEMA_VERSION, backupSchema } from './schemas';
 import type {
@@ -7,6 +8,7 @@ import type {
   BackupData,
   BackupSettings,
   Discipline,
+  Exercise,
   Gap,
   Material,
   MaterialFileBackup,
@@ -25,6 +27,7 @@ export interface DataSnapshot {
   resumes: Resume[];
   tracks: Track[];
   topics: Topic[];
+  exercises: Exercise[];
   mistakes: Mistake[];
   gaps: Gap[];
   disciplines: Discipline[];
@@ -51,6 +54,7 @@ export function buildBackup(
     resumeFiles,
     tracks: snapshot.tracks,
     topics: snapshot.topics,
+    exercises: snapshot.exercises,
     mistakes: snapshot.mistakes,
     gaps: snapshot.gaps,
     disciplines: snapshot.disciplines,
@@ -76,6 +80,7 @@ const FIELD_NAMES: Record<string, string> = {
   resumeFiles: 'arquivos de currículo',
   tracks: 'trilhas',
   topics: 'tópicos',
+  exercises: 'exercícios',
   mistakes: 'diário de erros',
   gaps: 'lacunas',
   disciplines: 'disciplinas',
@@ -130,7 +135,16 @@ export function parseBackup(text: string): ParseBackupResult {
   const ids = (items: { id: string }[]) => new Set(items.map((i) => i.id)).size === items.length;
   const { applications, tasks, resumes, tracks, topics, mistakes, gaps, disciplines, assessments } =
     result.data;
-  const lists = [applications, tasks, resumes, tracks, topics, mistakes, gaps];
+  const lists = [
+    applications,
+    tasks,
+    resumes,
+    tracks,
+    topics,
+    result.data.exercises,
+    mistakes,
+    gaps,
+  ];
   if (![...lists, disciplines, assessments, result.data.materials].every(ids)) {
     return { ok: false, error: 'Backup inválido: há registros com id repetido.' };
   }
@@ -142,7 +156,8 @@ export function parseBackup(text: string): ParseBackupResult {
   if (result.data.materialFiles.some((f) => !materialIds.has(f.id))) {
     return { ok: false, error: 'Backup inválido: há arquivo de material sem cadastro.' };
   }
-  return { ok: true, data: result.data };
+  // Backups antigos guardam os exercícios dentro dos tópicos.
+  return { ok: true, data: migrateBackupExercises(result.data) };
 }
 
 export interface BackupSummary {
@@ -152,6 +167,7 @@ export interface BackupSummary {
   resumes: number;
   tracks: number;
   topics: number;
+  exercises: number;
   mistakes: number;
   gaps: number;
   disciplines: number;
@@ -168,6 +184,7 @@ export function summarizeBackup(data: BackupData): BackupSummary {
     resumes: data.resumes.filter((r) => !r.deletedAt).length,
     tracks: data.tracks.filter((t) => !t.deletedAt).length,
     topics: data.topics.filter((t) => !t.deletedAt).length,
+    exercises: data.exercises.filter((e) => !e.deletedAt).length,
     mistakes: data.mistakes.filter((m) => !m.deletedAt).length,
     gaps: data.gaps.filter((g) => !g.deletedAt).length,
     disciplines: data.disciplines.filter((d) => !d.deletedAt).length,
@@ -198,6 +215,7 @@ export function planImport(
       resumes: incoming.resumes,
       tracks: incoming.tracks,
       topics: incoming.topics,
+      exercises: incoming.exercises,
       mistakes: incoming.mistakes,
       gaps: incoming.gaps,
       disciplines: incoming.disciplines,
@@ -214,6 +232,7 @@ export function planImport(
     resumes: mergeById(current.resumes, incoming.resumes),
     tracks: mergeById(current.tracks, incoming.tracks),
     topics: mergeById(current.topics, incoming.topics),
+    exercises: mergeById(current.exercises, incoming.exercises),
     mistakes: mergeById(current.mistakes, incoming.mistakes),
     gaps: mergeById(current.gaps, incoming.gaps),
     disciplines: mergeById(current.disciplines, incoming.disciplines),

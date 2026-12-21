@@ -30,7 +30,8 @@ export function trackColor(color: TrackColor): string {
   return `var(--c-${color})`;
 }
 
-/** Endereço da lista de exercícios de um tópico e de um exercício. */
-export const exercisesPath = (topicId: string) => `/aprendizado/topico/${topicId}/exercicios`;
-export const exercisePath = (topicId: string, exerciseId: string) =>
-  `${exercisesPath(topicId)}/${exerciseId}`;
+/** Endereço da aba de exercícios da trilha e de um exercício. */
+export const trackExercisesPath = (trackId: string) =>
+  `/aprendizado/trilha/${trackId}?aba=exercicios`;
+export const exercisePath = (exerciseId: string) => `/aprendizado/exercicio/${exerciseId}`;
+export const topicPath = (topicId: string) => `/aprendizado/topico/${topicId}`;

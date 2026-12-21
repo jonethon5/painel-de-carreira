@@ -1,21 +1,23 @@
-import { ArrowRight, ClipboardCopy, Plus } from 'lucide-react';
+import { ArrowRight, ClipboardCopy } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useData } from '../../app/contexts';
 import {
+  exerciseCode,
   exerciseStats,
   exerciseStatus,
-  exerciseTitle,
-  topicExercises,
+  nextExerciseNumber,
+  topicExerciseList,
 } from '../../domain/exercises';
 import { exercisePrompt, nextExercisePrompt } from '../../domain/learning';
 import type { Topic, Track } from '../../domain/types';
 import { DifficultyBadge, ExerciseStatusPill } from './ExerciseBits';
-import { exercisePath, exercisesPath } from './presentation';
+import { QuickExerciseForm } from './QuickExerciseForm';
+import { exercisePath, trackExercisesPath } from './presentation';
 import { StudyTimer } from './StudyTimer';
+import { useExerciseActions } from './useExerciseActions';
 import { useLearningActions } from './useLearningActions';
 
-const SHOWN = 4;
-
-/** "Mão na massa" no tópico: resumo dos exercícios e atalhos para a página deles. */
+/** "Mão na massa" no tópico: os exercícios que usaram ele e um atalho para criar outro. */
 export function TopicExercisesSummary({
   topic,
   track,
@@ -23,34 +25,34 @@ export function TopicExercisesSummary({
   topic: Topic;
   track: Track | undefined;
 }) {
-  const actions = useLearningActions();
+  const { exercises } = useData();
+  const { copyPrompt } = useLearningActions();
+  const actions = useExerciseActions();
   const navigate = useNavigate();
-  const list = topicExercises(topic);
+  const list = topicExerciseList(exercises, topic.id);
   const stats = exerciseStats(list);
-  // Os mais recentes primeiro: é onde você parou.
-  const recent = list
-    .map((exercise, index) => ({ exercise, index }))
-    .sort((a, b) => (b.exercise.updatedAt ?? '').localeCompare(a.exercise.updatedAt ?? ''))
-    .slice(0, SHOWN);
-
-  const create = async () => {
-    const id = await actions.addExercise(topic.id);
-    if (id) navigate(exercisePath(topic.id, id));
-  };
 
   return (
     <div className="topic-exercises">
+      <QuickExerciseForm
+        nextCode={exerciseCode({ number: nextExerciseNumber(exercises, topic.trackId) })}
+        onCreate={async (fields) => {
+          const created = await actions.createExercise(topic.trackId, {
+            ...fields,
+            topicIds: [topic.id],
+          });
+          navigate(exercisePath(created.id));
+        }}
+      />
       <div className="lesson-actions">
-        <button type="button" className="btn btn-primary" onClick={() => void create()}>
-          <Plus size={14} aria-hidden />
-          Novo exercício
-        </button>
         <button
           type="button"
           className="btn"
           onClick={() =>
-            void actions.copyPrompt(
-              list.length > 0 ? nextExercisePrompt(track, topic) : exercisePrompt(track, topic),
+            void copyPrompt(
+              list.length > 0
+                ? nextExercisePrompt(track, topic, exercises)
+                : exercisePrompt(track, topic),
             )
           }
         >
@@ -60,29 +62,33 @@ export function TopicExercisesSummary({
         <StudyTimer />
       </div>
 
-      {list.length > 0 && (
+      {list.length > 0 ? (
         <>
           <p className="topic-exercises-stats">
-            {stats.total} {stats.total === 1 ? 'exercício' : 'exercícios'} · {stats.alone} sem ajuda
-            · {stats.help} com ajuda · {stats.trying + stats.todo} por terminar
+            {stats.total} {stats.total === 1 ? 'exercício usou' : 'exercícios usaram'} este tópico ·{' '}
+            {stats.alone} sozinho · {stats.help} com ajuda · {stats.trying + stats.todo} por
+            terminar
           </p>
-          <ul className="topic-exercises-list">
-            {recent.map(({ exercise, index }) => (
+          <ul className="topic-exercises-list" aria-label="Exercícios que usaram este tópico">
+            {list.map((exercise) => (
               <li key={exercise.id}>
-                <Link to={exercisePath(topic.id, exercise.id)}>
+                <Link to={exercisePath(exercise.id)}>
+                  <span className="exercise-code">{exerciseCode(exercise)}</span>
+                  <span className="exercise-name">{exercise.title}</span>
                   <DifficultyBadge difficulty={exercise.difficulty} />
-                  <span className="exercise-name">{exerciseTitle(exercise, index)}</span>
                   <ExerciseStatusPill status={exerciseStatus(exercise)} />
                 </Link>
               </li>
             ))}
           </ul>
         </>
+      ) : (
+        <p className="muted topic-exercises-stats">
+          Nenhum exercício usou este tópico ainda. Crie acima ou marque o tópico num exercício.
+        </p>
       )}
-      <Link className="btn btn-ghost topic-exercises-all" to={exercisesPath(topic.id)}>
-        {list.length > 0
-          ? `Ver todos os exercícios (${list.length})`
-          : 'Abrir a página de exercícios'}
+      <Link className="btn btn-ghost topic-exercises-all" to={trackExercisesPath(topic.trackId)}>
+        Todos os exercícios {track ? `de ${track.name}` : 'da trilha'}
         <ArrowRight size={14} aria-hidden />
       </Link>
     </div>

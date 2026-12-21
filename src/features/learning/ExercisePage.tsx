@@ -6,121 +6,95 @@ import {
   GraduationCap,
   Lightbulb,
   Pencil,
-  Plus,
   Trash2,
 } from 'lucide-react';
 import { useState, type ClipboardEvent } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import { useConfirm, useData } from '../../app/contexts';
+import { useData } from '../../app/contexts';
 import { Topbar } from '../../components/Topbar';
 import { formatDayMonth, toLocalDate } from '../../domain/dates';
+import type { SolvedBy } from '../../domain/enums';
 import {
-  changeExercise,
+  exerciseCode,
   exerciseStatus,
-  exerciseTitle,
   parsePastedExercise,
-  topicExercises,
+  trackExercises,
 } from '../../domain/exercises';
 import { fileNameFor, languageFor } from '../../domain/highlight';
-import {
-  exercisePrompt,
-  hintPrompt,
-  nextExercisePrompt,
-  solutionCheckPrompt,
-} from '../../domain/learning';
-import type { Topic, TopicExercise, Track } from '../../domain/types';
+import { hintPrompt, nextExercisePrompt, solutionCheckPrompt } from '../../domain/learning';
+import type { EntityPatch, Exercise, Topic, Track } from '../../domain/types';
 import { AutoField } from './AutoField';
 import { CodeEditor } from './CodeEditor';
 import { DifficultyBadge, DifficultyPicker, ExerciseStatusPill } from './ExerciseBits';
+import { ExerciseTopics } from './ExerciseTopics';
 import { MarkdownView } from './MarkdownView';
-import { exercisePath, exercisesPath } from './presentation';
+import { exercisePath, trackExercisesPath } from './presentation';
 import { StudyTimer } from './StudyTimer';
 import { useDraft } from './useDraft';
+import { useExerciseActions } from './useExerciseActions';
 import { useLearningActions } from './useLearningActions';
 
 export function ExercisePage() {
-  const { topicId, exerciseId } = useParams();
-  const { topics, tracks, ready } = useData();
+  const { exerciseId } = useParams();
+  const { exercises, tracks, topics, ready } = useData();
   if (!ready) return null;
-  const topic = topics.find((t) => t.id === topicId);
-  if (!topic) return <Navigate to="/aprendizado" replace />;
-  const list = topicExercises(topic);
-  const index = list.findIndex((e) => e.id === exerciseId);
-  const exercise = list[index];
-  if (!exercise) return <Navigate to={exercisesPath(topic.id)} replace />;
-  const track = tracks.find((t) => t.id === topic.trackId);
+  const exercise = exercises.find((e) => e.id === exerciseId);
+  if (!exercise) return <Navigate to="/aprendizado" replace />;
+  const track = tracks.find((t) => t.id === exercise.trackId);
+  const list = trackExercises(exercises, exercise.trackId);
+  const byId = new Map(topics.map((t) => [t.id, t]));
+  const linked = exercise.topicIds.flatMap((id) => byId.get(id) ?? []);
   // A chave reinicia os rascunhos ao trocar de exercício.
   return (
     <ExerciseWorkspace
       key={exercise.id}
       exercise={exercise}
-      topic={topic}
       track={track}
       list={list}
-      index={index}
+      topics={linked}
     />
   );
 }
 
-type Result = 'open' | 'help' | 'alone';
+type Result = 'open' | SolvedBy;
 
 const RESULTS: { value: Result; label: string }[] = [
   { value: 'open', label: 'Ainda não resolvi' },
   { value: 'help', label: 'Resolvi com ajuda' },
-  { value: 'alone', label: 'Resolvi sem ajuda' },
+  { value: 'alone', label: 'Resolvi sozinho' },
 ];
 
 interface WorkspaceProps {
-  topic: Topic;
+  exercise: Exercise;
   track: Track | undefined;
-  exercise: TopicExercise;
-  list: TopicExercise[];
-  index: number;
+  list: Exercise[];
+  /** Tópicos usados, na ordem marcada. */
+  topics: Topic[];
 }
 
-function ExerciseWorkspace({ topic, track, exercise, list, index }: WorkspaceProps) {
-  const actions = useLearningActions();
-  const confirm = useConfirm();
+function ExerciseWorkspace({ exercise, track, list, topics }: WorkspaceProps) {
+  const actions = useExerciseActions();
+  const { copyPrompt } = useLearningActions();
+  const { exercises } = useData();
   const navigate = useNavigate();
+  const index = list.findIndex((e) => e.id === exercise.id);
   const previous = list[index - 1];
   const next = list[index + 1];
   const [editingStatement, setEditingStatement] = useState(!exercise.statement?.trim());
-  // Título lido do texto colado, até o salvo chegar do banco.
-  const [pastedTitle, setPastedTitle] = useState<string>();
 
-  const save = (changes: Partial<TopicExercise>) =>
-    void actions.changeExercises(topic.id, (current) =>
-      changeExercise(current, exercise.id, changes, new Date()),
-    );
+  const save = (changes: EntityPatch<Exercise>) =>
+    void actions.updateExercise(exercise.id, changes);
 
-  const result: Result = exercise.solvedAlone ? 'alone' : exercise.solvedWithHelp ? 'help' : 'open';
-
-  const setResult = (value: Result) =>
-    save({ solvedAlone: value === 'alone', solvedWithHelp: value === 'help' });
+  const result: Result = exercise.solvedBy ?? 'open';
+  // Nos pedidos, o assunto são os tópicos usados (ou o próprio título).
+  const subject = { title: topics.map((t) => t.title).join(', ') || exercise.title };
+  const firstTopic = topics[0];
+  const work = { statement: exercise.statement, attempt: exercise.solution };
+  const listPath = track ? trackExercisesPath(track.id) : '/aprendizado';
 
   const remove = async () => {
-    const filled = exercise.statement?.trim() || exercise.attempt?.trim();
-    if (filled) {
-      const ok = await confirm({
-        title: 'Excluir este exercício?',
-        message: 'O enunciado, a sua solução e as anotações dele serão apagados.',
-        confirmLabel: 'Excluir',
-        destructive: true,
-      });
-      if (!ok) return;
-    }
-    await actions.changeExercises(topic.id, (current) =>
-      current.filter((e) => e.id !== exercise.id),
-    );
-    navigate(exercisesPath(topic.id));
+    if (await actions.removeExercise(exercise)) navigate(listPath);
   };
-
-  const createNext = async () => {
-    const id = await actions.addExercise(topic.id);
-    if (id) navigate(exercisePath(topic.id, id));
-  };
-
-  const title = exerciseTitle(exercise, index);
 
   return (
     <>
@@ -132,9 +106,8 @@ function ExerciseWorkspace({ topic, track, exercise, list, index }: WorkspacePro
             icon: <GraduationCap size={14} aria-hidden />,
           },
           ...(track ? [{ label: track.name, to: `/aprendizado/trilha/${track.id}` }] : []),
-          { label: topic.title, to: `/aprendizado/topico/${topic.id}` },
-          { label: 'Exercícios', to: exercisesPath(topic.id) },
-          { label: `#${index + 1}` },
+          { label: 'Exercícios', to: listPath },
+          { label: exerciseCode(exercise) },
         ]}
         actions={<span className="muted hide-mobile">Salvo automaticamente</span>}
       />
@@ -143,20 +116,15 @@ function ExerciseWorkspace({ topic, track, exercise, list, index }: WorkspacePro
         <header className="exercise-head">
           <div className="exercise-head-main">
             <div className="exercise-head-top">
+              <span className="exercise-code">{exerciseCode(exercise)}</span>
               <DifficultyBadge difficulty={exercise.difficulty} />
               <ExerciseStatusPill status={exerciseStatus(exercise)} />
               <span className="muted">
-                #{index + 1} de {list.length}
-                {exercise.createdAt &&
-                  ` · criado em ${formatDayMonth(toLocalDate(new Date(exercise.createdAt)))}`}
+                {index + 1} de {list.length} · criado em{' '}
+                {formatDayMonth(toLocalDate(new Date(exercise.createdAt)))}
               </span>
             </div>
-            <TitleInput
-              key={pastedTitle ?? ''}
-              value={exercise.title ?? pastedTitle}
-              placeholder={title}
-              onSave={(value) => save({ title: value?.trim() || undefined })}
-            />
+            <TitleInput value={exercise.title} onSave={(title) => title && save({ title })} />
           </div>
           <div className="exercise-head-actions">
             <DifficultyPicker
@@ -199,22 +167,15 @@ function ExerciseWorkspace({ topic, track, exercise, list, index }: WorkspacePro
                 exercise={exercise}
                 onSave={save}
                 onDone={() => setEditingStatement(false)}
-                onTitleFilled={setPastedTitle}
               />
             ) : (
               <MarkdownView source={exercise.statement ?? ''} trackName={track?.name} />
             )}
-            {!exercise.statement?.trim() && (
+            {!exercise.statement?.trim() && firstTopic && (
               <button
                 type="button"
                 className="btn"
-                onClick={() =>
-                  void actions.copyPrompt(
-                    list.some((e) => e.statement?.trim())
-                      ? nextExercisePrompt(track, topic)
-                      : exercisePrompt(track, topic),
-                  )
-                }
+                onClick={() => void copyPrompt(nextExercisePrompt(track, firstTopic, exercises))}
               >
                 <ClipboardCopy size={14} aria-hidden />
                 Copiar pedido de exercício
@@ -235,8 +196,8 @@ function ExerciseWorkspace({ topic, track, exercise, list, index }: WorkspacePro
           <section className="exercise-work" aria-label="Solução">
             <CodeEditor
               label="Minha solução"
-              value={exercise.attempt}
-              onSave={(attempt) => save({ attempt })}
+              value={exercise.solution}
+              onSave={(solution) => save({ solution })}
               fileName={fileNameFor(track?.name)}
               language={languageFor(track?.name)}
               placeholder="// Escreva a sua solução aqui"
@@ -250,7 +211,7 @@ function ExerciseWorkspace({ topic, track, exercise, list, index }: WorkspacePro
                     type="button"
                     data-result={r.value}
                     aria-pressed={result === r.value}
-                    onClick={() => setResult(r.value)}
+                    onClick={() => save({ solvedBy: r.value === 'open' ? undefined : r.value })}
                   >
                     {r.label}
                   </button>
@@ -260,10 +221,8 @@ function ExerciseWorkspace({ topic, track, exercise, list, index }: WorkspacePro
                 <button
                   type="button"
                   className="btn"
-                  disabled={!exercise.attempt?.trim()}
-                  onClick={() =>
-                    void actions.copyPrompt(solutionCheckPrompt(track, topic, exercise))
-                  }
+                  disabled={!exercise.solution?.trim()}
+                  onClick={() => void copyPrompt(solutionCheckPrompt(track, subject, work))}
                 >
                   <ClipboardCopy size={14} aria-hidden />
                   Copiar pedido para conferir
@@ -272,7 +231,7 @@ function ExerciseWorkspace({ topic, track, exercise, list, index }: WorkspacePro
                   type="button"
                   className="btn btn-ghost"
                   disabled={!exercise.statement?.trim()}
-                  onClick={() => void actions.copyPrompt(hintPrompt(track, topic, exercise))}
+                  onClick={() => void copyPrompt(hintPrompt(track, subject, work))}
                 >
                   <Lightbulb size={14} aria-hidden />
                   Pedir uma dica
@@ -283,27 +242,28 @@ function ExerciseWorkspace({ topic, track, exercise, list, index }: WorkspacePro
 
             <nav className="exercise-nav" aria-label="Outros exercícios">
               {previous ? (
-                <Link className="btn btn-ghost" to={exercisePath(topic.id, previous.id)}>
+                <Link className="btn btn-ghost" to={exercisePath(previous.id)}>
                   <ArrowLeft size={14} aria-hidden />
-                  Anterior
+                  {exerciseCode(previous)}
                 </Link>
               ) : (
                 <span />
               )}
               {next ? (
-                <Link className="btn" to={exercisePath(topic.id, next.id)}>
-                  Próximo exercício
+                <Link className="btn" to={exercisePath(next.id)}>
+                  Próximo: {exerciseCode(next)}
                   <ArrowRight size={14} aria-hidden />
                 </Link>
               ) : (
-                <button type="button" className="btn" onClick={() => void createNext()}>
-                  <Plus size={14} aria-hidden />
-                  Novo exercício
-                </button>
+                <Link className="btn btn-ghost" to={listPath}>
+                  Todos os exercícios
+                </Link>
               )}
             </nav>
           </section>
         </div>
+
+        <ExerciseTopics exercise={exercise} />
       </div>
     </>
   );
@@ -311,11 +271,9 @@ function ExerciseWorkspace({ topic, track, exercise, list, index }: WorkspacePro
 
 function TitleInput({
   value,
-  placeholder,
   onSave,
 }: {
-  value: string | undefined;
-  placeholder: string;
+  value: string;
   onSave: (value: string | undefined) => void;
 }) {
   const { draft, setDraft, flush } = useDraft(value, onSave);
@@ -323,7 +281,7 @@ function TitleInput({
     <h1 className="lesson-title exercise-title">
       <input
         value={draft}
-        placeholder={placeholder}
+        placeholder="Título do exercício"
         maxLength={160}
         aria-label="Título do exercício"
         onChange={(e) => setDraft(e.target.value)}
@@ -337,20 +295,17 @@ function TitleInput({
 }
 
 /**
- * Campo do enunciado. Ao colar num campo vazio a resposta do Claude, lê "Título:" e "Nível:"
- * do começo e preenche o título e o nível do exercício.
+ * Campo do enunciado. Ao colar num campo vazio a resposta do Claude, tira "Título:" e
+ * "Dificuldade:" do começo (e preenche a dificuldade, se ainda não tiver).
  */
 function StatementEditor({
   exercise,
   onSave,
   onDone,
-  onTitleFilled,
 }: {
-  exercise: TopicExercise;
-  onSave: (changes: Partial<TopicExercise>) => void;
+  exercise: Exercise;
+  onSave: (changes: EntityPatch<Exercise>) => void;
   onDone: () => void;
-  /** O título veio do texto colado: o campo do título precisa mostrar o novo valor. */
-  onTitleFilled: (title: string) => void;
 }) {
   const { draft, setDraft, flush } = useDraft(exercise.statement, (statement) =>
     onSave({ statement }),
@@ -362,11 +317,9 @@ function StatementEditor({
     if (!parsed.title && !parsed.difficulty) return;
     event.preventDefault();
     setDraft(parsed.statement);
-    const changes: Partial<TopicExercise> = { statement: parsed.statement || undefined };
-    if (parsed.title && !exercise.title?.trim()) changes.title = parsed.title;
+    const changes: EntityPatch<Exercise> = { statement: parsed.statement || undefined };
     if (parsed.difficulty && !exercise.difficulty) changes.difficulty = parsed.difficulty;
     onSave(changes);
-    if (changes.title) onTitleFilled(changes.title);
   };
 
   return (
@@ -378,7 +331,7 @@ function StatementEditor({
         value={draft}
         aria-label="Enunciado"
         placeholder={
-          'Cole aqui o exercício. Se começar com "Título:" e "Nível:", eles são preenchidos sozinhos.\n\nAceita markdown: `código`, **negrito**, listas e blocos ```.'
+          'Cole aqui o enunciado.\n\nAceita markdown: `código`, **negrito**, listas e blocos ```.'
         }
         onChange={(e) => setDraft(e.target.value)}
         onBlur={flush}

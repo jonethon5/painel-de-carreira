@@ -2,7 +2,7 @@ import { addDaysToLocalDate } from './dates';
 import { topicExercises } from './exercises';
 import type { TopicStatus } from './enums';
 import { REVIEW_STEPS } from './schemas';
-import type { EntityPatch, NewEntity, Task, Topic, Track } from './types';
+import type { EntityPatch, Exercise, NewEntity, Task, Topic, Track } from './types';
 
 /** Depois da última etapa, o tópico volta de tempos em tempos (manutenção). */
 export const MAINTENANCE_DAYS = 60;
@@ -35,30 +35,54 @@ export function nextOrder(items: readonly { order: number }[]): number {
   return items.reduce((max, item) => Math.max(max, item.order + 1), 0);
 }
 
-type MasteryFields = Pick<Topic, 'explanation' | 'explainedAlone' | 'solvedAlone' | 'exercises'>;
+type MasteryFields = Pick<
+  Topic,
+  'id' | 'explanation' | 'explainedAlone' | 'solvedAlone' | 'exercises' | 'exercise' | 'attempt'
+>;
 
-/** Resolveu sem ajuda o primeiro exercício ou algum dos outros. */
-export function solvedAnyAlone(topic: Pick<Topic, 'solvedAlone' | 'exercises'>): boolean {
-  return topic.solvedAlone || (topic.exercises ?? []).some((e) => e.solvedAlone);
+/** Exercícios da lista que usaram o tópico. */
+const linkedTo = (topic: Pick<Topic, 'id'>, exercises: readonly Exercise[]) =>
+  exercises.filter((e) => e.topicIds.includes(topic.id));
+
+/**
+ * Resolveu sem ajuda algum exercício que usou o tópico. `exercises` pode ser a lista
+ * inteira: só contam os ligados ao tópico. Os campos antigos do tópico também contam.
+ */
+export function solvedAnyAlone(
+  topic: Pick<Topic, 'id' | 'solvedAlone' | 'exercises'>,
+  exercises: readonly Exercise[] = [],
+): boolean {
+  return (
+    topic.solvedAlone ||
+    (topic.exercises ?? []).some((e) => e.solvedAlone) ||
+    linkedTo(topic, exercises).some((e) => e.solvedBy === 'alone')
+  );
 }
 
-/** Quantos exercícios o tópico tem com alguma solução escrita. */
-export function exercisesAttempted(topic: Pick<Topic, 'attempt' | 'exercises'>): number {
-  const extra = (topic.exercises ?? []).filter((e) => e.attempt?.trim()).length;
-  return (topic.attempt?.trim() ? 1 : 0) + extra;
+/** Quantos exercícios do tópico têm alguma solução escrita. */
+export function exercisesAttempted(
+  topic: Pick<Topic, 'id' | 'attempt' | 'exercises'>,
+  exercises: readonly Exercise[] = [],
+): number {
+  const inner = (topic.exercises ?? []).filter((e) => e.attempt?.trim()).length;
+  const linked = linkedTo(topic, exercises).filter((e) => e.solution?.trim()).length;
+  return (topic.attempt?.trim() ? 1 : 0) + inner + linked;
 }
 
 /** O que ainda falta para poder marcar como "Dominado". Vazio = pode. */
-export function masteryBlockers(topic: MasteryFields): string[] {
+export function masteryBlockers(
+  topic: MasteryFields,
+  exercises: readonly Exercise[] = [],
+): string[] {
   const missing: string[] = [];
   if (!topic.explanation?.trim()) missing.push('Escrever a explicação com as suas palavras');
   if (!topic.explainedAlone) missing.push('Explicar sem olhar');
-  if (!solvedAnyAlone(topic)) missing.push('Resolver um exercício sem ajuda');
+  if (!solvedAnyAlone(topic, exercises)) missing.push('Resolver um exercício sem ajuda');
   return missing;
 }
 
-export function canMaster(topic: MasteryFields): boolean {
-  return masteryBlockers(topic).length === 0;
+export function canMaster(topic: MasteryFields, exercises: readonly Exercise[] = []): boolean {
+  return masteryBlockers(topic, exercises).length === 0;
 }
 
 /**
@@ -69,10 +93,11 @@ export function topicStatusPatch(
   topic: Topic,
   next: TopicStatus,
   now: Date,
+  exercises: readonly Exercise[] = [],
 ): EntityPatch<Topic> | null {
   if (topic.status === next) return {};
   if (next === 'mastered') {
-    if (!canMaster(topic)) return null;
+    if (!canMaster(topic, exercises)) return null;
     return { status: next, masteredAt: now.toISOString() };
   }
   return { status: next, masteredAt: undefined };
@@ -88,6 +113,7 @@ export function topicEditPatch(
   topic: Topic,
   changes: EntityPatch<Topic>,
   today: string,
+  exercises: readonly Exercise[] = [],
 ): EntityPatch<Topic> {
   const merged = { ...topic, ...changes };
   const patch: EntityPatch<Topic> = { ...changes };
@@ -102,7 +128,7 @@ export function topicEditPatch(
     patch.reviewStep = 0;
     patch.reviewDue = addDaysToLocalDate(today, REVIEW_STEPS[0]);
   }
-  if (merged.status === 'mastered' && !canMaster(merged)) {
+  if (merged.status === 'mastered' && !canMaster(merged, exercises)) {
     patch.status = 'practicing';
     patch.masteredAt = undefined;
   }
@@ -185,10 +211,10 @@ export interface CycleStep {
 }
 
 /** As etapas do ciclo de estudo, na ordem, e quais já foram feitas. */
-export function cycleSteps(topic: Topic): CycleStep[] {
+export function cycleSteps(topic: Topic, exercises: readonly Exercise[] = []): CycleStep[] {
   return [
     { key: 'guess', label: 'Palpite', done: Boolean(topic.guess?.trim()) },
-    { key: 'exercise', label: 'Exercício', done: exercisesAttempted(topic) > 0 },
+    { key: 'exercise', label: 'Exercício', done: exercisesAttempted(topic, exercises) > 0 },
     {
       key: 'explanation',
       label: 'Explicação',
@@ -222,10 +248,17 @@ export function exercisePrompt(track: Track | undefined, topic: Topic): string {
 /**
  * Pedido para o Claude: mais um exercício, num cenário diferente dos que você já fez.
  */
-export function nextExercisePrompt(track: Track | undefined, topic: Topic): string {
+export function nextExercisePrompt(
+  track: Track | undefined,
+  topic: Topic,
+  exercises: readonly Exercise[] = [],
+): string {
   const language = track?.name ?? 'programação';
   const compare = compareLanguage(track);
-  const done = topicExercises(topic)
+  const done = [
+    ...topicExercises(topic),
+    ...linkedTo(topic, exercises).map((e) => ({ title: e.title, statement: e.statement })),
+  ]
     .filter((e) => e.title?.trim() || e.statement?.trim())
     .map((e) => {
       const summary = e.statement?.replace(/\s+/g, ' ').trim() ?? '';
@@ -251,7 +284,7 @@ export function nextExercisePrompt(track: Track | undefined, topic: Topic): stri
 
 /** Formato pedido para o exercício: o app lê o título e o nível ao colar. */
 const EXERCISE_FORMAT =
-  'Comece com uma linha "Título: ..." e outra "Nível: fácil, médio ou difícil"; depois o enunciado com exemplos de entrada e saída.';
+  'Comece com uma linha "Título: ..." e outra "Dificuldade: fácil, média ou difícil"; depois o enunciado com exemplos de entrada e saída.';
 
 /** Pedido para o Claude: uma dica para destravar, sem a resposta. */
 export function hintPrompt(
@@ -294,7 +327,7 @@ export function explanationCheckPrompt(track: Track | undefined, topic: Topic): 
 /** Pedido para o Claude: conferir a sua solução de um exercício (o primeiro, por padrão). */
 export function solutionCheckPrompt(
   track: Track | undefined,
-  topic: Topic,
+  topic: Pick<Topic, 'title' | 'exercise' | 'attempt'>,
   exercise: { statement?: string; attempt?: string } = {
     statement: topic.exercise,
     attempt: topic.attempt,

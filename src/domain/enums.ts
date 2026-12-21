@@ -216,14 +216,23 @@ export const MODALITY_LABELS: Record<Modality, string> = {
   onsite: 'Presencial (polo)',
 };
 
-/** Nível de um exercício do tópico. */
+/** Dificuldade de um exercício. */
 export const EXERCISE_DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
 export type ExerciseDifficulty = (typeof EXERCISE_DIFFICULTIES)[number];
 
 export const EXERCISE_DIFFICULTY_LABELS: Record<ExerciseDifficulty, string> = {
   easy: 'Fácil',
-  medium: 'Médio',
+  medium: 'Média',
   hard: 'Difícil',
+};
+
+/** Como o exercício foi resolvido. */
+export const SOLVED_BY = ['alone', 'help'] as const;
+export type SolvedBy = (typeof SOLVED_BY)[number];
+
+export const SOLVED_BY_LABELS: Record<SolvedBy, string> = {
+  alone: 'Resolvi sozinho',
+  help: 'Resolvi com ajuda',
 };
 
 /** Papel de um contato da vaga. */

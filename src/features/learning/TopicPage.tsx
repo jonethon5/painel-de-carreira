@@ -57,7 +57,7 @@ export function TopicPage() {
 type MistakeEditing = { mistake?: Mistake } | null;
 
 function TopicLesson({ topic, track }: { topic: Topic; track: Track | undefined }) {
-  const { topics, mistakes } = useData();
+  const { topics, exercises, mistakes } = useData();
   const { today } = useToday();
   const navigate = useNavigate();
   const actions = useLearningActions();
@@ -66,8 +66,8 @@ function TopicLesson({ topic, track }: { topic: Topic; track: Track | undefined 
   const save = (changes: EntityPatch<Topic>) => void actions.updateTopic(topic, changes);
   const language = track?.name ?? 'a linguagem';
   const compare = compareLanguage(track);
-  const steps = cycleSteps(topic);
-  const blockers = masteryBlockers(topic);
+  const steps = cycleSteps(topic, exercises);
+  const blockers = masteryBlockers(topic, exercises);
   const position = topics
     .filter((t) => t.trackId === topic.trackId)
     .sort((a, b) => a.order - b.order)
@@ -351,7 +351,7 @@ function TopicLesson({ topic, track }: { topic: Topic; track: Track | undefined 
               {[
                 ['Explicação escrita', Boolean(topic.explanation?.trim())],
                 ['Explicou sem olhar', topic.explainedAlone],
-                ['Exercício sem ajuda', solvedAnyAlone(topic)],
+                ['Exercício sem ajuda', solvedAnyAlone(topic, exercises)],
               ].map(([label, done]) => (
                 <li key={String(label)} data-done={done || undefined}>
                   {done ? <Check size={13} aria-hidden /> : <X size={13} aria-hidden />}

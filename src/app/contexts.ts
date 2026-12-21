@@ -3,6 +3,7 @@ import type {
   Application,
   Assessment,
   Discipline,
+  Exercise,
   Gap,
   Material,
   Mistake,
@@ -21,6 +22,7 @@ export interface DataState {
   resumes: Resume[];
   tracks: Track[];
   topics: Topic[];
+  exercises: Exercise[];
   mistakes: Mistake[];
   gaps: Gap[];
   disciplines: Discipline[];

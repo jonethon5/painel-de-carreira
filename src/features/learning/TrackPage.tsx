@@ -27,29 +27,34 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useMemo, useState, type CSSProperties, type FormEvent } from 'react';
-import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useData } from '../../app/contexts';
 import { useToday } from '../../app/useNow';
 import { DatePick } from '../../components/DatePick';
 import { Menu } from '../../components/Menu';
+import { TabPanel, Tabs } from '../../components/Tabs';
 import { StatusIcon } from '../../components/StatusIcon';
 import { Topbar } from '../../components/Topbar';
 import { formatRelativeDay } from '../../domain/dates';
 import { TOPIC_STATUS_LABELS, TOPIC_STATUSES } from '../../domain/enums';
 import { canMaster, cycleSteps, trackProgress } from '../../domain/learning';
+import { exerciseStats, trackExercises } from '../../domain/exercises';
 import type { Topic, Track } from '../../domain/types';
 import { MaterialsList } from './MaterialsList';
 import { ProgressBar } from './ProgressBar';
 import { StudySources } from './StudySources';
 import { TrackBadge } from './TrackBadge';
 import { TrackDialog } from './TrackDialog';
+import { TrackExercises } from './TrackExercises';
 import { TOPIC_STATUS_ICON, trackColor } from './presentation';
 import { useLearningActions } from './useLearningActions';
 
 export function TrackPage() {
   const { trackId } = useParams();
-  const { tracks, topics, ready } = useData();
+  const { tracks, topics, exercises, ready } = useData();
   const { today } = useToday();
+  const [search, setSearch] = useSearchParams();
+  const tab: TrackTab = search.get('aba') === 'exercicios' ? 'exercicios' : 'topicos';
   const navigate = useNavigate();
   const actions = useLearningActions();
   const [editing, setEditing] = useState(false);
@@ -70,6 +75,10 @@ export function TrackPage() {
   if (!track) return <Navigate to="/aprendizado" replace />;
 
   const progress = trackProgress(own, today);
+  const ownExercises = trackExercises(exercises, track.id);
+  const solved = exerciseStats(ownExercises);
+  const changeTab = (next: TrackTab) =>
+    setSearch(next === 'exercicios' ? { aba: 'exercicios' } : {}, { replace: true });
 
   const addTopic = async (event: FormEvent) => {
     event.preventDefault();
@@ -149,73 +158,106 @@ export function TrackPage() {
           </div>
         </header>
 
-        <ol className="how-steps" aria-label="Como funciona">
-          <li>
-            <strong>1</strong> Adicione o tópico
-          </li>
-          <li>
-            <strong>2</strong>
-            <span>
-              Marque <em>Estudar em</em>: vira tarefa em Tarefas
-            </span>
-          </li>
-          <li>
-            <strong>3</strong> Abra o tópico e faça o ciclo
-          </li>
-          <li>
-            <strong>4</strong>
-            <span>
-              Revise quando aparecer em <Link to="/aprendizado/revisao">Revisão</Link>
-            </span>
-          </li>
-        </ol>
+        <Tabs
+          idPrefix="trilha"
+          label="Conteúdo da trilha"
+          className="tabs-page"
+          active={tab}
+          onChange={changeTab}
+          tabs={[
+            { id: 'topicos', label: 'Tópicos', badge: String(own.length) },
+            {
+              id: 'exercicios',
+              label: 'Exercícios',
+              badge:
+                ownExercises.length > 0
+                  ? `${solved.alone + solved.help}/${ownExercises.length}`
+                  : undefined,
+              badgeLabel: `${solved.alone + solved.help} de ${ownExercises.length} resolvidos`,
+            },
+          ]}
+        />
 
-        {own.length > 0 && (
-          <div className="topic-head" aria-hidden>
-            <span />
-            <span>Tópico</span>
-            <span>Status</span>
-            <span className="hide-mobile">Estudar em</span>
-            <span className="hide-mobile">Revisão</span>
-            <span />
-          </div>
-        )}
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-          <SortableContext items={own.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-            <ol className="topic-list">
-              {own.map((topic, index) => (
-                <TopicRow
-                  key={topic.id}
-                  topic={topic}
-                  track={track}
-                  index={index}
-                  count={own.length}
-                  today={today}
-                />
-              ))}
-            </ol>
-          </SortableContext>
-        </DndContext>
+        <TabPanel idPrefix="trilha" id="topicos" active={tab === 'topicos'} className="track-tab">
+          <ol className="how-steps" aria-label="Como funciona">
+            <li>
+              <strong>1</strong> Adicione o tópico
+            </li>
+            <li>
+              <strong>2</strong>
+              <span>
+                Marque <em>Estudar em</em>: vira tarefa em Tarefas
+              </span>
+            </li>
+            <li>
+              <strong>3</strong> Abra o tópico e faça o ciclo
+            </li>
+            <li>
+              <strong>4</strong>
+              <span>
+                Revise quando aparecer em <Link to="/aprendizado/revisao">Revisão</Link>
+              </span>
+            </li>
+          </ol>
 
-        <form className="topic-add" onSubmit={addTopic}>
-          <Plus size={15} aria-hidden />
-          <label className="sr-only" htmlFor="new-topic">
-            Novo tópico
-          </label>
-          <input
-            id="new-topic"
-            className="input"
-            placeholder={
-              own.length ? 'Adicionar tópico…' : 'Primeiro tópico. Ex.: if/else, for-each, Streams'
-            }
-            value={newTitle}
-            maxLength={160}
-            onChange={(e) => setNewTitle(e.target.value)}
-          />
-          <button type="submit" className="btn" disabled={!newTitle.trim()}>
-            Adicionar
-          </button>
-        </form>
+          {own.length > 0 && (
+            <div className="topic-head" aria-hidden>
+              <span />
+              <span>Tópico</span>
+              <span>Status</span>
+              <span className="hide-mobile">Estudar em</span>
+              <span className="hide-mobile">Revisão</span>
+              <span />
+            </div>
+          )}
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+            <SortableContext items={own.map((t) => t.id)} strategy={verticalListSortingStrategy}>
+              <ol className="topic-list">
+                {own.map((topic, index) => (
+                  <TopicRow
+                    key={topic.id}
+                    topic={topic}
+                    track={track}
+                    index={index}
+                    count={own.length}
+                    today={today}
+                  />
+                ))}
+              </ol>
+            </SortableContext>
+          </DndContext>
+
+          <form className="topic-add" onSubmit={addTopic}>
+            <Plus size={15} aria-hidden />
+            <label className="sr-only" htmlFor="new-topic">
+              Novo tópico
+            </label>
+            <input
+              id="new-topic"
+              className="input"
+              placeholder={
+                own.length
+                  ? 'Adicionar tópico…'
+                  : 'Primeiro tópico. Ex.: if/else, for-each, Streams'
+              }
+              value={newTitle}
+              maxLength={160}
+              onChange={(e) => setNewTitle(e.target.value)}
+            />
+            <button type="submit" className="btn" disabled={!newTitle.trim()}>
+              Adicionar
+            </button>
+          </form>
+        </TabPanel>
+
+        <TabPanel
+          idPrefix="trilha"
+          id="exercicios"
+          active={tab === 'exercicios'}
+          className="track-tab"
+        >
+          <TrackExercises track={track} />
+        </TabPanel>
 
         <div className="track-extra">
           <section className="side-card">
@@ -245,6 +287,8 @@ export function TrackPage() {
   );
 }
 
+type TrackTab = 'topicos' | 'exercicios';
+
 interface TopicRowProps {
   topic: Topic;
   track: Track;
@@ -256,6 +300,7 @@ interface TopicRowProps {
 function TopicRow({ topic, track, index, count, today }: TopicRowProps) {
   const navigate = useNavigate();
   const actions = useLearningActions();
+  const { exercises } = useData();
   const {
     attributes,
     listeners,
@@ -265,7 +310,7 @@ function TopicRow({ topic, track, index, count, today }: TopicRowProps) {
     transition,
     isDragging,
   } = useSortable({ id: topic.id });
-  const steps = cycleSteps(topic);
+  const steps = cycleSteps(topic, exercises);
   const study = actions.studyTask(topic);
   const dueNow = topic.reviewDue !== undefined && topic.reviewDue <= today;
   const overdue = topic.reviewDue !== undefined && topic.reviewDue < today;
@@ -320,12 +365,13 @@ function TopicRow({ topic, track, index, count, today }: TopicRowProps) {
         }
         items={TOPIC_STATUSES.map((status) => ({
           label:
-            status === 'mastered' && !canMaster(topic)
+            status === 'mastered' && !canMaster(topic, exercises)
               ? `${TOPIC_STATUS_LABELS[status]} (falta a regra)`
               : TOPIC_STATUS_LABELS[status],
           icon: <StatusIcon kind={TOPIC_STATUS_ICON[status]} />,
           checked: status === topic.status,
-          disabled: status === 'mastered' && !canMaster(topic) && topic.status !== 'mastered',
+          disabled:
+            status === 'mastered' && !canMaster(topic, exercises) && topic.status !== 'mastered',
           onSelect: () => status !== topic.status && void actions.setTopicStatus(topic, status),
         }))}
       />

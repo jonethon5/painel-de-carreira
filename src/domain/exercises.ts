@@ -1,10 +1,13 @@
 import { EXERCISE_DIFFICULTIES, type ExerciseDifficulty } from './enums';
-import type { EntityPatch, Topic, TopicExercise } from './types';
+import type { Exercise, NewEntity, Topic, TopicExercise } from './types';
 
 /** Id do exercício que ainda mora nos campos antigos do tópico. Fica o mesmo depois de migrar. */
 export const legacyExerciseId = (topic: Pick<Topic, 'id'>) => `${topic.id}-1`;
 
-/** Todos os exercícios do tópico, na ordem: o antigo (se houver) e depois a lista. */
+/**
+ * Exercícios guardados dentro do tópico (formato antigo), na ordem: o dos campos antigos
+ * (se houver) e depois a lista. Usado só para migrar.
+ */
 export function topicExercises(
   topic: Pick<Topic, 'id' | 'exercise' | 'attempt' | 'solvedAlone' | 'exercises'>,
 ): TopicExercise[] {
@@ -23,31 +26,58 @@ export function topicExercises(
   ];
 }
 
-/** Grava a lista inteira e esvazia os campos antigos. */
-export function exercisesPatch(list: TopicExercise[]): EntityPatch<Topic> {
-  return { exercises: list, exercise: undefined, attempt: undefined, solvedAlone: false };
+/** Código curto do exercício: 1 → "d01", 123 → "d123". */
+export const exerciseCode = (exercise: Pick<Exercise, 'number'>) =>
+  `d${String(exercise.number).padStart(2, '0')}`;
+
+/** Próximo número livre na trilha. */
+export function nextExerciseNumber(exercises: readonly Exercise[], trackId: string): number {
+  return (
+    exercises.reduce((max, e) => (e.trackId === trackId ? Math.max(max, e.number) : max), 0) + 1
+  );
 }
 
-export function newExercise(now: Date, fields: Partial<TopicExercise> = {}): TopicExercise {
-  const at = now.toISOString();
-  return { id: crypto.randomUUID(), solvedAlone: false, createdAt: at, updatedAt: at, ...fields };
+/** Exercícios da trilha, por número. */
+export function trackExercises(exercises: readonly Exercise[], trackId: string): Exercise[] {
+  return exercises
+    .filter((e) => e.trackId === trackId)
+    .sort((a, b) => a.number - b.number || a.createdAt.localeCompare(b.createdAt));
 }
 
-/** Aplica mudanças num exercício. "Resolvi sem ajuda" e "com ajuda" não valem juntos. */
-export function changeExercise(
-  list: readonly TopicExercise[],
-  id: string,
-  changes: Partial<TopicExercise>,
-  now: Date,
-): TopicExercise[] {
-  return list.map((exercise) => {
-    if (exercise.id !== id) return exercise;
-    const next = { ...exercise, ...changes, updatedAt: now.toISOString() };
-    if (changes.solvedAlone) next.solvedWithHelp = false;
-    if (changes.solvedWithHelp) next.solvedAlone = false;
-    return next;
-  });
+/** Exercícios que usaram o tópico, por número. */
+export function topicExerciseList(exercises: readonly Exercise[], topicId: string): Exercise[] {
+  return exercises
+    .filter((e) => e.topicIds.includes(topicId))
+    .sort((a, b) => a.number - b.number || a.createdAt.localeCompare(b.createdAt));
 }
+
+/** Exercício novo, só com o que o cadastro rápido pede. */
+export function newTrackExercise(
+  trackId: string,
+  number: number,
+  fields: {
+    title: string;
+    difficulty?: ExerciseDifficulty;
+    statement?: string;
+    topicIds?: string[];
+  },
+): NewEntity<Exercise> {
+  return {
+    trackId,
+    number,
+    title: fields.title.trim(),
+    difficulty: fields.difficulty,
+    statement: fields.statement?.trim() || undefined,
+    topicIds: fields.topicIds ?? [],
+  };
+}
+
+/** Liga um tópico ao exercício (sem repetir). */
+export const withTopic = (topicIds: readonly string[], topicId: string): string[] =>
+  topicIds.includes(topicId) ? [...topicIds] : [...topicIds, topicId];
+
+export const withoutTopic = (topicIds: readonly string[], topicId: string): string[] =>
+  topicIds.filter((id) => id !== topicId);
 
 export type ExerciseStatus = 'new' | 'trying' | 'help' | 'alone';
 
@@ -55,29 +85,17 @@ export const EXERCISE_STATUS_LABELS: Record<ExerciseStatus, string> = {
   new: 'Para fazer',
   trying: 'Em andamento',
   help: 'Resolvido com ajuda',
-  alone: 'Resolvido sem ajuda',
+  alone: 'Resolvido sozinho',
 };
 
-export function exerciseStatus(exercise: TopicExercise): ExerciseStatus {
-  if (exercise.solvedAlone) return 'alone';
-  if (exercise.solvedWithHelp) return 'help';
-  if (exercise.attempt?.trim()) return 'trying';
+export function exerciseStatus(exercise: Pick<Exercise, 'solvedBy' | 'solution'>): ExerciseStatus {
+  if (exercise.solvedBy === 'alone') return 'alone';
+  if (exercise.solvedBy === 'help') return 'help';
+  if (exercise.solution?.trim()) return 'trying';
   return 'new';
 }
 
-/** Título para mostrar: o que você deu, a primeira linha do enunciado ou "Exercício N". */
-export function exerciseTitle(exercise: TopicExercise, index: number): string {
-  const own = exercise.title?.trim();
-  if (own) return own;
-  const firstLine = exercise.statement
-    ?.split('\n')
-    .map((line) => line.replace(/^[#>*\-\s]+/, '').trim())
-    .find(Boolean);
-  if (firstLine) return firstLine.length > 80 ? `${firstLine.slice(0, 77)}…` : firstLine;
-  return `Exercício ${index + 1}`;
-}
-
-export function exerciseStats(list: readonly TopicExercise[]) {
+export function exerciseStats(list: readonly Pick<Exercise, 'solvedBy' | 'solution'>[]) {
   const statuses = list.map(exerciseStatus);
   return {
     total: list.length,
@@ -88,9 +106,33 @@ export function exerciseStats(list: readonly TopicExercise[]) {
   };
 }
 
+/** Primeira linha com texto do enunciado, sem marcações, para servir de título. */
+export function statementTitle(statement: string | undefined): string | undefined {
+  const firstLine = statement
+    ?.split('\n')
+    .map((line) => line.replace(/^[#>*\-\s]+/, '').trim())
+    .find(Boolean);
+  if (!firstLine) return undefined;
+  return firstLine.length > 80 ? `${firstLine.slice(0, 77)}…` : firstLine;
+}
+
 /** Linhas de código escritas (sem contar as vazias). */
 export const codeLines = (code: string | undefined) =>
   (code ?? '').split('\n').filter((line) => line.trim()).length;
+
+const NUMBERED_TITLE =
+  /^\s*(?:desafio|exerc[ií]cio|ex|d)\s*(?:n[º°o]\.?|#)?\s*0*(\d{1,4})\b\s*(?:[:.)\-–—]\s*)?/i;
+
+/**
+ * Separa o número do título: "Desafio 07: Soma de pares" → 7 e "Soma de pares".
+ * Sem número no começo, o título fica inteiro.
+ */
+export function splitExerciseNumber(title: string): { number?: number; name: string } {
+  const match = NUMBERED_TITLE.exec(title);
+  const number = match ? Number(match[1]) : NaN;
+  if (!match || !(number >= 1)) return { name: title.trim() };
+  return { number, name: title.slice(match[0].length).trim() };
+}
 
 const DIFFICULTY_WORDS: Record<string, ExerciseDifficulty> = {
   facil: 'easy',
@@ -105,8 +147,8 @@ const DIFFICULTY_WORDS: Record<string, ExerciseDifficulty> = {
 };
 
 /**
- * Lê "Título:" e "Nível:" no começo de um enunciado colado (os pedidos prontos pedem esse
- * formato) e devolve o resto como enunciado.
+ * Lê "Título:" e "Nível:" (ou "Dificuldade:") no começo de um enunciado colado (os pedidos
+ * prontos pedem esse formato) e devolve o resto como enunciado.
  */
 export function parsePastedExercise(text: string): {
   title?: string;
@@ -121,7 +163,7 @@ export function parsePastedExercise(text: string): {
     const line = (lines[start] ?? '').replace(/[*_#]/g, '').trim();
     if (!line) continue;
     const titleMatch = /^t[ií]tulo\s*:\s*(.+)$/i.exec(line);
-    const levelMatch = /^n[ií]vel\s*:\s*(.+)$/i.exec(line);
+    const levelMatch = /^(?:n[ií]vel|dificuldade)\s*:\s*(.+)$/i.exec(line);
     if (titleMatch && !title) title = (titleMatch[1] ?? '').trim().slice(0, 160);
     else if (levelMatch && !difficulty) {
       const word = (levelMatch[1] ?? '')
