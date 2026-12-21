@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  BookA,
   BookOpen,
   CalendarDays,
   CheckCircle2,
@@ -105,6 +106,12 @@ export function LearningPage() {
               icon={<AlertTriangle size={16} aria-hidden />}
               value={mistakes.length}
               label={mistakes.length === 1 ? 'erro no diário' : 'erros no diário'}
+            />
+            <Tile
+              to="/aprendizado/termos"
+              icon={<BookA size={16} aria-hidden />}
+              value={terms.length}
+              label={terms.length === 1 ? 'termo no glossário' : 'termos no glossário'}
             />
           </div>
 
