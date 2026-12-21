@@ -177,6 +177,34 @@ describe('importar lista de termos', () => {
     ]);
   });
 
+  it('a 6ª coluna é "Onde usei ou vi"; o exemplo do meio pode ter | e ||', () => {
+    const text = [
+      'Termo | Área | O que é | Para que serve | Exemplo | Onde usei ou vi',
+      'Pipe | DevOps | Liga a saída de um comando na entrada de outro | Filtrar logs | cat app.log | grep erro | projeto-exemplo: scripts/logs.sh',
+      'Ou lógico | Linguagem | Verdadeiro se um dos lados for | Condições | a || b | api-exemplo: src/regras.ts',
+    ].join('\n');
+    const result = parseTermList(text, [], areas);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.rows.map((row) => row.draft)).toEqual([
+      {
+        name: 'Pipe',
+        area: 'DevOps',
+        meaning: 'Liga a saída de um comando na entrada de outro',
+        purpose: 'Filtrar logs',
+        example: 'cat app.log | grep erro',
+        seenAt: 'projeto-exemplo: scripts/logs.sh',
+      },
+      {
+        name: 'Ou lógico',
+        area: 'Linguagem',
+        meaning: 'Verdadeiro se um dos lados for',
+        purpose: 'Condições',
+        example: 'a || b',
+        seenAt: 'api-exemplo: src/regras.ts',
+      },
+    ]);
+  });
+
   it('marca o que já existe, o que se repete na lista e o que é inválido', () => {
     const result = parseTermList(
       ['kanban | Metodologia', 'Trigger', 'TRIGGER', ` | Geral`, `${'x'.repeat(121)}`].join('\n'),

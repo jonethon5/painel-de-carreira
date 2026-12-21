@@ -110,7 +110,7 @@ describe('Glossário de termos', () => {
     await store.terms.create(newTerm('Kanban', { area: 'Metodologia' }));
     renderAt(store, '/aprendizado/termos');
 
-    const input = await screen.findByPlaceholderText('Novo termo: digite o nome e aperte Enter');
+    const input = await screen.findByPlaceholderText('Nome do novo termo (ex.: Idempotência)');
     await user.type(input, 'Idempotência{Enter}');
     expect(await screen.findByRole('button', { name: 'Liberar agora' })).toBeInTheDocument();
     expect(screen.getByLabelText('Termo')).toHaveValue('Idempotência');
@@ -201,7 +201,7 @@ describe('Termos dentro da trilha', () => {
     expect(screen.queryByRole('button', { name: 'Abrir Idempotência' })).not.toBeInTheDocument();
 
     await user.type(
-      screen.getByPlaceholderText('Novo termo de Java: digite o nome e aperte Enter'),
+      screen.getByPlaceholderText('Nome do novo termo de Java (ex.: Interface)'),
       'Stream{Enter}',
     );
     expect(await screen.findByRole('button', { name: 'Liberar agora' })).toBeInTheDocument();
@@ -225,7 +225,7 @@ describe('Termos dentro da trilha', () => {
     renderAt(store, `/aprendizado/trilha/${java.id}?aba=termos`);
 
     await user.type(
-      await screen.findByPlaceholderText('Novo termo de Java: digite o nome e aperte Enter'),
+      await screen.findByPlaceholderText('Nome do novo termo de Java (ex.: Interface)'),
       'interface{Enter}',
     );
     expect(await screen.findByRole('button', { name: 'Liberar agora' })).toBeInTheDocument();

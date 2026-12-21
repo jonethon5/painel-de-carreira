@@ -84,14 +84,17 @@ export function TermList({ track }: { track?: Track }) {
         className="input"
         placeholder={
           track
-            ? `Novo termo de ${track.name}: digite o nome e aperte Enter`
-            : 'Novo termo: digite o nome e aperte Enter'
+            ? `Nome do novo termo de ${track.name} (ex.: Interface)`
+            : 'Nome do novo termo (ex.: Idempotência)'
         }
         value={name}
         maxLength={120}
         autoComplete="off"
         onChange={(e) => setName(e.target.value)}
       />
+      <button type="submit" className="btn" disabled={!name.trim()}>
+        Adicionar
+      </button>
     </form>
   );
 

@@ -127,7 +127,6 @@ export function Layout() {
           to: '/aprendizado/revisao',
           badge: reviewsToday || undefined,
         },
-        { label: 'Termos', to: '/aprendizado/termos' },
         { label: 'Lacunas', to: '/aprendizado/lacunas' },
         { label: 'Diário de erros', to: '/aprendizado/erros' },
       ],

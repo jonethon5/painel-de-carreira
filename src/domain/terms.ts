@@ -346,20 +346,25 @@ const FIELD_LABELS: Record<DraftKey, string> = {
 
 /** Uma linha "Termo | Área | O que é | Para que serve | Exemplo". */
 function parseLine(line: string): Partial<Record<DraftKey, unknown>> {
-  const [name, area, meaning, purpose, ...rest] = line.split('|');
+  // "||" (ex.: a || b no código) não separa colunas; só a barra sozinha.
+  const [name, area, meaning, purpose, ...rest] = line.split(/(?<!\|)\|(?!\|)/);
+  // Com 6 colunas ou mais, a última é "Onde usei ou vi" e o exemplo fica com o meio,
+  // que pode ter "|" dentro (ex.: cat log | grep erro).
+  const seenAt = rest.length > 1 ? rest.pop() : undefined;
   return {
     name,
     area,
     meaning: meaning === undefined ? undefined : unescape(meaning),
     purpose: purpose === undefined ? undefined : unescape(purpose),
-    // O exemplo é o último campo: pode ter "|" dentro (ex.: a || b).
     example: rest.length > 0 ? unescape(rest.join('|')) : undefined,
+    seenAt,
   };
 }
 
 /**
  * Lê a lista colada: JSON (lista de objetos ou de nomes) ou uma linha por termo no formato
- * "Termo | Área | O que é | Para que serve | Exemplo". Só o termo é obrigatório.
+ * "Termo | Área | O que é | Para que serve | Exemplo | Onde usei ou vi". Só o termo é
+ * obrigatório.
  * Marca o que já existe (mesmo nome), o que se repete na lista e o que é inválido.
  */
 export function parseTermList(

@@ -87,7 +87,8 @@ function TermImportContent({
     >
       <div className="term-import">
         <p className="muted">
-          Uma linha por termo: <code>Termo | Área | O que é | Para que serve | Exemplo</code>. Só o
+          Uma linha por termo:{' '}
+          <code>Termo | Área | O que é | Para que serve | Exemplo | Onde usei ou vi</code>. Só o
           termo é obrigatório; escreva <code>\n</code> para quebrar linha. Também aceita JSON, ex.:{' '}
           <code>
             [{'{'}&quot;termo&quot;: &quot;MVC&quot;, &quot;area&quot;: &quot;Arquitetura&quot;{'}'}
