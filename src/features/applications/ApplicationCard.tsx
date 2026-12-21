@@ -1,4 +1,4 @@
-import { CalendarClock, ExternalLink, FileText, Pencil, Trash2 } from 'lucide-react';
+import { CalendarClock, ContactRound, ExternalLink, FileText, Pencil, Trash2 } from 'lucide-react';
 import { Menu, type MenuItem } from '../../components/Menu';
 import { StatusIcon } from '../../components/StatusIcon';
 import { formatDayMonth, formatDeadline } from '../../domain/dates';
@@ -13,6 +13,7 @@ import {
   type ApplicationStatus,
 } from '../../domain/enums';
 import type { Application } from '../../domain/types';
+import { PhaseProgress } from './PhaseProgress';
 import { APPLICATION_STATUS_ICON, TYPE_COLOR, WORK_MODEL_COLOR } from './presentation';
 
 interface ApplicationViewProps {
@@ -110,8 +111,26 @@ export function ApplicationChips({ app }: { app: Application }) {
   );
 }
 
+/** Ícone discreto quando a vaga tem contato ou e-mail do processo. */
+export function ContactMark({ app }: { app: Application }) {
+  const count = app.contacts?.length ?? 0;
+  if (count === 0 && !app.processEmail) return null;
+  const label =
+    count === 0
+      ? 'Tem e-mail do processo'
+      : count === 1
+        ? 'Tem 1 contato'
+        : `Tem ${count} contatos`;
+  return (
+    <span className="card-contact" title={label} role="img" aria-label={label}>
+      <ContactRound size={13} aria-hidden />
+    </span>
+  );
+}
+
 export function ApplicationCard(props: ApplicationViewProps) {
   const { app, resumeName, onOpen } = props;
+  const phases = app.phases ?? [];
   return (
     <article className="card">
       <button
@@ -133,12 +152,18 @@ export function ApplicationCard(props: ApplicationViewProps) {
           <span className="chip">{CLOSE_REASON_LABELS[app.closeReason]}</span>
         )}
       </div>
+      {phases.length > 0 && (
+        <div className="card-process">
+          <PhaseProgress phases={phases} compact />
+        </div>
+      )}
       <div className="card-footer">
         <StatusMenu {...props} />
         {app.appliedDate && app.status !== 'to_apply' && (
           <span>Aplicada {formatDayMonth(app.appliedDate)}</span>
         )}
         <span className="end">
+          <ContactMark app={app} />
           {resumeName && (
             <span className="chip" title={`Currículo: ${resumeName}`}>
               <FileText size={12} aria-hidden />

@@ -212,3 +212,52 @@ describe('hasUserData', () => {
     expect(hasUserData([[makeApplication({ isDemo: true })], [makeTask()]])).toBe(true);
   });
 });
+
+describe('backup: contatos e fases da candidatura', () => {
+  const app = makeApplication({
+    id: 'app-1',
+    processEmail: 'vagas@acme.example',
+    contacts: [{ id: 'c1', name: 'Carla Mendes', role: 'recruiter', email: 'carla@acme.example' }],
+    phases: [
+      { id: 'f1', name: 'Triagem do RH', status: 'done' },
+      {
+        id: 'f2',
+        name: 'Entrevista técnica',
+        status: 'scheduled',
+        date: '2026-12-23',
+        time: '15:00',
+        contactId: 'c1',
+      },
+    ],
+  });
+
+  it('leva contatos, e-mail do processo e fases, e lê de volta igual', () => {
+    const data = buildBackup(snapshot({ applications: [app] }), [], NOW);
+    const parsed = parseBackup(JSON.stringify(data));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      const [restored] = parsed.data.applications;
+      expect(restored?.processEmail).toBe('vagas@acme.example');
+      expect(restored?.contacts).toEqual(app.contacts);
+      expect(restored?.phases).toEqual(app.phases);
+    }
+  });
+
+  it('backup antigo, sem os campos novos, ainda é lido com listas vazias', () => {
+    const data = buildBackup(snapshot({ applications: [app] }), [], NOW);
+    const json = JSON.parse(JSON.stringify(data)) as {
+      applications: Record<string, unknown>[];
+    };
+    for (const item of json.applications) {
+      delete item.contacts;
+      delete item.phases;
+      delete item.processEmail;
+    }
+    const parsed = parseBackup(JSON.stringify(json));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.data.applications[0]).toMatchObject({ contacts: [], phases: [] });
+      expect(parsed.data.applications[0]?.processEmail).toBeUndefined();
+    }
+  });
+});

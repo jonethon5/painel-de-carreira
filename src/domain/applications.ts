@@ -19,17 +19,35 @@ export const applicationFormSchema = applicationFieldsSchema.superRefine((value,
       message: 'Informe a data do prazo',
     });
   }
+  value.phases.forEach((phase, index) => {
+    if (phase.time && !phase.date) {
+      ctx.addIssue({ code: 'custom', path: ['phases', index, 'date'], message: 'Informe a data' });
+    }
+    if (phase.deadlineTime && !phase.deadlineDate) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['phases', index, 'deadlineDate'],
+        message: 'Informe a data do prazo',
+      });
+    }
+  });
 });
 
 const STATUSES_THAT_MEAN_APPLIED: ApplicationStatus[] = ['applied', 'interview'];
 
 /** Monta uma candidatura nova a partir do formulário. */
-export function newApplication(fields: ApplicationFields, now: Date): NewEntity<Application> {
+/** Campos para criar uma candidatura: contatos e fases são opcionais e começam vazios. */
+export type NewApplicationFields = Omit<ApplicationFields, 'contacts' | 'phases'> &
+  Partial<Pick<ApplicationFields, 'contacts' | 'phases'>>;
+
+export function newApplication(fields: NewApplicationFields, now: Date): NewEntity<Application> {
   const appliedDate =
     fields.appliedDate ??
     (STATUSES_THAT_MEAN_APPLIED.includes(fields.status) ? toLocalDate(now) : undefined);
   return {
     ...fields,
+    contacts: fields.contacts ?? [],
+    phases: fields.phases ?? [],
     appliedDate,
     closeReason: fields.status === 'closed' ? fields.closeReason : undefined,
     statusHistory: [{ status: fields.status, at: now.toISOString() }],
@@ -105,4 +123,19 @@ export function filterApplications(apps: Application[], filters: ApplicationFilt
     if (query && !normalizeSearch(applicationSearchText(app)).includes(query)) return false;
     return true;
   });
+}
+
+/**
+ * Migração das candidaturas antigas (antes de contatos e fases): ganham listas vazias e
+ * nada mais muda. Uma candidatura em Teste/Entrevista não ganha fases inventadas.
+ */
+export function withProcessLists<T extends object>(
+  record: T,
+): T & { contacts: unknown[]; phases: unknown[] } {
+  const value = record as T & { contacts?: unknown; phases?: unknown };
+  return {
+    ...record,
+    contacts: Array.isArray(value.contacts) ? value.contacts : [],
+    phases: Array.isArray(value.phases) ? value.phases : [],
+  };
 }

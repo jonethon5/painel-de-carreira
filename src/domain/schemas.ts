@@ -7,12 +7,14 @@ import {
   ASSESSMENT_KINDS,
   ASSESSMENT_TYPES,
   CLOSE_REASONS,
+  CONTACT_ROLES,
   DISCIPLINE_BLOCKS,
   DISCIPLINE_STATUSES,
   EXERCISE_DIFFICULTIES,
   LESSON_ITEM_KINDS,
   LINK_KINDS,
   MODALITIES,
+  PHASE_STATUSES,
   RECURRENCES,
   TASK_CATEGORIES,
   TASK_STATUSES,
@@ -49,6 +51,44 @@ export const statusChangeSchema = z.object({
   at: instantSchema,
 });
 
+const optionalEmail = z.email({ message: 'E-mail inválido' }).max(254).optional();
+const optionalLink = z
+  .url({ protocol: /^https?$/, message: 'Link inválido' })
+  .max(2000)
+  .optional();
+
+/** Pessoa ligada à vaga (fica só no aparelho e no backup). */
+export const contactSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().min(1, 'Informe o nome').max(120),
+  role: z.enum(CONTACT_ROLES),
+  email: optionalEmail,
+  phone: optionalText(40),
+  linkedin: optionalText(300),
+  note: optionalText(500),
+});
+
+/** Uma fase do processo seletivo (triagem, teste, entrevista…), na ordem da lista. */
+export const phaseSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().min(1, 'Dê um nome para a fase').max(80),
+  status: z.enum(PHASE_STATUSES),
+  /** Data e hora marcadas (entrevista, dinâmica…). */
+  date: localDateSchema.optional(),
+  time: localTimeSchema.optional(),
+  /** Prazo para fazer (teste on-line, redação…). */
+  deadlineDate: localDateSchema.optional(),
+  deadlineTime: localTimeSchema.optional(),
+  /** Link do teste ou da sala de reunião. */
+  link: optionalLink,
+  /** Quem entrevista: um contato da vaga ou nome e e-mail digitados. */
+  contactId: z.string().min(1).optional(),
+  interviewerName: optionalText(120),
+  interviewerEmail: optionalEmail,
+  notes: optionalText(2000),
+  feedback: optionalText(2000),
+});
+
 export const applicationFieldsSchema = z.object({
   company: z.string().trim().min(1, 'Informe a empresa').max(120),
   role: z.string().trim().min(1, 'Informe a vaga').max(160),
@@ -71,6 +111,10 @@ export const applicationFieldsSchema = z.object({
   jobDescription: optionalText(20000),
   /** Versão do currículo usada nesta candidatura. */
   resumeId: z.string().min(1).optional(),
+  /** Endereço de onde vêm as mensagens da empresa ou da plataforma. */
+  processEmail: optionalEmail,
+  contacts: z.array(contactSchema).max(50).default([]),
+  phases: z.array(phaseSchema).max(30).default([]),
 });
 
 export const applicationSchema = baseEntitySchema.extend({

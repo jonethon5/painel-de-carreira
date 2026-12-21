@@ -1,3 +1,4 @@
+import Dexie from 'dexie';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { newTopic } from '../../domain/learning';
 import { buildDemoPlan } from '../../domain/demo';
@@ -273,5 +274,59 @@ describe('DexieDataStore: materiais em PDF', () => {
     await store.removeDemoData();
     expect((await store.materials.list()).map((m) => m.id)).toEqual([inMine.id]);
     expect(await store.materials.getFile(inDemo.id)).toBeUndefined();
+  });
+});
+
+describe('migração do banco para a versão 6', () => {
+  it('candidaturas antigas ganham contatos e fases vazios, sem perder nada', async () => {
+    const name = `test-v5-${Math.random()}`;
+    // Banco como estava antes: versão 5, candidatura sem contatos nem fases.
+    const old = new Dexie(name);
+    old.version(5).stores({
+      applications: 'id, status, updatedAt',
+      tasks: 'id, status, dueDate, updatedAt',
+      settings: 'key',
+      resumes: 'id, updatedAt',
+      resumeFiles: 'id',
+      tracks: 'id, updatedAt',
+      topics: 'id, trackId, reviewDue, updatedAt',
+      mistakes: 'id, trackId, topicId, updatedAt',
+      gaps: 'id, updatedAt',
+      disciplines: 'id, status, updatedAt',
+      assessments: 'id, disciplineId, closesDate, updatedAt',
+      materials: 'id, trackId, topicId, updatedAt',
+      materialFiles: 'id',
+    });
+    await old.open();
+    const legacy = {
+      id: 'app-antiga',
+      createdAt: '2026-11-01T12:00:00.000Z',
+      updatedAt: '2026-11-02T12:00:00.000Z',
+      company: 'Acme',
+      role: 'Estágio Back-end',
+      source: 'gupy',
+      type: 'internship',
+      workModel: 'remote',
+      status: 'interview',
+      appliedDate: '2026-11-01',
+      notes: 'Entrevista marcada.',
+      statusHistory: [{ status: 'applied', at: '2026-11-01T12:00:00.000Z' }],
+    };
+    await old.table('applications').put(legacy);
+    old.close();
+
+    const store = new DexieDataStore(new CareerDatabase(name), {
+      now: () => clock,
+      newId: () => `id-${++idSeq}`,
+    });
+    const [app] = await store.applications.list();
+    expect(app).toEqual({ ...legacy, contacts: [], phases: [] });
+
+    // Continua editável: dá para salvar uma fase nela.
+    const saved = await store.applications.update('app-antiga', {
+      phases: [{ id: 'f1', name: 'Entrevista com RH', status: 'scheduled' }],
+    });
+    expect(saved.phases).toHaveLength(1);
+    expect(saved.notes).toBe('Entrevista marcada.');
   });
 });

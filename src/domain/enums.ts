@@ -225,3 +225,33 @@ export const EXERCISE_DIFFICULTY_LABELS: Record<ExerciseDifficulty, string> = {
   medium: 'Médio',
   hard: 'Difícil',
 };
+
+/** Papel de um contato da vaga. */
+export const CONTACT_ROLES = ['recruiter', 'interviewer', 'manager', 'hr', 'other'] as const;
+export type ContactRole = (typeof CONTACT_ROLES)[number];
+export const CONTACT_ROLE_LABELS: Record<ContactRole, string> = {
+  recruiter: 'Recrutador(a)',
+  interviewer: 'Entrevistador(a)',
+  manager: 'Gestor(a)',
+  hr: 'RH',
+  other: 'Outro',
+};
+
+/** Situação de uma fase do processo seletivo. */
+export const PHASE_STATUSES = [
+  'pending',
+  'scheduled',
+  'done',
+  'waiting',
+  'approved',
+  'rejected',
+] as const;
+export type PhaseStatus = (typeof PHASE_STATUSES)[number];
+export const PHASE_STATUS_LABELS: Record<PhaseStatus, string> = {
+  pending: 'Pendente',
+  scheduled: 'Agendada',
+  done: 'Feita',
+  waiting: 'Aguardando retorno',
+  approved: 'Aprovado',
+  rejected: 'Reprovado',
+};

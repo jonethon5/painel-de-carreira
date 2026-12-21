@@ -1,6 +1,7 @@
 import { closesAt, isPending } from './college';
 import { deadlineInstant, toLocalDate } from './dates';
 import type { TaskCategory } from './enums';
+import { phaseDates } from './phases';
 import type { Application, Assessment, Discipline, Task } from './types';
 
 /** Dados da faculdade que geram prazos. */
@@ -9,9 +10,9 @@ export interface CollegeData {
   assessments: Assessment[];
 }
 
-/** Um prazo: candidatura, tarefa ou avaliação/trabalho da faculdade. */
+/** Um prazo: candidatura, fase do processo, tarefa ou avaliação/trabalho da faculdade. */
 export interface DeadlineItem {
-  kind: 'application' | 'task' | 'assessment';
+  kind: 'application' | 'phase' | 'task' | 'assessment';
   id: string;
   title: string;
   date: string;
@@ -22,6 +23,8 @@ export interface DeadlineItem {
   category: TaskCategory | 'college';
   /** Disciplina, quando é da faculdade. */
   disciplineId?: string;
+  /** Candidatura dona da fase. */
+  applicationId?: string;
 }
 
 const HOUR_MS = 3_600_000;
@@ -49,6 +52,21 @@ export function openDeadlines(
       at: deadlineInstant(app.deadlineDate, app.deadlineTime),
       category: 'application',
     });
+  }
+  for (const app of applications) {
+    for (const item of phaseDates(app)) {
+      if (item.done) continue;
+      items.push({
+        kind: 'phase',
+        id: item.key,
+        title: item.title,
+        date: item.date,
+        time: item.time,
+        at: deadlineInstant(item.date, item.time),
+        category: 'application',
+        applicationId: item.applicationId,
+      });
+    }
   }
   for (const task of tasks) {
     if (task.status === 'done' || !task.dueDate) continue;

@@ -1,4 +1,5 @@
 import { useId, useState, type FormEvent } from 'react';
+import { useConfirm } from '../../app/contexts';
 import { SelectField, TextAreaField, TextField } from '../../components/fields';
 import { emptyToUndefined, issuesToErrors } from '../../components/formUtils';
 import { Panel } from '../../components/Panel';
@@ -23,6 +24,16 @@ import {
 import type { Application, ApplicationFields } from '../../domain/types';
 import { ResumeMatchPanel } from '../resumes/ResumeMatchPanel';
 import { ResumePicker } from '../resumes/ResumePicker';
+import { ApplicationContacts } from './ApplicationContacts';
+import { ApplicationPhases } from './ApplicationPhases';
+import {
+  fromContactDraft,
+  fromPhaseDraft,
+  toContactDraft,
+  toPhaseDraft,
+  type ContactDraft,
+  type PhaseDraft,
+} from './processDrafts';
 
 interface FormState {
   company: string;
@@ -42,6 +53,9 @@ interface FormState {
   notes: string;
   jobDescription: string;
   resumeId: string;
+  processEmail: string;
+  contacts: ContactDraft[];
+  phases: PhaseDraft[];
 }
 
 function toState(app: Application | undefined, defaults: Partial<FormState>): FormState {
@@ -63,6 +77,9 @@ function toState(app: Application | undefined, defaults: Partial<FormState>): Fo
     notes: app?.notes ?? '',
     jobDescription: app?.jobDescription ?? '',
     resumeId: app?.resumeId ?? '',
+    processEmail: app?.processEmail ?? '',
+    contacts: (app?.contacts ?? []).map(toContactDraft),
+    phases: (app?.phases ?? []).map(toPhaseDraft),
     ...defaults,
   };
 }
@@ -86,11 +103,17 @@ function toFields(state: FormState): unknown {
     notes: emptyToUndefined(state.notes),
     jobDescription: emptyToUndefined(state.jobDescription),
     resumeId: emptyToUndefined(state.resumeId),
+    processEmail: emptyToUndefined(state.processEmail),
+    contacts: state.contacts.map(fromContactDraft),
+    phases: state.phases.map((phase) =>
+      fromPhaseDraft(phase, new Set(state.contacts.map((c) => c.id))),
+    ),
   };
 }
 
 interface ApplicationFormProps {
   open: boolean;
+  today: string;
   application?: Application;
   defaults?: Partial<FormState>;
   onClose: () => void;
@@ -105,6 +128,7 @@ export function ApplicationForm(props: ApplicationFormProps) {
 }
 
 function ApplicationFormContent({
+  today,
   application,
   defaults,
   onClose,
@@ -115,6 +139,7 @@ function ApplicationFormContent({
   const [state, setState] = useState(() => toState(application, defaults ?? {}));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const confirm = useConfirm();
 
   const set =
     <K extends keyof FormState>(key: K) =>
@@ -122,6 +147,32 @@ function ApplicationFormContent({
       setState((s) => ({ ...s, [key]: value }));
       setErrors((e) => (e[key] ? { ...e, [key]: '' } : e));
     };
+
+  /** Listas mudaram: some com os erros delas (voltam ao salvar, se ainda valerem). */
+  const setList =
+    <K extends 'contacts' | 'phases'>(key: K) =>
+    (value: FormState[K]) => {
+      setState((s) => ({ ...s, [key]: value }));
+      setErrors((e) =>
+        Object.fromEntries(
+          Object.entries(e).filter(([k]) => k !== key && !k.startsWith(`${key}.`)),
+        ),
+      );
+    };
+
+  /** Fase reprovada: pergunta antes de encerrar; nunca muda o status sozinho. */
+  const askToClose = async () => {
+    if (state.status === 'closed') return;
+    const ok = await confirm({
+      title: 'Encerrar a candidatura?',
+      message:
+        'Você marcou uma fase como Reprovada. Quer mudar o status para Encerrada, com o motivo Recusado? Dá para mudar de novo depois.',
+      confirmLabel: 'Encerrar',
+      cancelLabel: 'Manter como está',
+    });
+    if (!ok) return;
+    setState((s) => ({ ...s, status: 'closed', closeReason: s.closeReason || 'rejected' }));
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -309,6 +360,28 @@ function ApplicationFormContent({
             company={state.company}
             role={state.role}
             onPickResume={set('resumeId')}
+            people={{ contacts: state.contacts, processEmail: state.processEmail }}
+          />
+        </div>
+
+        <div className="process-columns">
+          <ApplicationPhases
+            phases={state.phases}
+            contacts={state.contacts}
+            errors={errors}
+            today={today}
+            inInterview={state.status === 'interview'}
+            onChange={setList('phases')}
+            onContactsChange={setList('contacts')}
+            onRejected={() => void askToClose()}
+            onKeepInterview={() => set('status')('interview')}
+          />
+          <ApplicationContacts
+            contacts={state.contacts}
+            processEmail={state.processEmail}
+            errors={errors}
+            onChange={setList('contacts')}
+            onProcessEmailChange={set('processEmail')}
           />
         </div>
       </form>

@@ -9,6 +9,7 @@ import type {
   backupSettingsSchema,
   baseEntitySchema,
   collegeSchema,
+  contactSchema,
   disciplineFieldsSchema,
   disciplineSchema,
   gapFieldsSchema,
@@ -17,6 +18,7 @@ import type {
   lessonSchema,
   materialFileBackupSchema,
   materialSchema,
+  phaseSchema,
   mistakeFieldsSchema,
   mistakeSchema,
   pinSchema,
@@ -40,6 +42,8 @@ export type StatusChange = z.infer<typeof statusChangeSchema>;
 export type Application = z.infer<typeof applicationSchema>;
 /** Dados que o formulário preenche. */
 export type ApplicationFields = z.infer<typeof applicationFieldsSchema>;
+export type ApplicationContact = z.infer<typeof contactSchema>;
+export type ApplicationPhase = z.infer<typeof phaseSchema>;
 
 export type Task = z.infer<typeof taskSchema>;
 export type TaskFields = z.infer<typeof taskFieldsSchema>;

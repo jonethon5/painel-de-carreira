@@ -17,6 +17,7 @@ const ALL_DAY_REFERENCE_MINUTES = 9 * 60;
 
 const KIND_LABELS: Record<DeadlineItem['kind'], string> = {
   application: 'Candidatura',
+  phase: 'Fase do processo seletivo',
   task: 'Tarefa',
   assessment: 'Faculdade',
 };

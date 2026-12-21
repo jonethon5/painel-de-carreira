@@ -1,10 +1,9 @@
-import { newApplication } from './applications';
+import { newApplication, type NewApplicationFields } from './applications';
 import { addDaysToLocalDate } from './dates';
 import type { ApplicationStatus } from './enums';
 import { newTopic } from './learning';
 import type {
   Application,
-  ApplicationFields,
   Assessment,
   Discipline,
   Gap,
@@ -49,7 +48,7 @@ export function buildDemoPlan(today: string, now: Date): DemoPlan {
    * `history` são pares [status, dias em relação a hoje].
    */
   const app = (
-    fields: Omit<ApplicationFields, 'workModel'> & Partial<ApplicationFields>,
+    fields: Omit<NewApplicationFields, 'workModel'> & Partial<NewApplicationFields>,
     history?: [ApplicationStatus, number][],
   ) => {
     const base = newApplication({ workModel: 'remote', ...fields }, now);
@@ -175,6 +174,38 @@ export function buildDemoPlan(today: string, now: Date): DemoPlan {
           status: 'interview',
           appliedDate: day(-25),
           notes: 'Fiz a entrevista com o RH; falta a técnica.',
+          processEmail: 'vagas@pontedigital.example',
+          contacts: [
+            {
+              id: 'contato-1',
+              name: 'Carla Mendes',
+              role: 'hr',
+              email: 'carla.mendes@pontedigital.example',
+              note: 'Responde rápido pelo e-mail.',
+            },
+          ],
+          phases: [
+            { id: 'fase-1', name: 'Candidatura enviada', status: 'done', date: day(-25) },
+            {
+              id: 'fase-2',
+              name: 'Entrevista com RH',
+              status: 'approved',
+              date: day(-14),
+              time: '14:00',
+              contactId: 'contato-1',
+              feedback: 'Gostaram do projeto de API; seguir para a técnica.',
+            },
+            {
+              id: 'fase-3',
+              name: 'Entrevista técnica',
+              status: 'scheduled',
+              date: day(3),
+              time: '15:00',
+              interviewerName: 'Rafael Lima',
+              notes: 'Revisar SQL (JOIN e GROUP BY) e testes com Jest.',
+            },
+            { id: 'fase-4', name: 'Proposta', status: 'pending' },
+          ],
         },
         [
           ['applied', -25],

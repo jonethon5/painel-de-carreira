@@ -323,6 +323,7 @@ export function ApplicationsPage() {
 
       <ApplicationForm
         open={editing !== null}
+        today={today}
         application={editing?.mode === 'edit' ? editing.app : undefined}
         defaults={editing?.mode === 'new' ? { status: editing.status } : undefined}
         onClose={closeEditor}

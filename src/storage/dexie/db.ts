@@ -1,4 +1,5 @@
 import Dexie, { type Table } from 'dexie';
+import { withProcessLists } from '../../domain/applications';
 import type {
   Application,
   Assessment,
@@ -60,5 +61,16 @@ export class CareerDatabase extends Dexie {
       materials: 'id, trackId, topicId, updatedAt',
       materialFiles: 'id',
     });
+    // Contatos e fases do processo: candidaturas antigas ganham listas vazias.
+    this.version(6)
+      .stores({})
+      .upgrade((tx) =>
+        tx
+          .table('applications')
+          .toCollection()
+          .modify((app: Record<string, unknown>) => {
+            Object.assign(app, withProcessLists(app));
+          }),
+      );
   }
 }

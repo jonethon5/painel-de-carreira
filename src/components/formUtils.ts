@@ -12,6 +12,11 @@ export function issuesToErrors(
   for (const issue of issues) {
     const key = String(issue.path[0] ?? '');
     if (key && !errors[key]) errors[key] = issue.message;
+    // Campos dentro de listas também ganham a chave completa: "phases.0.name".
+    if (issue.path.length > 1) {
+      const full = issue.path.map(String).join('.');
+      if (!errors[full]) errors[full] = issue.message;
+    }
   }
   return errors;
 }

@@ -3,10 +3,13 @@ import { useDeferredValue, useState } from 'react';
 import { useData, useToast } from '../../app/contexts';
 import { copyToClipboard } from '../../components/clipboard';
 import {
+  reportJsonWithoutPeople,
+  tailorPromptWithoutPeople,
+  type PeopleToHide,
+} from '../../domain/contacts';
+import {
   bestResumeFor,
-  reportJson,
   resumeMatch,
-  resumeTailorPrompt,
   type MatchItem,
   type ResumeMatchReport,
 } from '../../domain/resumeMatch';
@@ -20,7 +23,11 @@ interface ResumeMatchPanelProps {
   company: string;
   role: string;
   onPickResume: (resumeId: string) => void;
+  /** Contatos e e-mail do processo: nunca entram no que é copiado. */
+  people?: PeopleToHide;
 }
+
+const NO_PEOPLE: PeopleToHide = { contacts: [] };
 
 const GROUP_LABEL = { exigido: 'Exigido', desejavel: 'Desejável' } as const;
 const percent = (value: number) => `${Math.round(value * 100)}%`;
@@ -94,6 +101,7 @@ export function ResumeMatchPanel({
   company,
   role,
   onPickResume,
+  people = NO_PEOPLE,
 }: ResumeMatchPanelProps) {
   const { resumes } = useData();
   const toast = useToast();
@@ -263,7 +271,12 @@ export function ResumeMatchPanel({
             report &&
             compared.text &&
             void copy(
-              resumeTailorPrompt({ company, role, jobDescription }, compared.text, report),
+              tailorPromptWithoutPeople(
+                { company, role, jobDescription },
+                compared.text,
+                report,
+                people,
+              ),
               'Pedido copiado. Cole no Claude.',
             )
           }
@@ -275,14 +288,16 @@ export function ResumeMatchPanel({
           type="button"
           className="btn btn-ghost"
           disabled={!report}
-          onClick={() => report && void copy(reportJson(report), 'Análise copiada em JSON')}
+          onClick={() =>
+            report && void copy(reportJsonWithoutPeople(report, people), 'Análise copiada em JSON')
+          }
         >
           <Braces size={14} aria-hidden />
           Copiar análise (JSON)
         </button>
         <span className="field-hint">
-          O pedido manda o Claude perguntar antes de incluir qualquer coisa. E-mail e telefone saem
-          dele.
+          O pedido manda o Claude perguntar antes de incluir qualquer coisa. E-mails, telefones e os
+          contatos da vaga saem dele e da análise.
         </span>
       </div>
       {dialog}

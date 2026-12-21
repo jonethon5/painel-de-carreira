@@ -8,6 +8,7 @@ import {
   weekDays,
 } from './dates';
 import type { CollegeData } from './alerts';
+import { phaseDates } from './phases';
 import { isRequired } from './college';
 import type { TaskCategory } from './enums';
 import type { Application, Task } from './types';
@@ -17,9 +18,12 @@ export type CalendarView = 'mes' | 'semana';
 /** Cor do item: categoria da tarefa, 'application' para vagas e 'college' para a faculdade. */
 export type CalendarColor = TaskCategory | 'college';
 
-/** Um item no calendário: prazo de candidatura, tarefa com data ou prazo da faculdade. */
+/**
+ * Um item no calendário: prazo de candidatura, data ou prazo de uma fase do processo,
+ * tarefa com data ou prazo da faculdade.
+ */
 export interface CalendarItem {
-  kind: 'application' | 'task' | 'assessment';
+  kind: 'application' | 'phase' | 'task' | 'assessment';
   id: string;
   title: string;
   date: string;
@@ -33,6 +37,8 @@ export interface CalendarItem {
   missed?: boolean;
   /** Disciplina, quando é da faculdade. */
   disciplineId?: string;
+  /** Candidatura dona da fase. */
+  applicationId?: string;
 }
 
 export interface CalendarOptions {
@@ -66,6 +72,22 @@ export function calendarItems(
       done,
       late: isLate(done, app.deadlineDate, app.deadlineTime),
     });
+  }
+  for (const app of applications) {
+    for (const item of phaseDates(app)) {
+      if (item.done && !showDone) continue;
+      items.push({
+        kind: 'phase',
+        id: item.key,
+        title: item.title,
+        date: item.date,
+        time: item.time,
+        category: 'application',
+        done: item.done,
+        late: isLate(item.done, item.date, item.time),
+        applicationId: item.applicationId,
+      });
+    }
   }
   for (const task of tasks) {
     if (!task.dueDate) continue;

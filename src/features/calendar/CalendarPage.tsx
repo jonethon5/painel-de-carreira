@@ -6,6 +6,7 @@ import {
   CalendarRange,
   ChevronLeft,
   ChevronRight,
+  ListChecks,
   School,
   Plus,
 } from 'lucide-react';
@@ -115,6 +116,10 @@ export function CalendarPage() {
   const open = (item: CalendarItem) => {
     if (item.kind === 'application') {
       void navigate(`/candidaturas?abrir=${item.id}`);
+      return;
+    }
+    if (item.kind === 'phase') {
+      void navigate(`/candidaturas?abrir=${item.applicationId ?? ''}`);
       return;
     }
     if (item.kind === 'assessment') {
@@ -527,11 +532,16 @@ function ItemButton({
     'cal-item',
     item.done && 'is-done',
     item.late && 'is-late',
-    item.kind === 'application' && 'is-application',
+    (item.kind === 'application' || item.kind === 'phase') && 'is-application',
   ]
     .filter(Boolean)
     .join(' ');
-  const kindLabel = item.kind === 'application' ? 'Prazo da vaga' : COLOR_LABELS[item.category];
+  const kindLabel =
+    item.kind === 'application'
+      ? 'Prazo da vaga'
+      : item.kind === 'phase'
+        ? 'Processo seletivo'
+        : COLOR_LABELS[item.category];
   const state = item.done
     ? ', concluída'
     : item.missed
@@ -553,6 +563,8 @@ function ItemButton({
     >
       {item.kind === 'application' ? (
         <Briefcase size={11} className="cal-item-icon" aria-hidden />
+      ) : item.kind === 'phase' ? (
+        <ListChecks size={11} className="cal-item-icon" aria-hidden />
       ) : item.kind === 'assessment' ? (
         <School size={11} className="cal-item-icon" aria-hidden />
       ) : (

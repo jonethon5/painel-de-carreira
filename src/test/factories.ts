@@ -24,6 +24,8 @@ export function makeApplication(overrides: Partial<Application> = {}): Applicati
     status: 'applied',
     appliedDate: '2026-12-01',
     statusHistory: [{ status: 'applied', at: '2026-12-01T12:00:00.000Z' }],
+    contacts: [],
+    phases: [],
     ...overrides,
   };
 }

@@ -37,6 +37,7 @@ function IcsDialogContent({ onClose }: { onClose: () => void }) {
   );
   const counts = {
     application: items.filter((i) => i.kind === 'application').length,
+    phase: items.filter((i) => i.kind === 'phase').length,
     task: items.filter((i) => i.kind === 'task').length,
     assessment: items.filter((i) => i.kind === 'assessment').length,
   };
@@ -86,6 +87,7 @@ function IcsDialogContent({ onClose }: { onClose: () => void }) {
           : `Vão ${items.length === 1 ? 'o prazo' : `os ${items.length} prazos`} de hoje em diante: ${[
               counts.task && `${counts.task} de tarefas`,
               counts.application && `${counts.application} de vagas`,
+              counts.phase && `${counts.phase} de processos seletivos`,
               counts.assessment && `${counts.assessment} da faculdade`,
             ]
               .filter(Boolean)
