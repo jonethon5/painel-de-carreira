@@ -94,7 +94,9 @@ describe('currículo × vaga no formulário', () => {
         /encontrado só em Competências \(“AWS”\); falta mostrar em Experiência ou Projetos/,
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByText('Falta')).not.toBeInTheDocument();
+    const missing = screen.getByText('Falta').closest('.match-group') as HTMLElement;
+    expect(within(missing).queryAllByRole('listitem')).toHaveLength(0);
+    expect(within(missing).getByText('Nada aqui.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Usar esta' })).not.toBeInTheDocument();
   });
 

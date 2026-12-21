@@ -15,12 +15,7 @@ export function PhaseProgress({
   const title = current.phase ? `${label}: ${current.phase.name}` : label;
   return (
     <span className={compact ? 'phase-progress is-compact' : 'phase-progress'} title={title}>
-      <span className="phase-progress-label">
-        {label}
-        {!compact && current.phase && (
-          <span className="muted"> · {current.phase.name || 'Fase sem nome'}</span>
-        )}
-      </span>
+      <span className="phase-progress-label">{label}</span>
       <span
         className="progress"
         role="progressbar"
@@ -30,7 +25,11 @@ export function PhaseProgress({
         aria-valuemax={current.total}
         aria-valuetext={`${current.passed} de ${current.total} fases concluídas`}
       >
-        <span style={{ width: `${Math.round((current.passed / current.total) * 100)}%` }} />
+        <span
+          style={{
+            width: `${Math.round((Math.min(current.position, current.total) / current.total) * 100)}%`,
+          }}
+        />
       </span>
     </span>
   );

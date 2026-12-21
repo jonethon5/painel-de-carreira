@@ -21,14 +21,13 @@ import {
   ChevronDown,
   ChevronRight,
   ExternalLink,
-  GripVertical,
   Plus,
   Trash2,
   UserPlus,
 } from 'lucide-react';
 import { useId, useState } from 'react';
 import { FieldShell, TextAreaField, TextField } from '../../components/fields';
-import { formatDeadline } from '../../domain/dates';
+import { formatDayMonth, formatDeadline } from '../../domain/dates';
 import { PHASE_STATUS_LABELS, PHASE_STATUSES, type PhaseStatus } from '../../domain/enums';
 import {
   becameRejected,
@@ -77,8 +76,8 @@ export function ApplicationPhases({
   onKeepInterview,
 }: ApplicationPhasesProps) {
   const listId = useId();
-  // Fases novas já abrem para editar; as que vieram salvas começam fechadas.
-  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
+  // Só a fase atual começa aberta; clicar abre ou fecha qualquer uma.
+  const [open, setOpen] = useState<ReadonlyMap<string, boolean>>(() => new Map());
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
@@ -89,13 +88,9 @@ export function ApplicationPhases({
   const current = currentPhase(views);
   const currentId = current?.phase?.id;
 
+  const isOpen = (id: string) => open.get(id) ?? id === currentId;
   const toggle = (id: string, value?: boolean) =>
-    setOpen((set) => {
-      const next = new Set(set);
-      if (value ?? !next.has(id)) next.add(id);
-      else next.delete(id);
-      return next;
-    });
+    setOpen((map) => new Map(map).set(id, value ?? !isOpen(id)));
 
   const update = (id: string, patch: Partial<PhaseDraft>) =>
     onChange(phases.map((p) => (p.id === id ? { ...p, ...patch } : p)));
@@ -133,12 +128,17 @@ export function ApplicationPhases({
   };
 
   return (
-    <section className="process-section" aria-labelledby={`${listId}-title`}>
+    <section className="process-section" aria-label="Fases do processo seletivo">
       <div className="process-head">
-        <p className="form-section" id={`${listId}-title`}>
-          Fases
-        </p>
-        <PhaseProgress phases={views} />
+        {phases.length > 0 ? (
+          <PhaseProgress phases={views} />
+        ) : (
+          <span className="muted">Nenhuma fase ainda.</span>
+        )}
+        <button type="button" className="btn" onClick={add} disabled={phases.length >= 30}>
+          <Plus size={14} aria-hidden />
+          Adicionar fase
+        </button>
       </div>
 
       <datalist id={`${listId}-names`}>
@@ -149,7 +149,8 @@ export function ApplicationPhases({
 
       {phases.length === 0 ? (
         <p className="muted process-empty">
-          Nenhuma fase ainda. Anote cada etapa do processo: triagem, testes, entrevistas, proposta.
+          Anote cada etapa do processo: triagem, testes, entrevistas, proposta. As datas entram no
+          Calendário e em Seus prazos.
         </p>
       ) : (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
@@ -162,7 +163,7 @@ export function ApplicationPhases({
                   index={index}
                   count={phases.length}
                   current={phase.id === currentId}
-                  open={open.has(phase.id)}
+                  open={isOpen(phase.id)}
                   contacts={contacts}
                   errors={errors}
                   today={today}
@@ -193,16 +194,6 @@ export function ApplicationPhases({
           )}
         </div>
       )}
-
-      <button
-        type="button"
-        className="btn btn-sm process-add"
-        onClick={add}
-        disabled={phases.length >= 30}
-      >
-        <Plus size={14} aria-hidden />
-        Adicionar fase
-      </button>
     </section>
   );
 }
@@ -262,9 +253,14 @@ function PhaseItem({
     phase.date && formatDeadline(phase.date, phase.time || undefined, today),
     phase.deadlineDate &&
       `prazo ${formatDeadline(phase.deadlineDate, phase.deadlineTime || undefined, today)}`,
+    who && `com ${who}`,
   ]
     .filter(Boolean)
     .join(' · ');
+  const shortDate = phase.date || phase.deadlineDate;
+
+  const expanded = open || hasError;
+  const toggleLabel = `${expanded ? 'Fechar' : 'Abrir'} ${name}`;
 
   return (
     <li
@@ -272,41 +268,39 @@ function PhaseItem({
       className="phase-item"
       data-status={phase.status}
       data-current={current || undefined}
+      data-open={expanded || undefined}
       data-dragging={isDragging || undefined}
       style={{ transform: CSS.Transform.toString(transform), transition }}
     >
-      <span className="phase-dot" aria-hidden />
+      <button
+        ref={setActivatorNodeRef}
+        type="button"
+        className="phase-dot"
+        aria-label={`Arrastar ${name} para mudar a ordem`}
+        title="Arraste para mudar a ordem"
+        {...attributes}
+        {...listeners}
+      />
       <div className="phase-body">
         <div className="phase-head">
           <button
-            ref={setActivatorNodeRef}
-            type="button"
-            className="drag-handle"
-            aria-label={`Arrastar ${name} para mudar a ordem`}
-            {...attributes}
-            {...listeners}
-          >
-            <GripVertical size={14} aria-hidden />
-          </button>
-          <button
             type="button"
             className="phase-toggle"
-            aria-expanded={open || hasError}
+            aria-expanded={expanded}
             aria-controls={fieldsId}
             onClick={onToggle}
+            title={when || undefined}
           >
-            {open || hasError ? (
-              <ChevronDown size={14} aria-hidden />
-            ) : (
-              <ChevronRight size={14} aria-hidden />
-            )}
             <span className="phase-name">
               {index + 1}. {name}
             </span>
-            {current && <span className="phase-current">Fase atual</span>}
+            {!expanded && (
+              <span className="phase-when">{shortDate ? formatDayMonth(shortDate) : '—'}</span>
+            )}
           </button>
+          {current && <span className="phase-current">Fase atual</span>}
           <select
-            className="input phase-status"
+            className="phase-status"
             value={phase.status}
             onChange={(e) => onStatus(e.target.value as PhaseStatus)}
             aria-label={`Status de ${name}`}
@@ -317,55 +311,25 @@ function PhaseItem({
               </option>
             ))}
           </select>
-          <span className="phase-tools">
-            <button
-              type="button"
-              className="icon-btn icon-btn-sm"
-              onClick={() => onMove(-1)}
-              disabled={index === 0}
-              aria-label={`Subir ${name}`}
-            >
-              <ArrowUp size={14} aria-hidden />
-            </button>
-            <button
-              type="button"
-              className="icon-btn icon-btn-sm"
-              onClick={() => onMove(1)}
-              disabled={index === count - 1}
-              aria-label={`Descer ${name}`}
-            >
-              <ArrowDown size={14} aria-hidden />
-            </button>
-            <button
-              type="button"
-              className="icon-btn icon-btn-sm"
-              onClick={onRemove}
-              aria-label={`Remover ${name}`}
-            >
-              <Trash2 size={14} aria-hidden />
-            </button>
-          </span>
+          <button
+            type="button"
+            className="phase-chevron"
+            aria-hidden
+            tabIndex={-1}
+            onClick={onToggle}
+            title={toggleLabel}
+          >
+            {expanded ? (
+              <ChevronDown size={14} aria-hidden />
+            ) : (
+              <ChevronRight size={14} aria-hidden />
+            )}
+          </button>
         </div>
-        {(when || who) && !(open || hasError) && (
-          <p className="phase-summary muted">
-            {[when, who && `com ${who}`].filter(Boolean).join(' · ')}
-          </p>
-        )}
 
-        {(open || hasError) && (
-          <div className="phase-fields form-grid" id={fieldsId}>
-            <TextField
-              label="Nome da fase"
-              list={namesListId}
-              value={phase.name}
-              onChange={(value) => onUpdate({ name: value })}
-              error={err('name')}
-              placeholder="Escolha uma sugestão ou digite"
-              autoComplete="off"
-              maxLength={80}
-              required
-            />
-            <div className="form-row">
+        {expanded && (
+          <div className="phase-fields" id={fieldsId}>
+            <div className="phase-grid phase-dates">
               <TextField
                 label="Data"
                 type="date"
@@ -380,8 +344,6 @@ function PhaseItem({
                 onChange={(time) => onUpdate({ time })}
                 error={err('time')}
               />
-            </div>
-            <div className="form-row">
               <TextField
                 label="Prazo (data)"
                 type="date"
@@ -397,60 +359,62 @@ function PhaseItem({
                 error={err('deadlineTime')}
               />
             </div>
-            <div className="phase-link">
-              <TextField
-                label="Link"
-                type="url"
-                inputMode="url"
-                placeholder="https:// (teste, sala da entrevista…)"
-                value={phase.link}
-                onChange={(link) => onUpdate({ link })}
-                error={err('link')}
-              />
-              {/^https?:\/\/\S+$/i.test(phase.link.trim()) && (
-                <a
-                  className="icon-btn"
-                  href={phase.link.trim()}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={`Abrir link de ${name}`}
-                >
-                  <ExternalLink size={14} aria-hidden />
-                </a>
-              )}
+            <div className="phase-grid">
+              <div className="phase-link">
+                <TextField
+                  label="Link"
+                  type="url"
+                  inputMode="url"
+                  placeholder="https:// (teste, sala da entrevista…)"
+                  value={phase.link}
+                  onChange={(link) => onUpdate({ link })}
+                  error={err('link')}
+                />
+                {/^https?:\/\/\S+$/i.test(phase.link.trim()) && (
+                  <a
+                    className="icon-btn"
+                    href={phase.link.trim()}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Abrir link de ${name}`}
+                  >
+                    <ExternalLink size={14} aria-hidden />
+                  </a>
+                )}
+              </div>
+              <FieldShell label="Quem entrevista">
+                {(a11y) => (
+                  <select
+                    className="input"
+                    value={interviewer}
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      if (value === OTHER) onUpdate({ contactId: '', typedInterviewer: true });
+                      else onUpdate({ contactId: value, typedInterviewer: false });
+                    }}
+                    {...a11y}
+                  >
+                    <option value="">Ninguém definido</option>
+                    {contacts.map((c, i) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name.trim() || `Contato ${i + 1}`}
+                      </option>
+                    ))}
+                    <option value={OTHER}>Outra pessoa (digitar nome e e-mail)</option>
+                  </select>
+                )}
+              </FieldShell>
             </div>
-            <FieldShell label="Quem entrevista">
-              {(a11y) => (
-                <select
-                  className="input"
-                  value={interviewer}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    if (value === OTHER) onUpdate({ contactId: '', typedInterviewer: true });
-                    else onUpdate({ contactId: value, typedInterviewer: false });
-                  }}
-                  {...a11y}
-                >
-                  <option value="">Ninguém definido</option>
-                  {contacts.map((c, i) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name.trim() || `Contato ${i + 1}`}
-                    </option>
-                  ))}
-                  <option value={OTHER}>Outra pessoa (digitar nome e e-mail)</option>
-                </select>
-              )}
-            </FieldShell>
             {phase.typedInterviewer && !contact && (
-              <>
-                <div className="form-row">
-                  <TextField
-                    label="Nome de quem entrevista"
-                    value={phase.interviewerName}
-                    onChange={(interviewerName) => onUpdate({ interviewerName })}
-                    autoComplete="off"
-                    maxLength={120}
-                  />
+              <div className="phase-grid phase-interviewer">
+                <TextField
+                  label="Nome de quem entrevista"
+                  value={phase.interviewerName}
+                  onChange={(interviewerName) => onUpdate({ interviewerName })}
+                  autoComplete="off"
+                  maxLength={120}
+                />
+                <div className="phase-link">
                   <TextField
                     label="E-mail de quem entrevista"
                     type="email"
@@ -461,32 +425,78 @@ function PhaseItem({
                     error={err('interviewerEmail')}
                     maxLength={254}
                   />
+                  <button
+                    type="button"
+                    className="btn"
+                    onClick={onSaveContact}
+                    disabled={!phase.interviewerName.trim()}
+                  >
+                    <UserPlus size={14} aria-hidden />
+                    Salvar nos contatos
+                  </button>
                 </div>
+              </div>
+            )}
+            <div className="phase-grid">
+              <TextAreaField
+                label="Anotações"
+                value={phase.notes}
+                onChange={(notes) => onUpdate({ notes })}
+                maxLength={2000}
+                rows={4}
+              />
+              <TextAreaField
+                label="Resultado ou feedback"
+                value={phase.feedback}
+                onChange={(feedback) => onUpdate({ feedback })}
+                maxLength={2000}
+                rows={4}
+              />
+            </div>
+            <div className="phase-grid phase-footer">
+              <TextField
+                label="Nome da fase"
+                list={namesListId}
+                value={phase.name}
+                onChange={(value) => onUpdate({ name: value })}
+                error={err('name')}
+                placeholder="Escolha uma sugestão ou digite"
+                autoComplete="off"
+                maxLength={80}
+                required
+              />
+              <div className="phase-actions">
                 <button
                   type="button"
-                  className="btn btn-sm process-add"
-                  onClick={onSaveContact}
-                  disabled={!phase.interviewerName.trim()}
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => onMove(-1)}
+                  disabled={index === 0}
+                  aria-label={`Subir ${name}`}
                 >
-                  <UserPlus size={14} aria-hidden />
-                  Salvar nos contatos
+                  <ArrowUp size={14} aria-hidden />
+                  Subir
                 </button>
-              </>
-            )}
-            <TextAreaField
-              label="Anotações"
-              value={phase.notes}
-              onChange={(notes) => onUpdate({ notes })}
-              maxLength={2000}
-              rows={3}
-            />
-            <TextAreaField
-              label="Resultado ou feedback"
-              value={phase.feedback}
-              onChange={(feedback) => onUpdate({ feedback })}
-              maxLength={2000}
-              rows={3}
-            />
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => onMove(1)}
+                  disabled={index === count - 1}
+                  aria-label={`Descer ${name}`}
+                >
+                  <ArrowDown size={14} aria-hidden />
+                  Descer
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm phase-remove"
+                  onClick={onRemove}
+                  aria-label={`Remover ${name}`}
+                >
+                  <Trash2 size={14} aria-hidden />
+                  Remover fase
+                </button>
+              </div>
+            </div>
           </div>
         )}
       </div>

@@ -1,9 +1,8 @@
-import { FileText, FolderOpen, Upload, X } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { useData, useToast } from '../../app/contexts';
 import { formatBytes } from '../../domain/base64';
 import { formatFullDate, toLocalDate } from '../../domain/dates';
-import { openResume, RESUME_ACCEPT, uploadResume } from './resumeFiles';
+import { RESUME_ACCEPT, uploadResume } from './resumeFiles';
 
 interface ResumePickerProps {
   value: string;
@@ -40,81 +39,60 @@ export function ResumePicker({ value, onChange }: ResumePickerProps) {
   return (
     <div className="field">
       <label className="field-label" htmlFor={selectId}>
-        Currículo usado (opcional)
+        Currículo usado
       </label>
-      {selected ? (
-        <div className="file-box">
-          <FileText size={18} aria-hidden />
-          <div className="file-info">
-            <div className="file-name">{selected.name}</div>
-            <div className="file-meta">
-              {selected.fileName} · {formatBytes(selected.size)} · enviado em{' '}
-              {formatFullDate(toLocalDate(new Date(selected.createdAt)))}
-            </div>
-          </div>
-          <button
-            type="button"
-            className="btn"
-            onClick={() =>
-              openResume(store, selected.id, selected.fileName).catch((e: Error) =>
-                setError(e.message),
-              )
-            }
-          >
-            <FolderOpen size={14} aria-hidden />
-            Abrir
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label="Tirar o currículo desta vaga"
-            onClick={() => onChange('')}
-          >
-            <X size={15} aria-hidden />
-          </button>
-        </div>
-      ) : (
-        <div className="file-actions">
-          {sorted.length > 0 && (
-            <select
-              id={selectId}
-              className="input"
-              style={{ flex: '1 1 200px', width: 'auto' }}
-              value=""
-              onChange={(e) => e.target.value && onChange(e.target.value)}
-            >
-              <option value="">Escolher uma versão salva…</option>
-              {sorted.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
-          )}
-          <button
-            type="button"
-            className="btn"
-            style={{ height: 32 }}
-            disabled={busy}
-            onClick={() => inputRef.current?.click()}
-          >
-            <Upload size={14} aria-hidden />
-            {busy ? 'Enviando…' : 'Enviar arquivo'}
-          </button>
-        </div>
-      )}
+      <div className="resume-pick">
+        <select
+          id={selectId}
+          className="input"
+          value={selected ? selected.id : ''}
+          onChange={(e) => onChange(e.target.value)}
+          aria-describedby={`${selectId}-hint`}
+          title={
+            selected
+              ? `${selected.fileName} · enviado em ${formatFullDate(toLocalDate(new Date(selected.createdAt)))}`
+              : 'PDF, Word ou .txt, até 5 MB'
+          }
+        >
+          <option value="">
+            {sorted.length === 0
+              ? 'Nenhum currículo enviado ainda'
+              : 'Nenhum (escolher uma versão…)'}
+          </option>
+          {sorted.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.name} · {formatBytes(r.size)}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className="btn"
+          disabled={busy}
+          onClick={() => inputRef.current?.click()}
+        >
+          {busy ? 'Enviando…' : 'Anexar arquivo'}
+        </button>
+      </div>
       <input
         ref={inputRef}
-        id={sorted.length === 0 && !selected ? selectId : undefined}
         type="file"
         accept={RESUME_ACCEPT}
         className="sr-only"
         tabIndex={-1}
+        aria-label="Arquivo do currículo"
         onChange={(e) => void upload(e.target.files?.[0])}
       />
-      <span className="field-hint">
-        PDF, Word ou .txt, até 5 MB. O texto é lido no aparelho para comparar com a vaga; o arquivo
-        fica só aqui e vai no backup.
+      {/* Fica para leitores de tela e na dica do campo; a tela mostra só a escolha. */}
+      <span className="sr-only" id={`${selectId}-hint`}>
+        {selected ? (
+          <>
+            {selected.fileName} · enviado em{' '}
+            {formatFullDate(toLocalDate(new Date(selected.createdAt)))}.{' '}
+          </>
+        ) : null}
+        PDF, Word ou .txt, até 5 MB. O texto é lido no aparelho; o arquivo fica só aqui e vai no
+        backup.
       </span>
       {error && <span className="field-error">{error}</span>}
     </div>

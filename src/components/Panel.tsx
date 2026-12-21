@@ -10,13 +10,26 @@ interface PanelProps {
   primary?: { label: string; form?: string; onClick?: () => void; disabled?: boolean };
   /** Conteúdo à esquerda do rodapé (ex.: Excluir). */
   footerStart?: ReactNode;
+  /** Faixa fixa logo abaixo do cabeçalho (ex.: abas). */
+  subheader?: ReactNode;
+  /** Janela larga no computador (formulários com abas). */
+  wide?: boolean;
 }
 
 /**
  * Painel lateral de edição (desliza da direita; tela cheia no celular).
  * Usa <dialog>, que prende o foco e fecha com Esc.
  */
-export function Panel({ open, title, onClose, children, primary, footerStart }: PanelProps) {
+export function Panel({
+  open,
+  title,
+  onClose,
+  children,
+  primary,
+  footerStart,
+  subheader,
+  wide = false,
+}: PanelProps) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
 
@@ -32,7 +45,7 @@ export function Panel({ open, title, onClose, children, primary, footerStart }: 
   return (
     <dialog
       ref={ref}
-      className="panel"
+      className={wide ? 'panel panel-wide' : 'panel'}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();
@@ -48,6 +61,7 @@ export function Panel({ open, title, onClose, children, primary, footerStart }: 
           <X size={16} aria-hidden />
         </button>
       </header>
+      {subheader}
       <div className="panel-body">{children}</div>
       {(primary || footerStart) && (
         <footer className="panel-footer">

@@ -3,7 +3,9 @@ import { useConfirm } from '../../app/contexts';
 import { SelectField, TextAreaField, TextField } from '../../components/fields';
 import { emptyToUndefined, issuesToErrors } from '../../components/formUtils';
 import { Panel } from '../../components/Panel';
+import { TabPanel, Tabs, type TabItem } from '../../components/Tabs';
 import { applicationFormSchema } from '../../domain/applications';
+import { currentPhase } from '../../domain/phases';
 import {
   APPLICATION_SOURCE_LABELS,
   APPLICATION_SOURCES,
@@ -22,13 +24,15 @@ import {
   type WorkModel,
 } from '../../domain/enums';
 import type { Application, ApplicationFields } from '../../domain/types';
-import { ResumeMatchPanel } from '../resumes/ResumeMatchPanel';
+import { ResumeMatchView } from '../resumes/ResumeMatchPanel';
 import { ResumePicker } from '../resumes/ResumePicker';
+import { useResumeMatch } from '../resumes/useResumeMatch';
 import { ApplicationContacts } from './ApplicationContacts';
 import { ApplicationPhases } from './ApplicationPhases';
 import {
   fromContactDraft,
   fromPhaseDraft,
+  phaseView,
   toContactDraft,
   toPhaseDraft,
   type ContactDraft,
@@ -111,6 +115,36 @@ function toFields(state: FormState): unknown {
   };
 }
 
+type FormTab = 'detalhes' | 'curriculo' | 'fases' | 'contatos';
+const FORM_TABS: readonly FormTab[] = ['detalhes', 'curriculo', 'fases', 'contatos'];
+const TAB_STORAGE_KEY = 'painel:candidatura-aba';
+
+/** Última aba aberta nesta sessão do navegador. */
+function lastTab(): FormTab {
+  try {
+    const saved = sessionStorage.getItem(TAB_STORAGE_KEY);
+    return FORM_TABS.find((t) => t === saved) ?? 'detalhes';
+  } catch {
+    return 'detalhes';
+  }
+}
+
+function rememberTab(tab: FormTab) {
+  try {
+    sessionStorage.setItem(TAB_STORAGE_KEY, tab);
+  } catch {
+    // Sem sessionStorage (modo privado restrito): só não lembra.
+  }
+}
+
+/** Aba onde fica cada campo com erro. */
+function tabOfField(key: string): FormTab {
+  if (key === 'processEmail' || key.startsWith('contacts')) return 'contatos';
+  if (key.startsWith('phases')) return 'fases';
+  if (key === 'jobDescription' || key === 'resumeId') return 'curriculo';
+  return 'detalhes';
+}
+
 interface ApplicationFormProps {
   open: boolean;
   today: string;
@@ -139,7 +173,16 @@ function ApplicationFormContent({
   const [state, setState] = useState(() => toState(application, defaults ?? {}));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  // Nova candidatura sempre começa em Detalhes; ao editar, volta para a última aba usada.
+  const [tab, setTabState] = useState<FormTab>(() => (application ? lastTab() : 'detalhes'));
   const confirm = useConfirm();
+  const tabsId = useId();
+  const match = useResumeMatch(state.jobDescription, state.resumeId);
+
+  const setTab = (next: FormTab) => {
+    setTabState(next);
+    rememberTab(next);
+  };
 
   const set =
     <K extends keyof FormState>(key: K) =>
@@ -178,7 +221,12 @@ function ApplicationFormContent({
     event.preventDefault();
     const result = applicationFormSchema.safeParse(toFields(state));
     if (!result.success) {
-      setErrors(issuesToErrors(result.error.issues));
+      const found = issuesToErrors(result.error.issues);
+      setErrors(found);
+      // Mostra a aba do primeiro erro (fica na atual se ela também tem erro).
+      const tabs = Object.keys(found).map(tabOfField);
+      const first = tabs[0];
+      if (first && !tabs.includes(tab)) setTab(first);
       return;
     }
     setSaving(true);
@@ -189,9 +237,39 @@ function ApplicationFormContent({
     }
   };
 
+  const phases = state.phases.map(phaseView);
+  const progress = currentPhase(phases);
+  const tabs: TabItem<FormTab>[] = [
+    { id: 'detalhes', label: 'Detalhes' },
+    {
+      id: 'curriculo',
+      label: 'Currículo × vaga',
+      badge: match.score !== null && match.report ? `${match.score}%` : undefined,
+      badgeLabel: match.score !== null ? `aderência de ${match.score}%` : undefined,
+    },
+    {
+      id: 'fases',
+      label: 'Fases',
+      badge: progress ? `${progress.passed}/${progress.total}` : undefined,
+      badgeLabel: progress ? `${progress.passed} de ${progress.total} fases concluídas` : undefined,
+    },
+    {
+      id: 'contatos',
+      label: 'Contatos',
+      badge: state.contacts.length > 0 ? String(state.contacts.length) : undefined,
+      badgeLabel: state.contacts.length === 1 ? '1 contato' : `${state.contacts.length} contatos`,
+    },
+  ];
+  const errorTabs = new Set(
+    Object.entries(errors)
+      .filter(([, message]) => message)
+      .map(([key]) => tabOfField(key)),
+  );
+
   return (
     <Panel
       open
+      wide
       title={application ? `${application.company} · ${application.role}` : 'Nova candidatura'}
       onClose={onClose}
       primary={{
@@ -206,165 +284,185 @@ function ApplicationFormContent({
           </button>
         )
       }
-    >
-      <form id={formId} className="form-columns" onSubmit={submit} noValidate>
-        <div className="form-grid">
-          <p className="form-section">Vaga</p>
-          <TextField
-            label="Empresa"
-            autoFocus={!application}
-            value={state.company}
-            onChange={set('company')}
-            error={errors.company}
-            autoComplete="off"
-            maxLength={120}
-            required
-          />
-          <TextField
-            label="Vaga"
-            value={state.role}
-            onChange={set('role')}
-            error={errors.role}
-            autoComplete="off"
-            maxLength={160}
-            required
-          />
-          <TextField
-            label="Link da vaga"
-            type="url"
-            inputMode="url"
-            placeholder="https://"
-            value={state.url}
-            onChange={set('url')}
-            error={errors.url}
-          />
-          <div className="form-row">
-            <SelectField
-              label="Fonte"
-              value={state.source}
-              onChange={set('source')}
-              options={APPLICATION_SOURCES}
-              labels={APPLICATION_SOURCE_LABELS}
-            />
-            <SelectField
-              label="Tipo"
-              value={state.type}
-              onChange={set('type')}
-              options={APPLICATION_TYPES}
-              labels={APPLICATION_TYPE_LABELS}
-            />
-          </div>
-          <div className="form-row">
-            <SelectField
-              label="Modelo"
-              value={state.workModel}
-              onChange={set('workModel')}
-              options={WORK_MODELS}
-              labels={WORK_MODEL_LABELS}
-            />
-            <TextField
-              label="Local"
-              value={state.location}
-              onChange={set('location')}
-              maxLength={120}
-            />
-          </div>
-
-          <p className="form-section">Andamento</p>
-          <div className="form-row">
-            <SelectField
-              label="Status"
-              value={state.status}
-              onChange={set('status')}
-              options={APPLICATION_STATUSES}
-              labels={APPLICATION_STATUS_LABELS}
-            />
-            <TextField
-              label="Data da candidatura"
-              type="date"
-              value={state.appliedDate}
-              onChange={set('appliedDate')}
-              error={errors.appliedDate}
-            />
-          </div>
-          {state.status === 'closed' && (
-            <SelectField
-              label="Motivo do encerramento"
-              value={state.closeReason}
-              placeholder="Escolha o motivo"
-              onChange={set('closeReason')}
-              options={CLOSE_REASONS}
-              labels={CLOSE_REASON_LABELS}
-              error={errors.closeReason}
-            />
+      subheader={
+        <Tabs
+          idPrefix={tabsId}
+          label="Partes da candidatura"
+          tabs={tabs.map((t) =>
+            errorTabs.has(t.id) && t.id !== tab
+              ? { ...t, badge: '!', badgeLabel: 'tem campo para corrigir' }
+              : t,
           )}
-          <div className="form-row">
-            <TextField
-              label="Prazo (data)"
-              type="date"
-              value={state.deadlineDate}
-              onChange={set('deadlineDate')}
-              error={errors.deadlineDate}
-            />
-            <TextField
-              label="Prazo (hora)"
-              type="time"
-              value={state.deadlineTime}
-              onChange={set('deadlineTime')}
-              error={errors.deadlineTime}
+          active={tab}
+          onChange={setTab}
+        />
+      }
+    >
+      <form id={formId} className="app-form" onSubmit={submit} noValidate>
+        <TabPanel idPrefix={tabsId} id="detalhes" active={tab === 'detalhes'} className="app-tab">
+          <div className="app-columns">
+            <div className="form-grid">
+              <p className="form-section">Vaga</p>
+              <TextField
+                label="Empresa"
+                autoFocus={!application}
+                value={state.company}
+                onChange={set('company')}
+                error={errors.company}
+                autoComplete="off"
+                maxLength={120}
+                required
+              />
+              <TextField
+                label="Vaga"
+                value={state.role}
+                onChange={set('role')}
+                error={errors.role}
+                autoComplete="off"
+                maxLength={160}
+                required
+              />
+              <TextField
+                label="Link da vaga"
+                type="url"
+                inputMode="url"
+                placeholder="https://"
+                value={state.url}
+                onChange={set('url')}
+                error={errors.url}
+              />
+              <div className="form-row">
+                <SelectField
+                  label="Fonte"
+                  value={state.source}
+                  onChange={set('source')}
+                  options={APPLICATION_SOURCES}
+                  labels={APPLICATION_SOURCE_LABELS}
+                />
+                <SelectField
+                  label="Tipo"
+                  value={state.type}
+                  onChange={set('type')}
+                  options={APPLICATION_TYPES}
+                  labels={APPLICATION_TYPE_LABELS}
+                />
+              </div>
+              <div className="form-row">
+                <SelectField
+                  label="Modelo"
+                  value={state.workModel}
+                  onChange={set('workModel')}
+                  options={WORK_MODELS}
+                  labels={WORK_MODEL_LABELS}
+                />
+                <TextField
+                  label="Local"
+                  value={state.location}
+                  onChange={set('location')}
+                  maxLength={120}
+                />
+              </div>
+            </div>
+
+            <div className="form-grid">
+              <p className="form-section">Andamento</p>
+              <div className="form-row">
+                <SelectField
+                  label="Status"
+                  value={state.status}
+                  onChange={set('status')}
+                  options={APPLICATION_STATUSES}
+                  labels={APPLICATION_STATUS_LABELS}
+                />
+                <TextField
+                  label="Data da candidatura"
+                  type="date"
+                  value={state.appliedDate}
+                  onChange={set('appliedDate')}
+                  error={errors.appliedDate}
+                  title="Preenchida sozinha ao marcar como Aplicada"
+                />
+              </div>
+              {state.status === 'closed' && (
+                <SelectField
+                  label="Motivo do encerramento"
+                  value={state.closeReason}
+                  placeholder="Escolha o motivo"
+                  onChange={set('closeReason')}
+                  options={CLOSE_REASONS}
+                  labels={CLOSE_REASON_LABELS}
+                  error={errors.closeReason}
+                />
+              )}
+              <div className="form-row">
+                <TextField
+                  label="Prazo (data)"
+                  type="date"
+                  value={state.deadlineDate}
+                  onChange={set('deadlineDate')}
+                  error={errors.deadlineDate}
+                />
+                <TextField
+                  label="Prazo (hora)"
+                  type="time"
+                  value={state.deadlineTime}
+                  onChange={set('deadlineTime')}
+                  error={errors.deadlineTime}
+                />
+              </div>
+
+              <p className="form-section">Detalhes</p>
+              <div className="form-row">
+                <TextField
+                  label="Pretensão informada"
+                  value={state.salaryExpectation}
+                  onChange={set('salaryExpectation')}
+                  placeholder="Ex.: R$ 2.500"
+                  maxLength={120}
+                />
+                <TextField
+                  label="Indicação"
+                  value={state.referral}
+                  onChange={set('referral')}
+                  placeholder="Quem indicou"
+                  maxLength={120}
+                />
+              </div>
+              <TextAreaField
+                label="Anotações"
+                value={state.notes}
+                onChange={set('notes')}
+                maxLength={5000}
+              />
+            </div>
+          </div>
+        </TabPanel>
+
+        <TabPanel idPrefix={tabsId} id="curriculo" active={tab === 'curriculo'} className="app-tab">
+          <div className="form-grid">
+            <ResumePicker value={state.resumeId} onChange={set('resumeId')} />
+            <div className="job-description">
+              <TextAreaField
+                label="Descrição da vaga"
+                value={state.jobDescription}
+                onChange={set('jobDescription')}
+                maxLength={20000}
+                rows={3}
+              />
+            </div>
+            <ResumeMatchView
+              match={match}
+              jobDescription={state.jobDescription}
+              resumeId={state.resumeId}
+              company={state.company}
+              role={state.role}
+              onPickResume={set('resumeId')}
+              people={{ contacts: state.contacts, processEmail: state.processEmail }}
             />
           </div>
-          <span className="field-hint">
-            A data da candidatura é preenchida sozinha quando você marca como Aplicada.
-          </span>
-        </div>
+        </TabPanel>
 
-        <div className="form-grid">
-          <p className="form-section">Currículo</p>
-          <ResumePicker value={state.resumeId} onChange={set('resumeId')} />
-
-          <p className="form-section">Detalhes</p>
-          <div className="form-row">
-            <TextField
-              label="Pretensão informada"
-              value={state.salaryExpectation}
-              onChange={set('salaryExpectation')}
-              placeholder="Ex.: R$ 2.500"
-              maxLength={120}
-            />
-            <TextField
-              label="Indicação"
-              value={state.referral}
-              onChange={set('referral')}
-              placeholder="Quem indicou"
-              maxLength={120}
-            />
-          </div>
-          <TextAreaField
-            label="Anotações"
-            value={state.notes}
-            onChange={set('notes')}
-            maxLength={5000}
-          />
-          <TextAreaField
-            label="Descrição da vaga"
-            value={state.jobDescription}
-            onChange={set('jobDescription')}
-            maxLength={20000}
-            rows={7}
-            hint="Cole o texto do anúncio. Serve para comparar com o seu currículo."
-          />
-          <ResumeMatchPanel
-            jobDescription={state.jobDescription}
-            resumeId={state.resumeId}
-            company={state.company}
-            role={state.role}
-            onPickResume={set('resumeId')}
-            people={{ contacts: state.contacts, processEmail: state.processEmail }}
-          />
-        </div>
-
-        <div className="process-columns">
+        <TabPanel idPrefix={tabsId} id="fases" active={tab === 'fases'} className="app-tab">
           <ApplicationPhases
             phases={state.phases}
             contacts={state.contacts}
@@ -376,6 +474,9 @@ function ApplicationFormContent({
             onRejected={() => void askToClose()}
             onKeepInterview={() => set('status')('interview')}
           />
+        </TabPanel>
+
+        <TabPanel idPrefix={tabsId} id="contatos" active={tab === 'contatos'} className="app-tab">
           <ApplicationContacts
             contacts={state.contacts}
             processEmail={state.processEmail}
@@ -383,7 +484,7 @@ function ApplicationFormContent({
             onChange={setList('contacts')}
             onProcessEmailChange={set('processEmail')}
           />
-        </div>
+        </TabPanel>
       </form>
     </Panel>
   );

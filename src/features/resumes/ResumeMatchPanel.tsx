@@ -1,21 +1,16 @@
 import { Braces, Check, ClipboardCopy, FileText, HelpCircle, Minus, X } from 'lucide-react';
-import { useDeferredValue, useState } from 'react';
-import { useData, useToast } from '../../app/contexts';
+import { useState } from 'react';
+import { useToast } from '../../app/contexts';
 import { copyToClipboard } from '../../components/clipboard';
 import {
   reportJsonWithoutPeople,
   tailorPromptWithoutPeople,
   type PeopleToHide,
 } from '../../domain/contacts';
-import {
-  bestResumeFor,
-  resumeMatch,
-  type MatchItem,
-  type ResumeMatchReport,
-} from '../../domain/resumeMatch';
+import type { MatchItem, ResumeMatchReport } from '../../domain/resumeMatch';
 import type { Resume } from '../../domain/types';
 import { ResumeTextDialog } from './ResumeTextDialog';
-import { useResumeTextBackfill } from './useResumeTextBackfill';
+import { useResumeMatch, type ResumeMatchState } from './useResumeMatch';
 
 interface ResumeMatchPanelProps {
   jobDescription: string;
@@ -53,25 +48,28 @@ function ItemRow({ item }: { item: MatchItem }) {
         </span>
         {item.nota === 0.5 && item.falta && <span className="match-row-note">{item.falta}</span>}
         {item.nota === 1 && item.evidencia && (
-          <span className="match-row-note">“{item.evidencia}”</span>
+          <span className="match-row-note">“{item.evidencia.replace(/^[-–•*]\s*/, '')}”</span>
         )}
       </div>
     </li>
   );
 }
 
-function ItemList({ title, items }: { title: string; items: MatchItem[] }) {
-  if (items.length === 0) return null;
+function ItemList({ title, items, kind }: { title: string; items: MatchItem[]; kind: string }) {
   return (
-    <div className="match-group">
+    <div className="match-group match-column" data-kind={kind}>
       <span className="match-label">
         {title} <span className="muted">{items.length}</span>
       </span>
-      <ul className="match-rows">
-        {items.map((item) => (
-          <ItemRow key={`${item.grupo}-${item.item}`} item={item} />
-        ))}
-      </ul>
+      {items.length === 0 ? (
+        <p className="match-empty muted">Nada aqui.</p>
+      ) : (
+        <ul className="match-rows">
+          {items.map((item) => (
+            <ItemRow key={`${item.grupo}-${item.item}`} item={item} />
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
@@ -95,27 +93,29 @@ function Breakdown({ report }: { report: ResumeMatchReport }) {
 }
 
 /** Currículo × vaga: aderência com pesos, o que já tem, o que é parcial e o que falta. */
-export function ResumeMatchPanel({
-  jobDescription: typedDescription,
+export function ResumeMatchPanel(props: Omit<ResumeMatchViewProps, 'match'>) {
+  const match = useResumeMatch(props.jobDescription, props.resumeId);
+  return <ResumeMatchView {...props} match={match} />;
+}
+
+interface ResumeMatchViewProps extends ResumeMatchPanelProps {
+  /** Resultado de `useResumeMatch`, calculado por quem mostra o painel. */
+  match: ResumeMatchState;
+}
+
+/** O painel com o cálculo já feito (a janela da candidatura usa o % também na aba). */
+export function ResumeMatchView({
+  match,
   resumeId,
   company,
   role,
   onPickResume,
   people = NO_PEOPLE,
-}: ResumeMatchPanelProps) {
-  const { resumes } = useData();
+}: ResumeMatchViewProps) {
   const toast = useToast();
   const [editing, setEditing] = useState<Resume | null>(null);
-  const reading = useResumeTextBackfill();
-  // A comparação roda depois da digitação, sem travar o campo da descrição.
-  const jobDescription = useDeferredValue(typedDescription);
-
-  const selected = resumes.find((r) => r.id === resumeId);
-  const withText = resumes.filter((r) => r.text?.trim());
-  const best = bestResumeFor(jobDescription, withText);
-  const compared = selected?.text?.trim() ? selected : (best?.resume ?? withText[0]);
-  const report =
-    compared?.text && jobDescription.trim() ? resumeMatch(jobDescription, compared.text) : null;
+  const { jobDescription, hasDescription, selected, compared, better, report, score, reading } =
+    match;
 
   const copy = async (text: string, done: string) => {
     const ok = await copyToClipboard(text);
@@ -124,10 +124,9 @@ export function ResumeMatchPanel({
 
   const dialog = <ResumeTextDialog resume={editing} onClose={() => setEditing(null)} />;
 
-  if (!typedDescription.trim()) {
+  if (!hasDescription) {
     return (
       <div className="match-panel" aria-label="Currículo × vaga">
-        <p className="match-title">Currículo × vaga</p>
         <p className="field-hint">
           Cole a descrição da vaga acima para ver o quanto o seu currículo cobre.
         </p>
@@ -138,16 +137,15 @@ export function ResumeMatchPanel({
   if (!compared) {
     return (
       <div className="match-panel" aria-label="Currículo × vaga">
-        <p className="match-title">Currículo × vaga</p>
         {reading ? (
           <p className="field-hint" role="status">
             Lendo o texto dos seus currículos…
           </p>
         ) : (
           <p className="field-hint">
-            {resumes.length === 0
-              ? 'Envie o seu currículo acima (PDF, Word ou .txt) para comparar com a vaga.'
-              : 'Não consegui ler o texto do arquivo (PDF escaneado vira imagem). Cole o texto para comparar.'}
+            {match.hasResumes
+              ? 'Não consegui ler o texto do arquivo (PDF escaneado vira imagem). Cole o texto para comparar.'
+              : 'Envie o seu currículo acima (PDF, Word ou .txt) para comparar com a vaga.'}
           </p>
         )}
         {selected && !reading && (
@@ -161,57 +159,39 @@ export function ResumeMatchPanel({
     );
   }
 
-  const score = report?.percentual ?? null;
-  const better =
-    best && best.resume.id !== compared.id && best.score > (score ?? 0) ? best : undefined;
   const all = report ? [...report.exigidos, ...report.desejaveis] : [];
 
   return (
     <div className="match-panel" aria-label="Currículo × vaga">
-      <div className="match-head">
-        <p className="match-title">Currículo × vaga</p>
-        <button type="button" className="btn btn-ghost" onClick={() => setEditing(compared)}>
-          <FileText size={14} aria-hidden />
-          Editar texto
-        </button>
-      </div>
-      <p className="field-hint">
-        Comparando com <strong>{compared.name}</strong>
-        {compared.id !== resumeId && ' (a versão com texto que mais combina)'}.
-      </p>
-      {selected && !selected.text?.trim() && (
-        <button type="button" className="btn btn-ghost" onClick={() => setEditing(selected)}>
-          <FileText size={14} aria-hidden />
-          Colar texto de “{selected.name}”
-        </button>
-      )}
-
-      {report && score === null ? (
-        <p className="field-hint">
-          Não achei tecnologias conhecidas nem formação na descrição desta vaga.
-        </p>
+      {report && score !== null ? (
+        <div className="match-summary">
+          <strong className="match-percent">{score}%</strong>
+          <span className="match-band" data-band={report.faixa}>
+            aderência {report.faixa}
+          </span>
+          <span className="progress match-bar" aria-hidden>
+            <span style={{ width: `${score}%` }} />
+          </span>
+          <Breakdown report={report} />
+        </div>
       ) : (
-        report &&
-        score !== null && (
-          <>
-            <div className="match-score">
-              <strong>{score}%</strong>
-              <span className="match-band" data-band={report.faixa}>
-                aderência {report.faixa}
-              </span>
-              <span className="progress match-bar" aria-hidden>
-                <span style={{ width: `${score}%` }} />
-              </span>
-            </div>
-            <Breakdown report={report} />
-          </>
+        report && (
+          <p className="field-hint">
+            Não achei tecnologias conhecidas nem formação na descrição desta vaga.
+          </p>
         )
       )}
 
       {better && (
-        <p className="notice match-notice">
-          A versão “{better.resume.name}” combina mais ({better.score}%).
-          <button type="button" className="btn" onClick={() => onPickResume(better.resume.id)}>
+        <p className="match-notice">
+          <span>
+            A versão “{better.resume.name}” combina mais ({better.score}%).
+          </span>
+          <button
+            type="button"
+            className="match-use"
+            onClick={() => onPickResume(better.resume.id)}
+          >
             Usar esta
           </button>
         </p>
@@ -219,9 +199,36 @@ export function ResumeMatchPanel({
 
       {report && (
         <>
-          <ItemList title="Já tem" items={all.filter((i) => i.nota === 1)} />
-          <ItemList title="Parcial" items={all.filter((i) => i.nota === 0.5)} />
-          <ItemList title="Falta" items={all.filter((i) => i.nota === 0)} />
+          <div className="match-columns">
+            <ItemList kind="tem" title="Já tem" items={all.filter((i) => i.nota === 1)} />
+            <ItemList kind="parcial" title="Parcial" items={all.filter((i) => i.nota === 0.5)} />
+            <ItemList kind="falta" title="Falta" items={all.filter((i) => i.nota === 0)} />
+          </div>
+
+          <div className="match-source">
+            <span className="field-hint">
+              Comparando com <strong>{compared.name}</strong>
+              {compared.id !== resumeId && ' (a versão com texto que mais combina)'}.
+            </span>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => setEditing(compared)}
+            >
+              <FileText size={14} aria-hidden />
+              Editar texto
+            </button>
+            {selected && !selected.text?.trim() && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                onClick={() => setEditing(selected)}
+              >
+                <FileText size={14} aria-hidden />
+                Colar texto de “{selected.name}”
+              </button>
+            )}
+          </div>
 
           {report.formacao && (
             <div className="match-group">
@@ -246,8 +253,10 @@ export function ResumeMatchPanel({
           )}
 
           {report.sugestoes.length > 0 && (
-            <div className="match-group">
-              <span className="match-label">Perguntas para você</span>
+            <details className="match-details">
+              <summary>
+                Perguntas para você <span className="muted">{report.sugestoes.length}</span>
+              </summary>
               <ul className="match-questions">
                 {report.sugestoes.map((s) => (
                   <li key={s}>
@@ -257,7 +266,7 @@ export function ResumeMatchPanel({
                 ))}
               </ul>
               <span className="field-hint">Só inclua no currículo o que você realmente fez.</span>
-            </div>
+            </details>
           )}
         </>
       )}
