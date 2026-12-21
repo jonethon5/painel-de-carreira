@@ -6,6 +6,7 @@ import type {
   Gap,
   Mistake,
   Task,
+  Term,
   Topic,
 } from '../domain/types';
 
@@ -124,6 +125,21 @@ export function makeExercise(overrides: Partial<Exercise> = {}): Exercise {
     title: 'Soma de pares',
     difficulty: 'easy',
     topicIds: [],
+    ...overrides,
+  };
+}
+
+export function makeTerm(overrides: Partial<Term> = {}): Term {
+  return {
+    id: nextId(),
+    createdAt: '2026-12-01T12:00:00.000Z',
+    updatedAt: '2026-12-01T12:00:00.000Z',
+    name: 'Idempotência',
+    relatedTermIds: [],
+    topicIds: [],
+    exerciseIds: [],
+    links: [],
+    reviewStep: 0,
     ...overrides,
   };
 }

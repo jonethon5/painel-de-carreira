@@ -16,13 +16,8 @@ import { EmptyState } from '../../components/EmptyState';
 import { Tile } from '../../components/Tile';
 import { Topbar } from '../../components/Topbar';
 import { formatRelativeDay, formatWeekdayShort } from '../../domain/dates';
-import {
-  dueTopics,
-  nextOrder,
-  reviewForecast,
-  studyAgenda,
-  trackProgress,
-} from '../../domain/learning';
+import { dailyReview, dailyReviewCount, studyLimitsOf } from '../../domain/dailyReview';
+import { nextOrder, reviewForecast, studyAgenda, trackProgress } from '../../domain/learning';
 import { REVIEW_STEPS } from '../../domain/schemas';
 import { ProgressBar } from './ProgressBar';
 import { ReviewForecastChart } from './ReviewForecastChart';
@@ -33,7 +28,7 @@ import { trackColor } from './presentation';
 import { useLearningActions } from './useLearningActions';
 
 export function LearningPage() {
-  const { tracks, topics, tasks, gaps, mistakes, ready } = useData();
+  const { tracks, topics, terms, tasks, gaps, mistakes, settings, ready } = useData();
   const { today } = useToday();
   const navigate = useNavigate();
   const actions = useLearningActions();
@@ -44,7 +39,7 @@ export function LearningPage() {
   const agenda = useMemo(() => studyAgenda(topics, tasks, today), [topics, tasks, today]);
   const all = trackProgress(topics, today);
   const forecast = useMemo(() => reviewForecast(topics, today), [topics, today]);
-  const due = dueTopics(topics, today).length;
+  const due = dailyReviewCount(dailyReview(topics, terms, today, studyLimitsOf(settings)));
   const studyToday = agenda.filter((i) => i.kind === 'study' && i.date <= today).length;
   const openGaps = gaps.filter((g) => !g.resolvedAt).length;
 

@@ -175,6 +175,8 @@ export const studyLinkSchema = z.object({
     .url({ protocol: /^https?$/, message: 'Link inválido' })
     .max(2000)
     .optional(),
+  /** Texto colado da fonte (trecho da conversa, resumo do vídeo…). Registros antigos não têm. */
+  text: optionalText(20000),
 });
 
 export const reviewQuestionSchema = z.object({
@@ -280,6 +282,50 @@ export const exerciseSchema = baseEntitySchema.extend({
   trackId: z.string().min(1),
   /** Número na trilha: 1 vira "d01". */
   number: z.number().int().min(1).max(9999),
+});
+
+/** Quantos termos, tópicos e exercícios um termo pode ligar. */
+export const MAX_TERM_LINKS = 50;
+
+const idListSchema = z.array(z.string().min(1).max(100)).max(MAX_TERM_LINKS);
+
+/**
+ * Termo do glossário (trigger, MVC, idempotência…). Só o nome é pedido ao criar.
+ * Não tem trilha nem exercício próprio: liga-se a tópicos e exercícios se quiser.
+ */
+export const termFieldsSchema = z.object({
+  name: z.string().trim().min(1, 'Dê um nome para o termo').max(120),
+  acronym: optionalText(40),
+  area: optionalText(40),
+  /** O que é, com as suas palavras. */
+  meaning: optionalText(5000),
+  /** Para que serve: o problema que resolve. */
+  purpose: optionalText(5000),
+  example: optionalText(20000),
+  /** Onde usou ou viu (trabalho, vaga, entrevista). */
+  seenAt: optionalText(300),
+  /** Ligação vale nos dois sentidos: basta estar num dos dois termos. */
+  relatedTermIds: idListSchema,
+  topicIds: idListSchema,
+  exerciseIds: idListSchema,
+  links: z.array(studyLinkSchema).max(30),
+  /** "Confirmado em": para termos que mudam com a versão da ferramenta. */
+  checkedAt: localDateSchema.optional(),
+});
+
+export const termSchema = baseEntitySchema.extend({
+  ...termFieldsSchema.shape,
+  /** "Já sei": fica fora da fila de revisões. */
+  knownAt: instantSchema.optional(),
+  /** Quando saiu de pendente e entrou na revisão. */
+  releasedAt: instantSchema.optional(),
+  /** Liberado pelo botão (não conta no limite de novos por dia). */
+  releasedManually: z.boolean().optional(),
+  reviewStep: z.number().int().min(0).max(REVIEW_STEPS.length),
+  /** Sem data: pendente (ainda não liberado) ou pausado. */
+  reviewDue: localDateSchema.optional(),
+  lastReviewedAt: instantSchema.optional(),
+  reviewLog: z.array(reviewLogEntrySchema).max(MAX_REVIEW_LOG).optional(),
 });
 
 /** Diário de erros: um erro real e a causa. */
@@ -485,12 +531,24 @@ export const pinSchema = z.object({
   iterations: z.number().int().min(1),
 });
 
+/** Limites diários do estudo, para as revisões não acumularem. */
+export const studyLimitsSchema = z.object({
+  /** Termos novos liberados por dia (0 = só pelo botão). */
+  newTermsPerDay: z.number().int().min(0).max(100),
+  termReviewsPerDay: z.number().int().min(1).max(200),
+  topicReviewsPerDay: z.number().int().min(1).max(200),
+});
+
 export const settingsSchema = z.object({
   dailyGoal: z.number().int().min(1).max(100),
   /** Minutos antes do prazo para os lembretes do .ics. */
   icsReminders: z.array(z.number().int().min(0).max(20160)).max(5),
   updatedAt: instantSchema,
   college: collegeSchema.optional(),
+  /** Sem valor: os padrões (5 novos, 5 revisões de termos e 5 de tópicos por dia). */
+  studyLimits: studyLimitsSchema.optional(),
+  /** Áreas dos termos. Sem valor: a lista inicial. */
+  termAreas: z.array(z.string().trim().min(1).max(40)).max(60).optional(),
   /** Específico do aparelho: não vai no backup. */
   lastBackupAt: instantSchema.optional(),
   /** Específico do aparelho: não vai no backup. */
@@ -504,6 +562,8 @@ export const backupSettingsSchema = settingsSchema.pick({
   dailyGoal: true,
   icsReminders: true,
   college: true,
+  studyLimits: true,
+  termAreas: true,
   updatedAt: true,
 });
 
@@ -521,6 +581,8 @@ export const backupSchema = z.object({
   topics: z.array(topicSchema).default([]),
   /** Backups antigos não têm: os exercícios ficavam dentro dos tópicos. */
   exercises: z.array(exerciseSchema).default([]),
+  /** Backups antigos não têm termos. */
+  terms: z.array(termSchema).default([]),
   materials: z.array(materialSchema).default([]),
   materialFiles: z.array(materialFileBackupSchema).default([]),
   mistakes: z.array(mistakeSchema).default([]),

@@ -30,9 +30,12 @@ import type {
   reviewQuestionSchema,
   settingsSchema,
   statusChangeSchema,
+  studyLimitsSchema,
   studyLinkSchema,
   taskFieldsSchema,
   taskSchema,
+  termFieldsSchema,
+  termSchema,
   topicExerciseSchema,
   topicSchema,
   trackFieldsSchema,
@@ -66,6 +69,9 @@ export type Exercise = z.infer<typeof exerciseSchema>;
 export type ExerciseFields = z.infer<typeof exerciseFieldsSchema>;
 export type ReviewQuestion = z.infer<typeof reviewQuestionSchema>;
 export type ReviewLogEntry = z.infer<typeof reviewLogEntrySchema>;
+export type Term = z.infer<typeof termSchema>;
+export type TermFields = z.infer<typeof termFieldsSchema>;
+export type StudyLimits = z.infer<typeof studyLimitsSchema>;
 export type Mistake = z.infer<typeof mistakeSchema>;
 export type MistakeFields = z.infer<typeof mistakeFieldsSchema>;
 export type Gap = z.infer<typeof gapSchema>;

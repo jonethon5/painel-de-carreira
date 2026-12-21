@@ -1,4 +1,5 @@
 import {
+  BookA,
   Briefcase,
   CalendarDays,
   GraduationCap,
@@ -55,6 +56,7 @@ const ACTIONS: Result[] = [
     icon: Repeat,
     to: '/aprendizado/revisao',
   },
+  { id: 'g-terms', group: 'Ir para', title: 'Termos', icon: BookA, to: '/aprendizado/termos' },
   { id: 'g-cal', group: 'Ir para', title: 'Calendário', icon: CalendarDays, to: '/calendario' },
   { id: 'g-settings', group: 'Ir para', title: 'Ajustes e backup', icon: Settings, to: '/ajustes' },
 ];
@@ -65,7 +67,7 @@ const MAX_PER_GROUP = 8;
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const { applications, tasks, topics, tracks } = useData();
+  const { applications, tasks, topics, terms, tracks } = useData();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
@@ -117,8 +119,19 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         icon: GraduationCap,
         to: `/aprendizado/topico/${t.id}`,
       }));
-    return [...apps, ...found, ...studied, ...actions];
-  }, [query, applications, tasks, topics, tracks]);
+    const glossary = terms
+      .filter((t) => matches(t.name, t.acronym, t.meaning, t.area))
+      .slice(0, MAX_PER_GROUP)
+      .map<Result>((t) => ({
+        id: `term-${t.id}`,
+        group: 'Termos',
+        title: t.acronym ? `${t.name} (${t.acronym})` : t.name,
+        hint: t.area,
+        icon: BookA,
+        to: `/aprendizado/termos/${t.id}`,
+      }));
+    return [...apps, ...found, ...studied, ...glossary, ...actions];
+  }, [query, applications, tasks, topics, terms, tracks]);
 
   const close = () => {
     setQuery('');

@@ -2,6 +2,7 @@ import { newApplication, type NewApplicationFields } from './applications';
 import { addDaysToLocalDate } from './dates';
 import type { ApplicationStatus } from './enums';
 import { newTopic } from './learning';
+import { newTerm } from './terms';
 import type {
   Application,
   Assessment,
@@ -12,6 +13,7 @@ import type {
   Mistake,
   NewEntity,
   Task,
+  Term,
   Topic,
   Track,
 } from './types';
@@ -39,6 +41,13 @@ export interface DemoPlan {
     data: Omit<NewEntity<Mistake>, 'trackId' | 'topicId'>;
   }[];
   gaps: { trackKey?: string; data: Omit<NewEntity<Gap>, 'trackId' | 'topicId'> }[];
+  /** Termos do glossário; `topicKeys` e `relatedKeys` ligam a tópicos e a outros termos. */
+  terms: {
+    key: string;
+    topicKeys?: string[];
+    relatedKeys?: string[];
+    data: NewEntity<Term>;
+  }[];
   disciplines: { key: string; data: NewEntity<Discipline> }[];
   /** Avaliações e trabalhos; `disciplineKey` liga à disciplina do exemplo. */
   assessments: { disciplineKey: string; data: Omit<NewEntity<Assessment>, 'disciplineId'> }[];
@@ -659,6 +668,70 @@ export function buildDemoPlan(today: string, now: Date): DemoPlan {
           ...demo,
         },
       },
+    ],
+
+    terms: [
+      {
+        key: 'idempotency',
+        data: {
+          ...newTerm('Idempotência', {
+            area: 'Backend',
+            meaning:
+              'Repetir a mesma operação várias vezes dá o mesmo resultado que fazer uma vez só.',
+            purpose:
+              'Deixa seguro tentar de novo quando a rede falha: o pedido repetido não cria nada em dobro.',
+            example:
+              'PUT /pedidos/42 { "status": "pago" }\n// mandar duas vezes deixa o pedido igual',
+            seenAt: 'Pergunta de entrevista sobre APIs REST',
+          }),
+          reviewDue: day(0),
+          releasedAt: noon(-1),
+          ...demo,
+        },
+      },
+      {
+        key: 'race',
+        relatedKeys: ['forupdate'],
+        data: {
+          ...newTerm('Race condition', {
+            area: 'Backend',
+            meaning:
+              'Duas execuções ao mesmo tempo mexem no mesmo dado e o resultado depende de quem chega primeiro.',
+            purpose: 'Entender o problema ajuda a escolher trava, transação ou fila para evitar.',
+            seenAt: 'Baixa de estoque duplicada num sistema de exemplo',
+          }),
+          reviewStep: 1,
+          reviewDue: day(-1),
+          releasedAt: noon(-5),
+          ...demo,
+        },
+      },
+      {
+        key: 'forupdate',
+        topicKeys: ['select'],
+        data: {
+          ...newTerm('SELECT FOR UPDATE', {
+            area: 'Banco de dados',
+            meaning: 'SELECT que trava as linhas lidas até o fim da transação.',
+            example: 'BEGIN;\nSELECT saldo FROM contas WHERE id = 1 FOR UPDATE;\nCOMMIT;',
+          }),
+          ...demo,
+        },
+      },
+      {
+        key: 'mvc',
+        data: {
+          ...newTerm('Model-View-Controller', {
+            acronym: 'MVC',
+            area: 'Arquitetura',
+            meaning: 'Separa o código em Model (dados), View (tela) e Controller (entrada).',
+            purpose: 'Cada parte muda sem quebrar as outras.',
+          }),
+          knownAt: noon(-3),
+          ...demo,
+        },
+      },
+      { key: 'kanban', data: { ...newTerm('Kanban', { area: 'Metodologia' }), ...demo } },
     ],
 
     disciplines: [

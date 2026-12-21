@@ -37,6 +37,16 @@ export async function loadDemoData(store: DataStore, plan: DemoPlan): Promise<vo
   for (const { trackKey, data } of plan.gaps) {
     await store.gaps.create({ ...data, trackId: idOf(trackIds, trackKey) });
   }
+  const termIds = new Map<string, string>();
+  for (const { key, topicKeys = [], data } of plan.terms) {
+    const ids = topicKeys.flatMap((k) => idOf(topicIds, k) ?? []);
+    termIds.set(key, (await store.terms.create({ ...data, topicIds: ids })).id);
+  }
+  for (const { key, relatedKeys = [] } of plan.terms) {
+    const id = termIds.get(key);
+    const related = relatedKeys.flatMap((k) => idOf(termIds, k) ?? []);
+    if (id && related.length > 0) await store.terms.update(id, { relatedTermIds: related });
+  }
   // Tópicos de exemplo com revisão marcada ganham a tarefa "Revisar:".
   const reviews = reviewTaskPlan(
     await store.topics.list(),

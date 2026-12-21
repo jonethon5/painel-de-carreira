@@ -26,7 +26,8 @@ import { getThemePreference, setThemePreference, type ThemePreference } from './
 import { useToday } from './useNow';
 import { collectAlerts } from '../domain/alerts';
 import { isActiveDiscipline, isPending, sortDisciplines } from '../domain/college';
-import { dueTopics } from '../domain/learning';
+import { dailyReview, dailyReviewCount, studyLimitsOf } from '../domain/dailyReview';
+import { useTermAutoRelease } from '../features/learning/useTermActions';
 
 interface SubItem {
   label: string;
@@ -67,8 +68,10 @@ function isActive(location: { pathname: string }, to: string): boolean {
 }
 
 export function Layout() {
-  const { applications, tasks, topics, disciplines, assessments } = useData();
+  const { applications, tasks, topics, terms, settings, disciplines, assessments } = useData();
   const { now, today } = useToday();
+  useTermAutoRelease();
+  const reviewsToday = dailyReviewCount(dailyReview(topics, terms, today, studyLimitsOf(settings)));
   useDeadlineNotifications(now);
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -122,8 +125,9 @@ export function Layout() {
         {
           label: 'Revisão de hoje',
           to: '/aprendizado/revisao',
-          badge: dueTopics(topics, today).length || undefined,
+          badge: reviewsToday || undefined,
         },
+        { label: 'Termos', to: '/aprendizado/termos' },
         { label: 'Lacunas', to: '/aprendizado/lacunas' },
         { label: 'Diário de erros', to: '/aprendizado/erros' },
       ],

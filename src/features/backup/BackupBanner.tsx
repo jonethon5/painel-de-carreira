@@ -32,6 +32,7 @@ export function BackupBanner() {
     data.tracks,
     data.topics,
     data.exercises,
+    data.terms,
     data.mistakes,
     data.gaps,
     data.disciplines,

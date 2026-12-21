@@ -1,30 +1,67 @@
 import { Eye, GraduationCap, PartyPopper, Repeat } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useData } from '../../app/contexts';
 import { EmptyState } from '../../components/EmptyState';
 import { Topbar } from '../../components/Topbar';
+import { dailyQueue, dailyReview, studyLimitsOf, type ReviewItem } from '../../domain/dailyReview';
 import { formatDayMonth, toLocalDate } from '../../domain/dates';
 import { REVIEW_GRADE_LABELS, REVIEW_GRADES, type ReviewGrade } from '../../domain/enums';
 import { exerciseCode, exerciseStatus, topicExerciseList } from '../../domain/exercises';
-import { compareLanguage, dueTopics, reviewStepLabel } from '../../domain/learning';
+import { compareLanguage, reviewStepLabel } from '../../domain/learning';
 import { reviewSchedule } from '../../domain/review';
 import { REVIEW_STEPS } from '../../domain/schemas';
-import type { Topic } from '../../domain/types';
+import { termLabel } from '../../domain/terms';
+import type { Term, Topic } from '../../domain/types';
 import { DifficultyBadge, ExerciseStatusPill } from './ExerciseBits';
-import { exercisePath } from './presentation';
+import { exercisePath, termPath, topicPath } from './presentation';
 import { useLearningActions } from './useLearningActions';
+import { useTermActions } from './useTermActions';
+
+/** Fila de hoje (com os limites do dia) ou um item só (?topico= ou ?termo=). */
+function useReviewQueue() {
+  const { topics, terms, settings } = useData();
+  const [params] = useSearchParams();
+  const topicId = params.get('topico');
+  const termId = params.get('termo');
+  const limits = studyLimitsOf(settings);
+  const daily = dailyReview(topics, terms, toLocalDate(new Date()), limits);
+  if (topicId) {
+    return {
+      key: `topico-${topicId}`,
+      items: topics.filter((t) => t.id === topicId).map((t) => ({ kind: 'topic', id: t.id })),
+      deferred: 0,
+      limits,
+    } as const;
+  }
+  if (termId) {
+    return {
+      key: `termo-${termId}`,
+      items: terms.filter((t) => t.id === termId).map((t) => ({ kind: 'term', id: t.id })),
+      deferred: 0,
+      limits,
+    } as const;
+  }
+  return {
+    key: 'hoje',
+    items: dailyQueue(daily),
+    deferred: daily.deferredTopics + daily.deferredTerms,
+    limits,
+  } as const;
+}
 
 export function ReviewPage() {
-  const { topics, ready } = useData();
-  const [params] = useSearchParams();
+  const { ready } = useData();
+  const queue = useReviewQueue();
   if (!ready) return null;
-  // A fila é montada uma vez ao abrir; cada tópico aparece uma vez só.
-  const single = params.get('topico');
-  const queue = single
-    ? topics.filter((t) => t.id === single).map((t) => t.id)
-    : dueTopics(topics, toLocalDate(new Date())).map((t) => t.id);
-  return <ReviewSession key={single ?? 'due'} initialQueue={queue} />;
+  return (
+    <ReviewSession
+      key={queue.key}
+      latest={queue.items as ReviewItem[]}
+      deferred={queue.deferred}
+      limitsText={`${queue.limits.topicReviewsPerDay} tópicos e ${queue.limits.termReviewsPerDay} termos por dia`}
+    />
+  );
 }
 
 const crumbs = [
@@ -32,12 +69,34 @@ const crumbs = [
   { label: 'Revisão' },
 ];
 
-function ReviewSession({ initialQueue }: { initialQueue: string[] }) {
-  const { topics } = useData();
+const sameItem = (a: ReviewItem, b: ReviewItem) => a.kind === b.kind && a.id === b.id;
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+function ReviewSession({
+  latest,
+  deferred,
+  limitsText,
+}: {
+  latest: ReviewItem[];
+  deferred: number;
+  limitsText: string;
+}) {
+  const { topics, terms } = useData();
   const actions = useLearningActions();
-  const [queue] = useState(initialQueue);
+  const termActions = useTermActions();
+  const [queue, setQueue] = useState(latest);
   const [index, setIndex] = useState(0);
   const [grades, setGrades] = useState<ReviewGrade[]>([]);
+  // Cada item aparece uma vez na sessão; o que entrar depois de abrir (termo liberado agora)
+  // vai para o fim da fila.
+  const extra = latest.filter((item) => !queue.some((q) => sameItem(q, item)));
+  if (extra.length > 0) setQueue([...queue, ...extra]);
+
+  const deferredText =
+    deferred > 0
+      ? `${plural(deferred, 'ficou', 'ficaram')} para amanhã (limite de ${limitsText}).`
+      : '';
 
   if (queue.length === 0) {
     return (
@@ -45,15 +104,16 @@ function ReviewSession({ initialQueue }: { initialQueue: string[] }) {
         <Topbar crumbs={crumbs} />
         <EmptyState
           icon={<Repeat size={32} strokeWidth={1.5} aria-hidden />}
-          title="Nada para revisar hoje"
+          title={deferred > 0 ? 'Revisões de hoje concluídas' : 'Nada para revisar hoje'}
           action={
             <Link to="/aprendizado" className="btn">
               Voltar ao Aprendizado
             </Link>
           }
         >
-          Os tópicos entram aqui depois de você escrever a explicação ou marcar a revisão num
-          exercício. Os intervalos crescem com a nota: {REVIEW_STEPS.join(', ')} dias.
+          {deferred > 0
+            ? deferredText
+            : `Os tópicos entram aqui depois de você escrever a explicação ou marcar a revisão num exercício; os termos, quando são liberados. Os intervalos crescem com a nota: ${REVIEW_STEPS.join(', ')} dias.`}
         </EmptyState>
       </>
     );
@@ -77,27 +137,23 @@ function ReviewSession({ initialQueue }: { initialQueue: string[] }) {
             .map((g) => `${REVIEW_GRADE_LABELS[g]}: ${count(g)}`)
             .join(' · ')}
           {count('again') > 0 ? '. Os que você errou voltam amanhã.' : '.'}
+          {deferredText && ` ${deferredText}`}
         </EmptyState>
       </>
     );
   }
 
-  const topic = topics.find((t) => t.id === queue[index]);
+  const item = queue[index];
+  const topic = item?.kind === 'topic' ? topics.find((t) => t.id === item.id) : undefined;
+  const term = item?.kind === 'term' ? terms.find((t) => t.id === item.id) : undefined;
   const advance = () => setIndex((i) => i + 1);
+  const left = queue.length - index;
 
-  if (!topic) {
-    // O tópico foi excluído durante a revisão: segue para o próximo.
-    return (
-      <>
-        <Topbar crumbs={crumbs} />
-        <div className="content content-narrow">
-          <button type="button" className="btn" onClick={advance}>
-            Próximo
-          </button>
-        </div>
-      </>
-    );
-  }
+  const done = async (grade: ReviewGrade, save: () => Promise<unknown>) => {
+    await save();
+    setGrades((list) => [...list, grade]);
+    advance();
+  };
 
   return (
     <>
@@ -120,40 +176,48 @@ function ReviewSession({ initialQueue }: { initialQueue: string[] }) {
         >
           <span style={{ width: `${(index / queue.length) * 100}%` }} />
         </div>
-        {/* A chave zera o que foi mostrado ao passar para o próximo tópico. */}
-        <ReviewCard
-          key={topic.id}
-          topic={topic}
-          onGrade={async (grade) => {
-            await actions.review(topic, grade);
-            setGrades((list) => [...list, grade]);
-            advance();
-          }}
-        />
+        <p className="review-meta" aria-live="polite">
+          {left === 1 ? 'Falta 1' : `Faltam ${left}`}
+          {deferred > 0 && ` · ${plural(deferred, 'ficou', 'ficaram')} para amanhã`}
+        </p>
+        {/* A chave zera o que foi mostrado ao passar para o próximo item. */}
+        {topic ? (
+          <TopicReviewCard
+            key={`topic-${topic.id}`}
+            topic={topic}
+            onGrade={(grade) => done(grade, () => actions.review(topic, grade))}
+          />
+        ) : term ? (
+          <TermReviewCard
+            key={`term-${term.id}`}
+            term={term}
+            onGrade={(grade) => done(grade, () => termActions.review(term, grade))}
+          />
+        ) : (
+          // Excluído durante a revisão: segue para o próximo.
+          <button type="button" className="btn" onClick={advance}>
+            Próximo
+          </button>
+        )}
       </div>
     </>
   );
 }
 
-function ReviewCard({
-  topic,
+/** As quatro notas, cada uma com a data em que o item volta. */
+function GradeButtons({
+  item,
+  ready,
   onGrade,
+  hint,
 }: {
-  topic: Topic;
+  item: { reviewStep: number };
+  ready: boolean;
   onGrade: (grade: ReviewGrade) => Promise<void>;
+  hint: ReactNode;
 }) {
-  const { tracks, exercises } = useData();
-  const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
-  const [explanationShown, setExplanationShown] = useState(false);
-  const [attempt, setAttempt] = useState('');
   const [busy, setBusy] = useState(false);
-  const track = tracks.find((t) => t.id === topic.trackId);
-  const linked = topicExerciseList(exercises, topic.id);
   const today = toLocalDate(new Date());
-  // As notas aparecem depois de ver alguma resposta.
-  const canGrade = explanationShown || shown.size > 0;
-
-  const reveal = (id: string) => setShown((current) => new Set(current).add(id));
 
   const grade = async (value: ReviewGrade) => {
     if (busy) return;
@@ -166,8 +230,72 @@ function ReviewCard({
   };
 
   return (
+    <>
+      {ready ? (
+        <div className="review-grades" role="group" aria-label="Nota da revisão">
+          {REVIEW_GRADES.map((value) => {
+            const due = reviewSchedule(item, value, today).due;
+            return (
+              <button
+                key={value}
+                type="button"
+                className="btn btn-lg review-grade"
+                data-grade={value}
+                aria-label={`${REVIEW_GRADE_LABELS[value]}: ${formatDayMonth(due)}`}
+                disabled={busy}
+                onClick={() => void grade(value)}
+              >
+                <strong>{REVIEW_GRADE_LABELS[value]}</strong>
+                <span>{formatDayMonth(due)}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="side-hint">Veja a resposta para dar a nota.</p>
+      )}
+      <p className="side-hint">
+        Errei volta amanhã; Difícil repete o intervalo; Bom avança; Fácil pula um passo. {hint}
+      </p>
+    </>
+  );
+}
+
+function AttemptField({ hint }: { hint: string }) {
+  const [attempt, setAttempt] = useState('');
+  return (
+    <label className="field">
+      <span className="field-label">Explique agora, sem olhar (não é salvo)</span>
+      <textarea
+        className="input"
+        rows={4}
+        value={attempt}
+        onChange={(e) => setAttempt(e.target.value)}
+        placeholder={hint}
+      />
+    </label>
+  );
+}
+
+function TopicReviewCard({
+  topic,
+  onGrade,
+}: {
+  topic: Topic;
+  onGrade: (grade: ReviewGrade) => Promise<void>;
+}) {
+  const { tracks, exercises } = useData();
+  const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
+  const [explanationShown, setExplanationShown] = useState(false);
+  const track = tracks.find((t) => t.id === topic.trackId);
+  const linked = topicExerciseList(exercises, topic.id);
+
+  const reveal = (id: string) => setShown((current) => new Set(current).add(id));
+
+  return (
     <article className="review-card">
       <span className="lesson-kicker">
+        <span className="review-kind">Tópico</span>
         {track?.name ?? 'Sem trilha'} · {reviewStepLabel(topic.reviewStep)}
       </span>
       <h1>{topic.title}</h1>
@@ -176,8 +304,7 @@ function ReviewCard({
         <h2 id="review-questions-title">Perguntas de revisão</h2>
         {topic.questions.length === 0 ? (
           <p className="muted">
-            Sem perguntas ainda.{' '}
-            <Link to={`/aprendizado/topico/${topic.id}`}>Escreva algumas no tópico</Link>.
+            Sem perguntas ainda. <Link to={topicPath(topic.id)}>Escreva algumas no tópico</Link>.
           </p>
         ) : (
           <ol className="review-question-list">
@@ -200,16 +327,7 @@ function ReviewCard({
         )}
       </section>
 
-      <label className="field">
-        <span className="field-label">Explique agora, sem olhar (não é salvo)</span>
-        <textarea
-          className="input"
-          rows={4}
-          value={attempt}
-          onChange={(e) => setAttempt(e.target.value)}
-          placeholder="Escreva ou fale em voz alta, depois compare com a sua explicação."
-        />
-      </label>
+      <AttemptField hint="Escreva ou fale em voz alta, depois compare com a sua explicação." />
 
       <section className="review-block" aria-labelledby="review-explanation-title">
         <h2 id="review-explanation-title">Com as suas palavras</h2>
@@ -258,33 +376,69 @@ function ReviewCard({
         </section>
       )}
 
-      {canGrade ? (
-        <div className="review-grades" role="group" aria-label="Nota da revisão">
-          {REVIEW_GRADES.map((value) => {
-            const due = reviewSchedule(topic, value, today).due;
-            return (
-              <button
-                key={value}
-                type="button"
-                className="btn btn-lg review-grade"
-                data-grade={value}
-                aria-label={`${REVIEW_GRADE_LABELS[value]}: ${formatDayMonth(due)}`}
-                disabled={busy}
-                onClick={() => void grade(value)}
-              >
-                <strong>{REVIEW_GRADE_LABELS[value]}</strong>
-                <span>{formatDayMonth(due)}</span>
-              </button>
-            );
-          })}
-        </div>
-      ) : (
-        <p className="side-hint">Veja uma resposta ou a sua explicação para dar a nota.</p>
-      )}
-      <p className="side-hint">
-        Errei volta amanhã; Difícil repete o intervalo; Bom avança; Fácil pula um passo.{' '}
-        <Link to={`/aprendizado/topico/${topic.id}`}>Abrir o tópico</Link>
-      </p>
+      <GradeButtons
+        item={topic}
+        ready={explanationShown || shown.size > 0}
+        onGrade={onGrade}
+        hint={<Link to={topicPath(topic.id)}>Abrir o tópico</Link>}
+      />
+    </article>
+  );
+}
+
+function TermReviewCard({
+  term,
+  onGrade,
+}: {
+  term: Term;
+  onGrade: (grade: ReviewGrade) => Promise<void>;
+}) {
+  const [shown, setShown] = useState(false);
+
+  return (
+    <article className="review-card">
+      <span className="lesson-kicker">
+        <span className="review-kind review-kind-term">Termo</span>
+        {term.area ?? 'Sem área'} · {reviewStepLabel(term.reviewStep)}
+      </span>
+      <h1>{termLabel(term)}</h1>
+
+      <section className="review-block" aria-labelledby="review-term-question">
+        <h2 id="review-term-question">Pergunta</h2>
+        <p className="review-question">Explique sem olhar: o que é e para que serve?</p>
+      </section>
+
+      <AttemptField hint="Escreva ou fale em voz alta, depois compare com o que você escreveu." />
+
+      <section className="review-block" aria-labelledby="review-term-answer">
+        <h2 id="review-term-answer">O que você escreveu</h2>
+        {shown ? (
+          <div className="review-answer">
+            <p>
+              <strong>O que é:</strong>{' '}
+              <span className="prewrap">{term.meaning?.trim() || 'Sem texto ainda.'}</span>
+            </p>
+            {term.purpose && (
+              <p>
+                <strong>Para que serve:</strong> <span className="prewrap">{term.purpose}</span>
+              </p>
+            )}
+            {term.example && <pre className="code-block">{term.example}</pre>}
+          </div>
+        ) : (
+          <button type="button" className="btn" onClick={() => setShown(true)}>
+            <Eye size={14} aria-hidden />
+            Mostrar resposta
+          </button>
+        )}
+      </section>
+
+      <GradeButtons
+        item={term}
+        ready={shown}
+        onGrade={onGrade}
+        hint={<Link to={termPath(term.id)}>Abrir o termo</Link>}
+      />
     </article>
   );
 }

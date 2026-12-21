@@ -1,7 +1,7 @@
-import { addDaysToLocalDate } from './dates';
+import { addDaysToLocalDate, toLocalDate } from './dates';
 import type { ReviewGrade } from './enums';
 import { MAX_REVIEW_LOG, REVIEW_STEPS } from './schemas';
-import type { EntityPatch, NewEntity, Task, Topic, Track } from './types';
+import type { EntityPatch, NewEntity, ReviewLogEntry, Task, Topic, Track } from './types';
 
 /**
  * Revisão espaçada do tópico, no estilo do Anki. `reviewStep` é a posição do intervalo
@@ -37,18 +37,42 @@ export function nextReviewStep(step: number, grade: ReviewGrade): number {
 
 /** Para quando fica a próxima revisão com esta nota. */
 export function reviewSchedule(
-  topic: Pick<Topic, 'reviewStep'>,
+  item: { reviewStep: number },
   grade: ReviewGrade,
   today: string,
 ): { step: number; days: number; due: string } {
-  const step = nextReviewStep(topic.reviewStep, grade);
+  const step = nextReviewStep(item.reviewStep, grade);
   const days = stepDays(step);
   return { step, days, due: addDaysToLocalDate(today, days) };
 }
 
+/** O que tópicos e termos têm em comum na revisão. */
+interface Reviewable {
+  reviewStep: number;
+  reviewLog?: ReviewLogEntry[];
+}
+
+/** Nova data, nova posição e uma linha no histórico (vale para tópico e termo). */
+export function reviewPatch(item: Reviewable, grade: ReviewGrade, today: string, now: Date) {
+  const { step, days, due } = reviewSchedule(item, grade, today);
+  const at = now.toISOString();
+  return {
+    reviewStep: step,
+    reviewDue: due,
+    lastReviewedAt: at,
+    reviewLog: [...(item.reviewLog ?? []), { at, grade, days, due }].slice(-MAX_REVIEW_LOG),
+  };
+}
+
+/** Já teve uma revisão (com nota) hoje? Conta para o limite do dia. */
+export function reviewedOn(item: Pick<Reviewable, 'reviewLog'>, today: string): boolean {
+  const last = item.reviewLog?.at(-1);
+  return last !== undefined && toLocalDate(new Date(last.at)) === today;
+}
+
 /**
- * Resultado de uma revisão: nova data, nova posição e uma linha no histórico.
- * Errar um tópico Dominado (revisado à mão) volta ele para Praticando.
+ * Resultado da revisão de um tópico. Errar um tópico Dominado (revisado à mão) volta ele
+ * para Praticando.
  */
 export function reviewOutcome(
   topic: Topic,
@@ -56,13 +80,8 @@ export function reviewOutcome(
   today: string,
   now: Date,
 ): EntityPatch<Topic> {
-  const { step, days, due } = reviewSchedule(topic, grade, today);
-  const at = now.toISOString();
   return {
-    reviewStep: step,
-    reviewDue: due,
-    lastReviewedAt: at,
-    reviewLog: [...(topic.reviewLog ?? []), { at, grade, days, due }].slice(-MAX_REVIEW_LOG),
+    ...reviewPatch(topic, grade, today, now),
     ...(grade === 'again' && topic.status === 'mastered'
       ? { status: 'practicing' as const, masteredAt: undefined }
       : {}),

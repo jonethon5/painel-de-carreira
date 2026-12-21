@@ -8,6 +8,7 @@ import { toLocalDate } from '../../domain/dates';
 import { buildDemoPlan } from '../../domain/demo';
 import { loadDemoData } from '../../storage/demo';
 import { GoalCard } from './GoalCard';
+import { StudyLimitsCard } from './StudyLimitsCard';
 
 export function SettingsPage() {
   const data = useData();
@@ -63,6 +64,7 @@ export function SettingsPage() {
       <Topbar crumbs={[{ label: 'Ajustes', icon: <Settings size={14} aria-hidden /> }]} />
       <div className="content content-narrow settings">
         <GoalCard />
+        <StudyLimitsCard />
         <BackupCard />
         <AlertsCard />
         <section className="settings-card">

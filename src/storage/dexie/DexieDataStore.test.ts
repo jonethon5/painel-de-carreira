@@ -1,6 +1,7 @@
 import Dexie from 'dexie';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { newTopic } from '../../domain/learning';
+import { newTerm } from '../../domain/terms';
 import { parseBackup } from '../../domain/backup';
 import { buildDemoPlan } from '../../domain/demo';
 import { loadDemoData } from '../demo';
@@ -216,6 +217,15 @@ describe('dados de exemplo', () => {
     const assessments = await store.assessments.list();
     expect(assessments.length).toBeGreaterThan(0);
     expect(assessments.every((a) => disciplines.some((d) => d.id === a.disciplineId))).toBe(true);
+    const terms = await store.terms.list();
+    expect(terms.length).toBeGreaterThan(0);
+    expect(terms.flatMap((t) => t.topicIds).every((id) => topics.some((tp) => tp.id === id))).toBe(
+      true,
+    );
+    expect(
+      terms.flatMap((t) => t.relatedTermIds).every((id) => terms.some((other) => other.id === id)),
+    ).toBe(true);
+    const myTerm = await store.terms.create(newTerm('Meu termo'));
 
     // Um tópico do usuário criado dentro de uma trilha de exemplo sai junto com ela.
     await store.topics.create(newTopic(tracks[0]!.id, 'Meu tópico', 99));
@@ -229,6 +239,7 @@ describe('dados de exemplo', () => {
     expect(await store.gaps.list()).toHaveLength(0);
     expect(await store.disciplines.list()).toHaveLength(0);
     expect(await store.assessments.list()).toHaveLength(0);
+    expect((await store.terms.list()).map((t) => t.id)).toEqual([myTerm.id]);
   });
 });
 
@@ -598,4 +609,148 @@ describe('migração do banco para a versão 8 (revisão estilo Anki)', () => {
     expect(tasks).toHaveLength(1);
     expect(tasks[0]).toMatchObject({ title: 'Revisar: if/else', dueDate: '2026-12-21' });
   });
+});
+
+describe('migração do banco para a versão 9 (glossário de termos)', () => {
+  it('cria a tabela de termos sem mexer em nada do que já existe', async () => {
+    const name = `test-v8-${Math.random()}`;
+    const old = new Dexie(name);
+    old.version(8).stores({ ...V6_STORES, exercises: 'id, trackId, updatedAt' });
+    await old.open();
+    await old.table('tracks').put({
+      id: 'java',
+      createdAt: stamp,
+      updatedAt: stamp,
+      name: 'Java',
+      color: 'orange',
+      order: 0,
+    });
+    await old
+      .table('topics')
+      .bulkPut([
+        oldTopic('t1', 0, { reviewDue: '2026-12-21', explanation: 'x' }),
+        oldTopic('t2', 1),
+      ]);
+    await old.table('exercises').bulkPut(
+      Array.from({ length: 20 }, (_, i) => ({
+        id: `e${i + 1}`,
+        createdAt: stamp,
+        updatedAt: stamp,
+        trackId: 'java',
+        number: i + 1,
+        title: `Exercício ${i + 1}`,
+        topicIds: ['t1'],
+      })),
+    );
+    await old.table('mistakes').bulkPut(
+      Array.from({ length: 26 }, (_, i) => ({
+        id: `m${i + 1}`,
+        createdAt: stamp,
+        updatedAt: stamp,
+        title: `Erro ${i + 1}`,
+        date: '2026-12-10',
+        trackId: 'java',
+      })),
+    );
+    const review = {
+      id: 'r1',
+      createdAt: stamp,
+      updatedAt: stamp,
+      title: 'Revisar: Tópico t1',
+      category: 'review',
+      status: 'todo',
+      dueDate: '2026-12-21',
+      tags: ['Java'],
+      recurrence: 'none',
+      topicId: 't1',
+    };
+    await old.table('tasks').put(review);
+    old.close();
+
+    const store = new DexieDataStore(new CareerDatabase(name));
+    expect(await store.terms.list()).toEqual([]);
+    expect(await store.exercises.list()).toHaveLength(20);
+    expect(await store.mistakes.list()).toHaveLength(26);
+    expect(await store.tasks.list()).toEqual([review]);
+    expect((await store.topics.list()).map((t) => [t.id, t.reviewDue])).toEqual([
+      ['t1', '2026-12-21'],
+      ['t2', undefined],
+    ]);
+    const term = await store.terms.create(newTerm('Trigger', { topicIds: ['t1'] }));
+    expect(await store.terms.get(term.id)).toMatchObject({ name: 'Trigger', reviewStep: 0 });
+  });
+});
+
+describe('backup com termos', () => {
+  async function sourceWithTerms() {
+    const source = createStore();
+    const track = await source.tracks.create({ name: 'Java', color: 'orange', order: 0 });
+    const topic = await source.topics.create(newTopic(track.id, 'Transações', 0));
+    const race = await source.terms.create(
+      newTerm('Race condition', {
+        area: 'Backend',
+        meaning: 'Duas execuções disputam o dado',
+        topicIds: [topic.id],
+        links: [{ id: 'l1', kind: 'ai', label: 'Conversa', text: 'trecho colado' }],
+      }),
+    );
+    await source.terms.create(newTerm('SELECT FOR UPDATE', { relatedTermIds: [race.id] }));
+    await source.settings.update({
+      studyLimits: { newTermsPerDay: 3, termReviewsPerDay: 4, topicReviewsPerDay: 6 },
+      termAreas: ['Backend', 'Mensageria'],
+    });
+    await source.mistakes.create({ title: 'Erro', date: '2026-12-01', topicId: topic.id });
+    return source;
+  }
+
+  it.each(['replace', 'merge'] as const)('leva e traz os termos (%s)', async (mode) => {
+    const source = await sourceWithTerms();
+    const parsed = parseBackup(JSON.stringify(await source.exportBackup(clock)));
+    if (!parsed.ok) throw new Error(parsed.error);
+    const target = createStore();
+    await target.terms.create(newTerm('Já estava aqui'));
+    await target.importBackup(parsed.data, mode);
+    // Duas vezes, para provar que não duplica.
+    await target.importBackup(parsed.data, 'merge');
+    const terms = await target.terms.list();
+    expect(terms.map((t) => t.name).sort()).toEqual(
+      mode === 'merge'
+        ? ['Já estava aqui', 'Race condition', 'SELECT FOR UPDATE']
+        : ['Race condition', 'SELECT FOR UPDATE'],
+    );
+    expect(terms.find((t) => t.name === 'Race condition')?.links[0]?.text).toBe('trecho colado');
+    const settings = await target.settings.get();
+    expect(settings.studyLimits).toEqual({
+      newTermsPerDay: 3,
+      termReviewsPerDay: 4,
+      topicReviewsPerDay: 6,
+    });
+    expect(settings.termAreas).toEqual(['Backend', 'Mensageria']);
+    expect(await target.mistakes.list()).toHaveLength(1);
+  });
+
+  it.each(['replace', 'merge'] as const)(
+    'backup antigo, sem termos, importa (%s) sem perder nada',
+    async (mode) => {
+      const source = await sourceWithTerms();
+      const backup = await source.exportBackup(clock);
+      // Arquivos de antes do glossário não tinham termos nem limites.
+      const { terms: _terms, ...old } = backup;
+      const { studyLimits: _limits, termAreas: _areas, ...oldSettings } = old.settings;
+      const parsed = parseBackup(JSON.stringify({ ...old, settings: oldSettings }));
+      if (!parsed.ok) throw new Error(parsed.error);
+      expect(parsed.data.terms).toEqual([]);
+
+      const target = createStore();
+      const mine = await target.terms.create(newTerm('Meu termo'));
+      await target.importBackup(parsed.data, mode);
+      // Substituir fica exatamente com o backup; Mesclar mantém o que já havia.
+      expect((await target.terms.list()).map((t) => t.id)).toEqual(
+        mode === 'merge' ? [mine.id] : [],
+      );
+      expect(await target.topics.list()).toHaveLength(1);
+      expect(await target.mistakes.list()).toHaveLength(1);
+      expect(await target.tracks.list()).toHaveLength(1);
+    },
+  );
 });

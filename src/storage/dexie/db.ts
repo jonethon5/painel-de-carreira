@@ -13,6 +13,7 @@ import type {
   Resume,
   Settings,
   Task,
+  Term,
   Topic,
   Track,
 } from '../../domain/types';
@@ -33,6 +34,7 @@ export class CareerDatabase extends Dexie {
   tracks!: Table<Track, string>;
   topics!: Table<Topic, string>;
   exercises!: Table<Exercise, string>;
+  terms!: Table<Term, string>;
   mistakes!: Table<Mistake, string>;
   gaps!: Table<Gap, string>;
   disciplines!: Table<Discipline, string>;
@@ -103,5 +105,7 @@ export class CareerDatabase extends Dexie {
         const before = new Set(tasks);
         await tx.table('tasks').bulkPut(next.filter((task) => !before.has(task)));
       });
+    // Glossário de termos: tabela nova, nada muda nos dados que já existem.
+    this.version(9).stores({ terms: 'id, updatedAt' });
   }
 }

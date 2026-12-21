@@ -10,6 +10,7 @@ import type {
   Resume,
   Settings,
   Task,
+  Term,
   Topic,
   Track,
 } from '../domain/types';
@@ -23,6 +24,7 @@ export interface DataState {
   tracks: Track[];
   topics: Topic[];
   exercises: Exercise[];
+  terms: Term[];
   mistakes: Mistake[];
   gaps: Gap[];
   disciplines: Discipline[];

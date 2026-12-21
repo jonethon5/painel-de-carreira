@@ -13,6 +13,7 @@ import type {
   Resume,
   Settings,
   Task,
+  Term,
   Topic,
   Track,
 } from '../domain/types';
@@ -76,6 +77,7 @@ export interface DataStore {
   tracks: EntityRepository<Track>;
   topics: EntityRepository<Topic>;
   exercises: EntityRepository<Exercise>;
+  terms: EntityRepository<Term>;
   mistakes: EntityRepository<Mistake>;
   gaps: EntityRepository<Gap>;
   disciplines: EntityRepository<Discipline>;

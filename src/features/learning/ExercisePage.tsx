@@ -27,6 +27,7 @@ import { AutoField } from './AutoField';
 import { CodeEditor } from './CodeEditor';
 import { DifficultyBadge, DifficultyPicker, ExerciseStatusPill } from './ExerciseBits';
 import { ExerciseTopics } from './ExerciseTopics';
+import { RelatedTermsPanel } from './RelatedTermsPanel';
 import { MarkdownView } from './MarkdownView';
 import { exercisePath, trackExercisesPath } from './presentation';
 import { StudyTimer } from './StudyTimer';
@@ -266,6 +267,7 @@ function ExerciseWorkspace({ exercise, track, list, topics }: WorkspaceProps) {
         </div>
 
         <ExerciseTopics exercise={exercise} />
+        <RelatedTermsPanel field="exerciseIds" id={exercise.id} />
       </div>
     </>
   );

@@ -17,6 +17,7 @@ import type {
   ResumeFileBackup,
   Settings,
   Task,
+  Term,
   Topic,
   Track,
 } from './types';
@@ -28,6 +29,7 @@ export interface DataSnapshot {
   tracks: Track[];
   topics: Topic[];
   exercises: Exercise[];
+  terms: Term[];
   mistakes: Mistake[];
   gaps: Gap[];
   disciplines: Discipline[];
@@ -43,7 +45,7 @@ export function buildBackup(
   now: Date,
   materialFiles: MaterialFileBackup[] = [],
 ): BackupData {
-  const { dailyGoal, icsReminders, college, updatedAt } = snapshot.settings;
+  const { dailyGoal, icsReminders, college, studyLimits, termAreas, updatedAt } = snapshot.settings;
   return {
     schemaVersion: BACKUP_SCHEMA_VERSION,
     exportedAt: now.toISOString(),
@@ -55,13 +57,14 @@ export function buildBackup(
     tracks: snapshot.tracks,
     topics: snapshot.topics,
     exercises: snapshot.exercises,
+    terms: snapshot.terms,
     mistakes: snapshot.mistakes,
     gaps: snapshot.gaps,
     disciplines: snapshot.disciplines,
     assessments: snapshot.assessments,
     materials: snapshot.materials,
     materialFiles,
-    settings: { dailyGoal, icsReminders, college, updatedAt },
+    settings: { dailyGoal, icsReminders, college, studyLimits, termAreas, updatedAt },
   };
 }
 
@@ -81,6 +84,7 @@ const FIELD_NAMES: Record<string, string> = {
   tracks: 'trilhas',
   topics: 'tópicos',
   exercises: 'exercícios',
+  terms: 'termos',
   mistakes: 'diário de erros',
   gaps: 'lacunas',
   disciplines: 'disciplinas',
@@ -142,6 +146,7 @@ export function parseBackup(text: string): ParseBackupResult {
     tracks,
     topics,
     result.data.exercises,
+    result.data.terms,
     mistakes,
     gaps,
   ];
@@ -168,6 +173,7 @@ export interface BackupSummary {
   tracks: number;
   topics: number;
   exercises: number;
+  terms: number;
   mistakes: number;
   gaps: number;
   disciplines: number;
@@ -185,6 +191,7 @@ export function summarizeBackup(data: BackupData): BackupSummary {
     tracks: data.tracks.filter((t) => !t.deletedAt).length,
     topics: data.topics.filter((t) => !t.deletedAt).length,
     exercises: data.exercises.filter((e) => !e.deletedAt).length,
+    terms: data.terms.filter((t) => !t.deletedAt).length,
     mistakes: data.mistakes.filter((m) => !m.deletedAt).length,
     gaps: data.gaps.filter((g) => !g.deletedAt).length,
     disciplines: data.disciplines.filter((d) => !d.deletedAt).length,
@@ -216,6 +223,7 @@ export function planImport(
       tracks: incoming.tracks,
       topics: incoming.topics,
       exercises: incoming.exercises,
+      terms: incoming.terms,
       mistakes: incoming.mistakes,
       gaps: incoming.gaps,
       disciplines: incoming.disciplines,
@@ -233,6 +241,7 @@ export function planImport(
     tracks: mergeById(current.tracks, incoming.tracks),
     topics: mergeById(current.topics, incoming.topics),
     exercises: mergeById(current.exercises, incoming.exercises),
+    terms: mergeById(current.terms, incoming.terms),
     mistakes: mergeById(current.mistakes, incoming.mistakes),
     gaps: mergeById(current.gaps, incoming.gaps),
     disciplines: mergeById(current.disciplines, incoming.disciplines),

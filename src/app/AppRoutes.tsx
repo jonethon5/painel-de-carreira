@@ -17,6 +17,8 @@ import {
   OldExerciseRedirect,
   OldTopicExercisesRedirect,
 } from '../features/learning/ExerciseRedirects';
+import { TermPage } from '../features/learning/TermPage';
+import { TermsPage } from '../features/learning/TermsPage';
 import { TopicPage } from '../features/learning/TopicPage';
 import { TrackPage } from '../features/learning/TrackPage';
 import { Layout } from './Layout';
@@ -44,6 +46,8 @@ export function AppRoutes() {
           element={<OldExerciseRedirect />}
         />
         <Route path="aprendizado/revisao" element={<ReviewPage />} />
+        <Route path="aprendizado/termos" element={<TermsPage />} />
+        <Route path="aprendizado/termos/:termId" element={<TermPage />} />
         <Route path="aprendizado/lacunas" element={<GapsPage />} />
         <Route path="aprendizado/erros" element={<MistakesPage />} />
         <Route path="faculdade" element={<CollegePage />} />

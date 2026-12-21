@@ -37,7 +37,7 @@ import {
 import { deadlineTone, timeLeftLabel } from '../../domain/college';
 import { formatDeadline } from '../../domain/dates';
 import { closeReasonBreakdown, studyRecommendations } from '../../domain/insights';
-import { dueTopics } from '../../domain/learning';
+import { dailyReview, dailyReviewCount, studyLimitsOf } from '../../domain/dailyReview';
 import { collegeSnapshot, learningSnapshot, submissionsInPeriod } from '../../domain/overview';
 import { DEADLINE_KIND_LABELS, deadlineHref } from '../alerts/deadlineLinks';
 import { ApplicationsChart } from './ApplicationsChart';
@@ -52,6 +52,7 @@ export function DashboardPage() {
     applications,
     tasks,
     topics,
+    terms,
     tracks,
     mistakes,
     gaps,
@@ -108,7 +109,7 @@ export function DashboardPage() {
   );
   const trackById = useMemo(() => new Map(tracks.map((t) => [t.id, t])), [tracks]);
   const day = todayTasks(tasks, today);
-  const reviews = dueTopics(topics, today).length;
+  const reviews = dailyReviewCount(dailyReview(topics, terms, today, studyLimitsOf(settings)));
   const college = useMemo(
     () => collegeSnapshot(disciplines, assessments, now),
     [disciplines, assessments, now],

@@ -1,13 +1,4 @@
-import {
-  Check,
-  ClipboardCopy,
-  ExternalLink,
-  GraduationCap,
-  Plus,
-  Repeat,
-  Trash2,
-  X,
-} from 'lucide-react';
+import { Check, ClipboardCopy, GraduationCap, Plus, Repeat, Trash2, X } from 'lucide-react';
 import { useState, type CSSProperties, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useData } from '../../app/contexts';
@@ -17,13 +8,10 @@ import { StatusIcon } from '../../components/StatusIcon';
 import { Topbar } from '../../components/Topbar';
 import { formatDayMonth, toLocalDate } from '../../domain/dates';
 import {
-  LINK_KIND_LABELS,
-  LINK_KINDS,
   REVIEW_GRADE_LABELS,
   TASK_STATUS_LABELS,
   TOPIC_STATUS_LABELS,
   TOPIC_STATUSES,
-  type LinkKind,
 } from '../../domain/enums';
 import {
   compareLanguage,
@@ -34,14 +22,16 @@ import {
   reviewStepLabel,
   solvedAnyAlone,
 } from '../../domain/learning';
-import { REVIEW_STEPS, reviewQuestionSchema, studyLinkSchema } from '../../domain/schemas';
+import { REVIEW_STEPS, reviewQuestionSchema } from '../../domain/schemas';
 import type { EntityPatch, Mistake, Topic, Track } from '../../domain/types';
 import { AutoField } from './AutoField';
 import { TopicExercisesSummary } from './TopicExercisesSummary';
 import { MaterialsList } from './MaterialsList';
 import { MistakeForm } from './MistakeForm';
 import { StudySources } from './StudySources';
-import { LINK_KIND_ICON, TOPIC_STATUS_ICON, trackColor } from './presentation';
+import { TOPIC_STATUS_ICON, trackColor } from './presentation';
+import { RelatedTermsPanel } from './RelatedTermsPanel';
+import { SourcesEditor } from './SourcesEditor';
 import { useLearningActions } from './useLearningActions';
 
 export function TopicPage() {
@@ -164,7 +154,7 @@ function TopicLesson({ topic, track }: { topic: Topic; track: Track | undefined 
               Conversas com IA, vídeos, cursos. A IA não abre conversas privadas nem vídeos: use os
               pedidos prontos.
             </p>
-            <LinksEditor topic={topic} onSave={save} />
+            <SourcesEditor links={topic.links} onChange={(links) => save({ links })} />
           </section>
 
           <section className="lesson-section" id="exercise">
@@ -297,6 +287,8 @@ function TopicLesson({ topic, track }: { topic: Topic; track: Track | undefined 
               </button>
             </div>
           </section>
+
+          <RelatedTermsPanel field="topicIds" id={topic.id} />
 
           <section className="lesson-section" id="review">
             <h2>
@@ -596,109 +588,6 @@ function QuestionsEditor({
           <Plus size={14} aria-hidden />
           Adicionar pergunta
         </button>
-      </form>
-    </>
-  );
-}
-
-function LinksEditor({
-  topic,
-  onSave,
-}: {
-  topic: Topic;
-  onSave: (changes: EntityPatch<Topic>) => void;
-}) {
-  const [kind, setKind] = useState<LinkKind>('ai');
-  const [label, setLabel] = useState('');
-  const [url, setUrl] = useState('');
-  const [error, setError] = useState('');
-
-  const add = (event: FormEvent) => {
-    event.preventDefault();
-    const result = studyLinkSchema.safeParse({
-      id: crypto.randomUUID(),
-      kind,
-      label,
-      url: url.trim() || undefined,
-    });
-    if (!result.success) {
-      setError(result.error.issues[0]?.message ?? 'Fonte inválida');
-      return;
-    }
-    onSave({ links: [...topic.links, result.data] });
-    setLabel('');
-    setUrl('');
-    setError('');
-  };
-
-  return (
-    <>
-      {topic.links.length > 0 && (
-        <ul className="link-list">
-          {topic.links.map((link) => {
-            const Icon = LINK_KIND_ICON[link.kind];
-            return (
-              <li key={link.id}>
-                <Icon size={15} aria-hidden />
-                <span className="link-text">
-                  {link.url ? (
-                    <a href={link.url} target="_blank" rel="noopener noreferrer">
-                      {link.label}
-                      <ExternalLink size={12} aria-hidden />
-                    </a>
-                  ) : (
-                    link.label
-                  )}
-                  <span className="muted"> · {LINK_KIND_LABELS[link.kind]}</span>
-                </span>
-                <button
-                  type="button"
-                  className="icon-btn icon-btn-sm"
-                  aria-label={`Remover fonte: ${link.label}`}
-                  onClick={() => onSave({ links: topic.links.filter((l) => l.id !== link.id) })}
-                >
-                  <X size={14} aria-hidden />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <form className="inline-form inline-form-row" onSubmit={add}>
-        <select
-          className="input"
-          aria-label="Tipo de fonte"
-          value={kind}
-          onChange={(e) => setKind(e.target.value as LinkKind)}
-        >
-          {LINK_KINDS.map((k) => (
-            <option key={k} value={k}>
-              {LINK_KIND_LABELS[k]}
-            </option>
-          ))}
-        </select>
-        <input
-          className="input"
-          aria-label="Nome da fonte"
-          placeholder={kind === 'ai' ? 'Nome da conversa' : 'Nome'}
-          value={label}
-          maxLength={200}
-          onChange={(e) => setLabel(e.target.value)}
-        />
-        <input
-          className="input"
-          type="url"
-          inputMode="url"
-          aria-label="Link (opcional)"
-          placeholder="https:// (opcional)"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-        />
-        <button type="submit" className="btn" disabled={!label.trim()}>
-          <Plus size={14} aria-hidden />
-          Adicionar
-        </button>
-        {error && <span className="field-error">{error}</span>}
       </form>
     </>
   );

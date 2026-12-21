@@ -22,6 +22,7 @@ import {
   resumeSchema,
   settingsSchema,
   taskSchema,
+  termSchema,
   topicSchema,
   trackSchema,
 } from '../../domain/schemas';
@@ -41,6 +42,7 @@ import {
   type Resume,
   type Settings,
   type Task,
+  type Term,
   type Topic,
   type Track,
 } from '../../domain/types';
@@ -235,6 +237,7 @@ export class DexieDataStore implements DataStore {
   readonly tracks: DexieEntityRepository<Track>;
   readonly topics: DexieEntityRepository<Topic>;
   readonly exercises: DexieEntityRepository<Exercise>;
+  readonly terms: DexieEntityRepository<Term>;
   readonly mistakes: DexieEntityRepository<Mistake>;
   readonly gaps: DexieEntityRepository<Gap>;
   readonly disciplines: DexieEntityRepository<Discipline>;
@@ -258,6 +261,7 @@ export class DexieDataStore implements DataStore {
     this.tracks = new DexieEntityRepository(db.tracks, trackSchema, now, newId);
     this.topics = new DexieEntityRepository(db.topics, topicSchema, now, newId);
     this.exercises = new DexieEntityRepository(db.exercises, exerciseSchema, now, newId);
+    this.terms = new DexieEntityRepository(db.terms, termSchema, now, newId);
     this.mistakes = new DexieEntityRepository(db.mistakes, mistakeSchema, now, newId);
     this.gaps = new DexieEntityRepository(db.gaps, gapSchema, now, newId);
     this.disciplines = new DexieEntityRepository(db.disciplines, disciplineSchema, now, newId);
@@ -280,6 +284,7 @@ export class DexieDataStore implements DataStore {
       tracks: await this.tracks.exportAll(),
       topics: await this.topics.exportAll(),
       exercises: await this.exercises.exportAll(),
+      terms: await this.terms.exportAll(),
       mistakes: await this.mistakes.exportAll(),
       gaps: await this.gaps.exportAll(),
       disciplines: await this.disciplines.exportAll(),
@@ -299,6 +304,7 @@ export class DexieDataStore implements DataStore {
       db.tracks,
       db.topics,
       db.exercises,
+      db.terms,
       db.mistakes,
       db.gaps,
       db.disciplines,
@@ -352,6 +358,8 @@ export class DexieDataStore implements DataStore {
       await db.topics.bulkPut(next.topics.map((t) => compact(topicSchema.parse(t))));
       await db.exercises.clear();
       await db.exercises.bulkPut(next.exercises.map((e) => compact(exerciseSchema.parse(e))));
+      await db.terms.clear();
+      await db.terms.bulkPut(next.terms.map((t) => compact(termSchema.parse(t))));
       await db.mistakes.clear();
       await db.mistakes.bulkPut(next.mistakes.map((m) => compact(mistakeSchema.parse(m))));
       await db.gaps.clear();
@@ -400,6 +408,7 @@ export class DexieDataStore implements DataStore {
         .primaryKeys();
       await db.materials.bulkDelete(demoMaterials);
       await db.materialFiles.bulkDelete(demoMaterials);
+      await db.terms.filter((t) => t.isDemo === true).delete();
       await db.mistakes.filter((m) => m.isDemo === true).delete();
       await db.gaps.filter((g) => g.isDemo === true).delete();
       // Avaliações de uma disciplina de exemplo saem junto com ela.
