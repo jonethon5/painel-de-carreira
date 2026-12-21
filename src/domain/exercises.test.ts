@@ -28,10 +28,10 @@ const inner = (id: string, fields: Partial<TopicExercise> = {}): TopicExercise =
 });
 
 describe('exercícios da trilha: número e listas', () => {
-  it('código curto com dois dígitos', () => {
-    expect(exerciseCode({ number: 1 })).toBe('d01');
-    expect(exerciseCode({ number: 20 })).toBe('d20');
-    expect(exerciseCode({ number: 123 })).toBe('d123');
+  it('número com dois dígitos', () => {
+    expect(exerciseCode({ number: 1 })).toBe('01');
+    expect(exerciseCode({ number: 20 })).toBe('20');
+    expect(exerciseCode({ number: 123 })).toBe('123');
   });
 
   it('próximo número é o maior da trilha + 1', () => {
@@ -197,7 +197,7 @@ describe('migração: exercícios saem de dentro dos tópicos', () => {
     expect(created.map((e) => [e.id, e.number, e.title])).toEqual([
       ['a', 2, 'A'],
       ['b', 6, 'B'],
-      ['c', 7, 'Exercício d07'],
+      ['c', 7, 'Exercício 07'],
       ['d', 5, 'D'],
       ['e', 2, 'E'],
     ]);

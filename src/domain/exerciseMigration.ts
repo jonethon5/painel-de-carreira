@@ -115,7 +115,7 @@ export function migrateTopicExercises(
 
   const created = drafts.map((draft): Exercise => {
     const number = numbers.get(draft) ?? 1;
-    const fallback = `Exercício d${String(number).padStart(2, '0')}`;
+    const fallback = `Exercício ${String(number).padStart(2, '0')}`;
     const clean = Object.fromEntries(
       Object.entries(draft.exercise).filter(([, v]) => v !== undefined),
     ) as Draft['exercise'];

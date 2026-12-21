@@ -13,7 +13,7 @@ export function QuickExerciseForm({
   nextCode,
   onCreate,
 }: {
-  /** Código que o exercício vai ganhar, ex.: "d21". */
+  /** Número que o exercício vai ganhar, ex.: "21". */
   nextCode: string;
   onCreate: (fields: QuickExerciseFields) => Promise<void>;
 }) {
@@ -51,7 +51,7 @@ export function QuickExerciseForm({
 
   return (
     <form className="quick-exercise" onSubmit={(e) => void submit(e)}>
-      <span className="exercise-code" aria-hidden>
+      <span className="exercise-number" aria-hidden>
         {nextCode}
       </span>
       <label className="sr-only" htmlFor={`${id}-title`}>

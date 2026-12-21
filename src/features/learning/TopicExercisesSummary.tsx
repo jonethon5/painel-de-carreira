@@ -73,7 +73,7 @@ export function TopicExercisesSummary({
             {list.map((exercise) => (
               <li key={exercise.id}>
                 <Link to={exercisePath(exercise.id)}>
-                  <span className="exercise-code">{exerciseCode(exercise)}</span>
+                  <span className="exercise-number">{exerciseCode(exercise)}</span>
                   <span className="exercise-name">{exercise.title}</span>
                   <DifficultyBadge difficulty={exercise.difficulty} />
                   <ExerciseStatusPill status={exerciseStatus(exercise)} />

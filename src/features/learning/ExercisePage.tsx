@@ -107,7 +107,7 @@ function ExerciseWorkspace({ exercise, track, list, topics }: WorkspaceProps) {
           },
           ...(track ? [{ label: track.name, to: `/aprendizado/trilha/${track.id}` }] : []),
           { label: 'Exercícios', to: listPath },
-          { label: exerciseCode(exercise) },
+          { label: `Exercício ${exerciseCode(exercise)}` },
         ]}
         actions={<span className="muted hide-mobile">Salvo automaticamente</span>}
       />
@@ -116,7 +116,9 @@ function ExerciseWorkspace({ exercise, track, list, topics }: WorkspaceProps) {
         <header className="exercise-head">
           <div className="exercise-head-main">
             <div className="exercise-head-top">
-              <span className="exercise-code">{exerciseCode(exercise)}</span>
+              <span className="exercise-number" title={`Exercício ${exerciseCode(exercise)}`}>
+                {exerciseCode(exercise)}
+              </span>
               <DifficultyBadge difficulty={exercise.difficulty} />
               <ExerciseStatusPill status={exerciseStatus(exercise)} />
               <span className="muted">
@@ -244,14 +246,14 @@ function ExerciseWorkspace({ exercise, track, list, topics }: WorkspaceProps) {
               {previous ? (
                 <Link className="btn btn-ghost" to={exercisePath(previous.id)}>
                   <ArrowLeft size={14} aria-hidden />
-                  {exerciseCode(previous)}
+                  Exercício {exerciseCode(previous)}
                 </Link>
               ) : (
                 <span />
               )}
               {next ? (
                 <Link className="btn" to={exercisePath(next.id)}>
-                  Próximo: {exerciseCode(next)}
+                  Próximo: exercício {exerciseCode(next)}
                   <ArrowRight size={14} aria-hidden />
                 </Link>
               ) : (

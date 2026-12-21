@@ -26,9 +26,9 @@ export function topicExercises(
   ];
 }
 
-/** Código curto do exercício: 1 → "d01", 123 → "d123". */
+/** Número do exercício com dois dígitos: 1 → "01", 123 → "123". */
 export const exerciseCode = (exercise: Pick<Exercise, 'number'>) =>
-  `d${String(exercise.number).padStart(2, '0')}`;
+  String(exercise.number).padStart(2, '0');
 
 /** Próximo número livre na trilha. */
 export function nextExerciseNumber(exercises: readonly Exercise[], trackId: string): number {

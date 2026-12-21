@@ -2,17 +2,11 @@ import { Plus, X } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useData } from '../../app/contexts';
+import { normalizeSearch as fold } from '../../domain/applications';
 import { MAX_EXERCISE_TOPICS } from '../../domain/schemas';
 import type { Exercise } from '../../domain/types';
 import { topicPath } from './presentation';
 import { useExerciseActions } from './useExerciseActions';
-
-const fold = (text: string) =>
-  text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .trim();
 
 /**
  * "Tópicos usados" do exercício: links para os tópicos, marcar os que já existem na trilha

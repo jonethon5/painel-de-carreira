@@ -24,6 +24,7 @@ import {
   GripVertical,
   Pencil,
   Plus,
+  Search,
   Trash2,
 } from 'lucide-react';
 import { useMemo, useState, type CSSProperties, type FormEvent } from 'react';
@@ -36,6 +37,7 @@ import { TabPanel, Tabs } from '../../components/Tabs';
 import { StatusIcon } from '../../components/StatusIcon';
 import { Topbar } from '../../components/Topbar';
 import { formatRelativeDay } from '../../domain/dates';
+import { normalizeSearch } from '../../domain/applications';
 import { TOPIC_STATUS_LABELS, TOPIC_STATUSES } from '../../domain/enums';
 import { canMaster, cycleSteps, trackProgress } from '../../domain/learning';
 import { exerciseStats, trackExercises } from '../../domain/exercises';
@@ -59,6 +61,7 @@ export function TrackPage() {
   const actions = useLearningActions();
   const [editing, setEditing] = useState(false);
   const [newTitle, setNewTitle] = useState('');
+  const [query, setQuery] = useState('');
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
@@ -75,6 +78,8 @@ export function TrackPage() {
   if (!track) return <Navigate to="/aprendizado" replace />;
 
   const progress = trackProgress(own, today);
+  const needle = normalizeSearch(query);
+  const visible = needle ? own.filter((t) => normalizeSearch(t.title).includes(needle)) : own;
   const ownExercises = trackExercises(exercises, track.id);
   const solved = exerciseStats(ownExercises);
   const changeTab = (next: TrackTab) =>
@@ -201,6 +206,18 @@ export function TrackPage() {
           </ol>
 
           {own.length > 0 && (
+            <label className="filter-input topic-search">
+              <Search size={13} aria-hidden />
+              <span className="sr-only">Buscar tópico pelo nome</span>
+              <input
+                type="search"
+                placeholder="Buscar tópico pelo nome…"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </label>
+          )}
+          {visible.length > 0 && (
             <div className="topic-head" aria-hidden>
               <span />
               <span>Tópico</span>
@@ -211,21 +228,31 @@ export function TrackPage() {
             </div>
           )}
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-            <SortableContext items={own.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-              <ol className="topic-list">
-                {own.map((topic, index) => (
-                  <TopicRow
-                    key={topic.id}
-                    topic={topic}
-                    track={track}
-                    index={index}
-                    count={own.length}
-                    today={today}
-                  />
-                ))}
-              </ol>
+            <SortableContext
+              items={visible.map((t) => t.id)}
+              strategy={verticalListSortingStrategy}
+            >
+              {visible.length > 0 && (
+                <ol className="topic-list">
+                  {visible.map((topic) => (
+                    <TopicRow
+                      key={topic.id}
+                      topic={topic}
+                      track={track}
+                      index={own.indexOf(topic)}
+                      count={own.length}
+                      today={today}
+                      // Com a busca ativa, a lista mostra só uma parte: arrastar fica desligado.
+                      dragDisabled={Boolean(needle)}
+                    />
+                  ))}
+                </ol>
+              )}
             </SortableContext>
           </DndContext>
+          {needle && visible.length === 0 && (
+            <p className="muted topic-search-empty">Nenhum tópico com “{query.trim()}”.</p>
+          )}
 
           <form className="topic-add" onSubmit={addTopic}>
             <Plus size={15} aria-hidden />
@@ -295,9 +322,10 @@ interface TopicRowProps {
   index: number;
   count: number;
   today: string;
+  dragDisabled?: boolean;
 }
 
-function TopicRow({ topic, track, index, count, today }: TopicRowProps) {
+function TopicRow({ topic, track, index, count, today, dragDisabled = false }: TopicRowProps) {
   const navigate = useNavigate();
   const actions = useLearningActions();
   const { exercises } = useData();
@@ -309,7 +337,7 @@ function TopicRow({ topic, track, index, count, today }: TopicRowProps) {
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: topic.id });
+  } = useSortable({ id: topic.id, disabled: dragDisabled });
   const steps = cycleSteps(topic, exercises);
   const study = actions.studyTask(topic);
   const dueNow = topic.reviewDue !== undefined && topic.reviewDue <= today;
@@ -334,6 +362,7 @@ function TopicRow({ topic, track, index, count, today }: TopicRowProps) {
         aria-label={`Arrastar ${topic.title} para mudar a ordem`}
         {...attributes}
         {...listeners}
+        disabled={dragDisabled}
       >
         <GripVertical size={14} aria-hidden />
       </button>
