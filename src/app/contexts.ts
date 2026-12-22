@@ -7,6 +7,7 @@ import type {
   Gap,
   Material,
   Mistake,
+  Project,
   Resume,
   Settings,
   Task,
@@ -25,6 +26,7 @@ export interface DataState {
   topics: Topic[];
   exercises: Exercise[];
   terms: Term[];
+  projects: Project[];
   mistakes: Mistake[];
   gaps: Gap[];
   disciplines: Discipline[];

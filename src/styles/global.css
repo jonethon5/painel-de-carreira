@@ -8721,3 +8721,434 @@ ol.track-grid {
   background: #ffffff2e;
   color: #fff;
 }
+
+/* ------------------------------------------------------------------
+   Projetos (ligados ao GitHub)
+   ------------------------------------------------------------------ */
+.projects-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Quadriculado de commits */
+.heatmap-scroll {
+  overflow-x: auto;
+}
+
+.heatmap {
+  display: grid;
+  justify-content: start;
+  gap: 3px;
+  min-width: 640px;
+}
+
+.heatmap-month {
+  overflow: visible;
+  color: var(--text-3);
+  font-size: 10px;
+  line-height: 14px;
+  white-space: nowrap;
+}
+
+.heatmap-day {
+  padding-right: 6px;
+  color: var(--text-3);
+  font-size: 10px;
+  line-height: 1;
+  align-self: center;
+}
+
+.heatmap-cell {
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 3px;
+  background: var(--surface-3);
+}
+
+.heatmap-cell[data-level='1'] {
+  background: color-mix(in srgb, var(--accent) 30%, var(--surface));
+}
+
+.heatmap-cell[data-level='2'] {
+  background: color-mix(in srgb, var(--accent) 55%, var(--surface));
+}
+
+.heatmap-cell[data-level='3'] {
+  background: color-mix(in srgb, var(--accent) 78%, var(--surface));
+}
+
+.heatmap-cell[data-level='4'] {
+  background: var(--accent);
+}
+
+.heatmap-cell[data-today] {
+  outline: 1.5px solid var(--text);
+  outline-offset: 1px;
+}
+
+.heatmap-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--text-3);
+  font-size: 11px;
+}
+
+.heatmap-scale {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.heatmap-scale .heatmap-cell {
+  width: 11px;
+}
+
+/* Ligação com o GitHub */
+.github-connect,
+.new-repos {
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.github-connect h2,
+.new-repos h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.github-connect > .muted {
+  margin: 0 0 12px;
+  max-width: 70ch;
+}
+
+.github-connect-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.github-connect-form .input {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.github-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  font-size: 13px;
+}
+
+.github-bar-user {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.github-bar-user a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.github-bar-user a:hover {
+  text-decoration: underline;
+}
+
+.github-bar .field-error,
+.github-bar .project-notice {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.project-notice {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--warning-soft);
+  color: var(--warning-text);
+  font-size: 13px;
+}
+
+.project-stale-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-lg);
+  background: var(--warning-soft);
+  color: var(--warning-text);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+/* Novos no GitHub */
+.new-repos-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.new-repos-head h2 {
+  margin: 0;
+}
+
+.new-repos-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.new-repos-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.new-repo-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.new-repo-desc {
+  flex-basis: 100%;
+  color: var(--text-2);
+}
+
+.new-repo-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+}
+
+/* Filtros e novo projeto */
+.projects-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.segmented {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pill-count {
+  color: var(--text-3);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pill[data-active='true'] .pill-count {
+  color: inherit;
+}
+
+.projects-new {
+  display: flex;
+  flex: 0 1 420px;
+  gap: 8px;
+}
+
+.projects-new .input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Cartões */
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.project-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  transition: border-color 0.15s ease;
+}
+
+.project-card:hover {
+  border-color: var(--border-strong);
+}
+
+.project-card[data-stale] {
+  border-color: color-mix(in srgb, var(--warning-text) 45%, var(--border));
+}
+
+.project-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.project-card-link {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+/* O cartão todo abre o projeto. */
+.project-card-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.project-card-link:focus-visible {
+  outline: none;
+}
+
+.project-card-link:focus-visible::after {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.project-card-desc {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: 13px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.project-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-top: auto;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.project-card-meta > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.project-lang::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.project-idle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+}
+
+.project-idle-stale {
+  color: var(--warning-text);
+  font-weight: 600;
+}
+
+/* Página do projeto */
+.project-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 13px;
+}
+
+.project-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--accent-text);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.project-links a:hover {
+  text-decoration: underline;
+}
+
+.project-sheet .side-card .btn {
+  align-self: flex-start;
+}
+
+.project-sheet .commit-heatmap {
+  margin-bottom: 16px;
+}
+
+.project-readme h2 {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+
+/* Ícone girando enquanto busca */
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation: none;
+  }
+}
+
+@media (max-width: 699px) {
+  .projects-new {
+    flex-basis: 100%;
+  }
+
+  .new-repos-list li {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

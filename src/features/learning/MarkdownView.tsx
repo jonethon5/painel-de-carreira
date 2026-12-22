@@ -67,10 +67,9 @@ export function MarkdownView({ source, trackName }: { source: string; trackName?
             );
           }
           case 'code': {
+            // A linguagem do bloco (```sql, ```python) vale mais que a da trilha.
             const language =
-              block.language === 'python' || block.language === 'py'
-                ? 'python'
-                : languageFor(trackName);
+              block.language === 'py' ? 'python' : languageFor(block.language || trackName);
             return (
               <pre key={i} className="md-code">
                 {tokenizeLines(block.code, language).map((tokens, j) => (

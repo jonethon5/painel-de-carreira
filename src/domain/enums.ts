@@ -291,3 +291,13 @@ export const PHASE_STATUS_LABELS: Record<PhaseStatus, string> = {
   approved: 'Aprovado',
   rejected: 'Reprovado',
 };
+
+/** Situação de um projeto pessoal. */
+export const PROJECT_STATUSES = ['active', 'idea', 'paused', 'done'] as const;
+export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
+export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
+  active: 'Em andamento',
+  idea: 'Ideia',
+  paused: 'Pausado',
+  done: 'Finalizado',
+};

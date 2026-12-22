@@ -11,6 +11,7 @@ import type {
   Gap,
   Material,
   Mistake,
+  Project,
   Resume,
   Settings,
   Task,
@@ -36,6 +37,7 @@ export class CareerDatabase extends Dexie {
   topics!: Table<Topic, string>;
   exercises!: Table<Exercise, string>;
   terms!: Table<Term, string>;
+  projects!: Table<Project, string>;
   mistakes!: Table<Mistake, string>;
   gaps!: Table<Gap, string>;
   disciplines!: Table<Discipline, string>;
@@ -122,5 +124,7 @@ export class CareerDatabase extends Dexie {
             topic.links = next.links;
           }),
       );
+    // Projetos (ligados ao GitHub): tabela nova, nada muda nos dados que já existem.
+    this.version(11).stores({ projects: 'id, updatedAt' });
   }
 }

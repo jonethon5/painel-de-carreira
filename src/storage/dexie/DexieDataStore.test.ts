@@ -226,6 +226,14 @@ describe('dados de exemplo', () => {
       terms.flatMap((t) => t.relatedTermIds).every((id) => terms.some((other) => other.id === id)),
     ).toBe(true);
     expect(terms.some((t) => tracks.some((tr) => tr.id === t.trackId))).toBe(true);
+    const demoProjects = await store.projects.list();
+    expect(demoProjects.length).toBeGreaterThan(0);
+    expect(demoProjects.some((p) => Object.keys(p.github?.commitDays ?? {}).length > 0)).toBe(true);
+    const myProject = await store.projects.create({
+      name: 'Meu projeto',
+      status: 'idea',
+      stack: [],
+    });
     // Termo do usuário numa trilha de exemplo: fica, como geral.
     const myTerm = await store.terms.create(newTerm('Meu termo', { trackId: tracks[0]!.id }));
 
@@ -243,6 +251,7 @@ describe('dados de exemplo', () => {
     expect(await store.assessments.list()).toHaveLength(0);
     expect((await store.terms.list()).map((t) => t.id)).toEqual([myTerm.id]);
     expect((await store.terms.get(myTerm.id))?.trackId).toBeUndefined();
+    expect((await store.projects.list()).map((p) => p.id)).toEqual([myProject.id]);
   });
 });
 
@@ -862,4 +871,132 @@ describe('backup antigo (com "Resposta do Claude")', () => {
     ]);
     expect(await target.mistakes.list()).toHaveLength(1);
   });
+});
+
+describe('migração do banco para a versão 11 (projetos)', () => {
+  it('cria a tabela de projetos sem mexer em nada do que já existe', async () => {
+    const name = `test-v10-${Math.random()}`;
+    const old = new Dexie(name);
+    old.version(10).stores({
+      ...V6_STORES,
+      exercises: 'id, trackId, updatedAt',
+      terms: 'id, updatedAt',
+    });
+    await old.open();
+    await old.table('tracks').put({
+      id: 'java',
+      createdAt: stamp,
+      updatedAt: stamp,
+      name: 'Java',
+      color: 'orange',
+      order: 0,
+    });
+    await old.table('topics').put(oldTopic('t1', 0));
+    await old.table('exercises').bulkPut(
+      Array.from({ length: 20 }, (_, i) => ({
+        id: `e${i + 1}`,
+        createdAt: stamp,
+        updatedAt: stamp,
+        trackId: 'java',
+        number: i + 1,
+        title: `Exercício ${i + 1}`,
+        topicIds: ['t1'],
+      })),
+    );
+    await old.table('mistakes').bulkPut(
+      Array.from({ length: 26 }, (_, i) => ({
+        id: `m${i + 1}`,
+        createdAt: stamp,
+        updatedAt: stamp,
+        title: `Erro ${i + 1}`,
+        date: '2026-12-10',
+        trackId: 'java',
+      })),
+    );
+    old.close();
+
+    const store = new DexieDataStore(new CareerDatabase(name));
+    expect(await store.projects.list()).toEqual([]);
+    expect(await store.exercises.list()).toHaveLength(20);
+    expect(await store.mistakes.list()).toHaveLength(26);
+    expect(await store.topics.list()).toHaveLength(1);
+    const project = await store.projects.create({ name: 'Portfólio', status: 'idea', stack: [] });
+    expect(await store.projects.get(project.id)).toMatchObject({ name: 'Portfólio' });
+  });
+});
+
+describe('backup com projetos', () => {
+  async function sourceWithProjects() {
+    const source = createStore();
+    await source.projects.create({
+      name: 'api-de-estoque',
+      status: 'active',
+      stack: ['Node.js'],
+      repoUrl: 'https://github.com/fulano/api-de-estoque',
+      github: {
+        repoId: 101,
+        fullName: 'fulano/api-de-estoque',
+        url: 'https://github.com/fulano/api-de-estoque',
+        topics: [],
+        stars: 0,
+        fork: false,
+        archived: false,
+        readme: '# API',
+        commitDays: { '2026-12-18': 3 },
+        syncedAt: clock.toISOString(),
+      },
+    });
+    await source.settings.update({
+      githubUser: 'fulano',
+      githubIgnored: ['fulano/fork-de-curso'],
+      projectStaleDays: 14,
+      githubSyncedAt: clock.toISOString(),
+    });
+    await source.mistakes.create({ title: 'Erro', date: '2026-12-01' });
+    return source;
+  }
+
+  it.each(['replace', 'merge'] as const)('leva e traz os projetos (%s)', async (mode) => {
+    const source = await sourceWithProjects();
+    const backup = await source.exportBackup(clock);
+    // A última busca no GitHub é do aparelho: não vai no arquivo.
+    expect(backup.settings).not.toHaveProperty('githubSyncedAt');
+    const parsed = parseBackup(JSON.stringify(backup));
+    if (!parsed.ok) throw new Error(parsed.error);
+    const target = createStore();
+    await target.importBackup(parsed.data, mode);
+    // Duas vezes, para provar que não duplica.
+    await target.importBackup(parsed.data, 'merge');
+    const [project, ...rest] = await target.projects.list();
+    expect(rest).toEqual([]);
+    expect(project?.github).toMatchObject({ readme: '# API', commitDays: { '2026-12-18': 3 } });
+    const settings = await target.settings.get();
+    expect(settings).toMatchObject({
+      githubUser: 'fulano',
+      githubIgnored: ['fulano/fork-de-curso'],
+      projectStaleDays: 14,
+    });
+    expect(settings.githubSyncedAt).toBeUndefined();
+    expect(await target.mistakes.list()).toHaveLength(1);
+  });
+
+  it.each(['replace', 'merge'] as const)(
+    'backup antigo, sem projetos, importa (%s) sem perder nada',
+    async (mode) => {
+      const source = await sourceWithProjects();
+      const backup = await source.exportBackup(clock);
+      const { projects: _projects, ...old } = backup;
+      const parsed = parseBackup(JSON.stringify(old));
+      if (!parsed.ok) throw new Error(parsed.error);
+      expect(parsed.data.projects).toEqual([]);
+
+      const target = createStore();
+      const mine = await target.projects.create({ name: 'Meu', status: 'idea', stack: [] });
+      await target.importBackup(parsed.data, mode);
+      expect((await target.projects.list()).map((p) => p.id)).toEqual(
+        mode === 'merge' ? [mine.id] : [],
+      );
+      expect(await target.mistakes.list()).toHaveLength(1);
+    },
+  );
 });

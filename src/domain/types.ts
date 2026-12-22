@@ -24,6 +24,9 @@ import type {
   mistakeFieldsSchema,
   mistakeSchema,
   pinSchema,
+  githubSnapshotSchema,
+  projectFieldsSchema,
+  projectSchema,
   resumeFileBackupSchema,
   resumeSchema,
   reviewLogEntrySchema,
@@ -84,6 +87,10 @@ export type AssessmentFields = z.infer<typeof assessmentFieldsSchema>;
 export type College = z.infer<typeof collegeSchema>;
 export type Lesson = z.infer<typeof lessonSchema>;
 export type LessonItem = z.infer<typeof lessonItemSchema>;
+
+export type Project = z.infer<typeof projectSchema>;
+export type ProjectFields = z.infer<typeof projectFieldsSchema>;
+export type GithubSnapshot = z.infer<typeof githubSnapshotSchema>;
 
 export type PinHash = z.infer<typeof pinSchema>;
 export type Settings = z.infer<typeof settingsSchema>;

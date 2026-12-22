@@ -15,6 +15,7 @@ import {
   LINK_KINDS,
   MODALITIES,
   PHASE_STATUSES,
+  PROJECT_STATUSES,
   RECURRENCES,
   REVIEW_GRADES,
   SOLVED_BY,
@@ -338,6 +339,64 @@ export const termSchema = baseEntitySchema.extend({
   reviewLog: z.array(reviewLogEntrySchema).max(MAX_REVIEW_LOG).optional(),
 });
 
+/** Usuário do GitHub: letras, números e hífens, até 39 caracteres. */
+export const githubUserSchema = z
+  .string()
+  .trim()
+  .regex(/^[a-z\d](?:[a-z\d]|-(?=[a-z\d])){0,38}$/i, 'Usuário do GitHub inválido');
+
+/** Até quantos caracteres do README ficam guardados. */
+export const MAX_README_CHARS = 100_000;
+
+/**
+ * O que veio do GitHub para um projeto, guardado no aparelho para ler sem internet.
+ * Só é atualizado pelo botão "Atualizar do GitHub" (ou ao abrir Projetos, se estiver velho).
+ */
+export const githubSnapshotSchema = z.object({
+  /** Id numérico do repositório: continua o mesmo se ele for renomeado. */
+  repoId: z.number().int().positive(),
+  fullName: z.string().trim().min(3).max(200),
+  url: z.url({ protocol: /^https$/ }).max(2000),
+  description: optionalText(1000),
+  language: optionalText(60),
+  topics: z.array(z.string().trim().min(1).max(60)).max(30),
+  stars: z.number().int().min(0),
+  homepage: optionalText(2000),
+  fork: z.boolean(),
+  archived: z.boolean(),
+  /** Último push no repositório (qualquer branch). */
+  pushedAt: instantSchema.optional(),
+  /** Quando o repositório foi criado no GitHub. */
+  repoCreatedAt: instantSchema.optional(),
+  readme: optionalText(MAX_README_CHARS),
+  /** Commits por dia (data local), no último ano. */
+  commitDays: z.record(localDateSchema, z.number().int().min(1).max(10_000)),
+  /** O push que gerou o README e os commits guardados (para não buscar de novo à toa). */
+  detailsFor: instantSchema.optional(),
+  syncedAt: instantSchema,
+});
+
+/** Projeto pessoal (portfólio). Pode estar ligado a um repositório do GitHub. */
+export const projectFieldsSchema = z.object({
+  name: z.string().trim().min(1, 'Dê um nome para o projeto').max(120),
+  status: z.enum(PROJECT_STATUSES),
+  description: optionalText(2000),
+  /** Link do repositório (github.com/usuario/repo). */
+  repoUrl: optionalLink,
+  siteUrl: optionalLink,
+  /** Tecnologias usadas (Node.js, PostgreSQL…). */
+  stack: z.array(z.string().trim().min(1).max(40)).max(30),
+  /** Anotações e próximos passos. */
+  notes: optionalText(20000),
+  /** "Mexi hoje": conta como atividade, para projetos sem repositório ou sem push. */
+  workedOn: localDateSchema.optional(),
+});
+
+export const projectSchema = baseEntitySchema.extend({
+  ...projectFieldsSchema.shape,
+  github: githubSnapshotSchema.optional(),
+});
+
 /** Diário de erros: um erro real e a causa. */
 export const mistakeFieldsSchema = z.object({
   title: z.string().trim().min(1, 'Descreva o erro').max(200),
@@ -559,6 +618,14 @@ export const settingsSchema = z.object({
   studyLimits: studyLimitsSchema.optional(),
   /** Áreas dos termos. Sem valor: a lista inicial. */
   termAreas: z.array(z.string().trim().min(1).max(40)).max(60).optional(),
+  /** Usuário do GitHub cujos repositórios públicos viram projetos. */
+  githubUser: githubUserSchema.optional(),
+  /** Repositórios que você não quer como projeto (nome completo, em minúsculas). */
+  githubIgnored: z.array(z.string().trim().min(3).max(200)).max(500).optional(),
+  /** Projeto em andamento sem atividade há esses dias: alerta. Sem valor: 10. */
+  projectStaleDays: z.number().int().min(1).max(365).optional(),
+  /** Específico do aparelho: última busca no GitHub. Não vai no backup. */
+  githubSyncedAt: instantSchema.optional(),
   /** Específico do aparelho: não vai no backup. */
   lastBackupAt: instantSchema.optional(),
   /** Específico do aparelho: não vai no backup. */
@@ -574,6 +641,9 @@ export const backupSettingsSchema = settingsSchema.pick({
   college: true,
   studyLimits: true,
   termAreas: true,
+  githubUser: true,
+  githubIgnored: true,
+  projectStaleDays: true,
   updatedAt: true,
 });
 
@@ -593,6 +663,8 @@ export const backupSchema = z.object({
   exercises: z.array(exerciseSchema).default([]),
   /** Backups antigos não têm termos. */
   terms: z.array(termSchema).default([]),
+  /** Backups antigos não têm projetos. */
+  projects: z.array(projectSchema).default([]),
   materials: z.array(materialSchema).default([]),
   materialFiles: z.array(materialFileBackupSchema).default([]),
   mistakes: z.array(mistakeSchema).default([]),

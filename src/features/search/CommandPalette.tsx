@@ -2,6 +2,7 @@ import {
   BookA,
   Briefcase,
   CalendarDays,
+  FolderGit2,
   GraduationCap,
   Home,
   ListChecks,
@@ -17,6 +18,7 @@ import { useData } from '../../app/contexts';
 import { normalizeSearch } from '../../domain/applications';
 import {
   APPLICATION_STATUS_LABELS,
+  PROJECT_STATUS_LABELS,
   TASK_STATUS_LABELS,
   TOPIC_STATUS_LABELS,
 } from '../../domain/enums';
@@ -57,6 +59,7 @@ const ACTIONS: Result[] = [
     to: '/aprendizado/revisao',
   },
   { id: 'g-terms', group: 'Ir para', title: 'Termos', icon: BookA, to: '/aprendizado/termos' },
+  { id: 'g-projects', group: 'Ir para', title: 'Projetos', icon: FolderGit2, to: '/projetos' },
   { id: 'g-cal', group: 'Ir para', title: 'Calendário', icon: CalendarDays, to: '/calendario' },
   { id: 'g-settings', group: 'Ir para', title: 'Ajustes e backup', icon: Settings, to: '/ajustes' },
 ];
@@ -67,7 +70,7 @@ const MAX_PER_GROUP = 8;
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const { applications, tasks, topics, terms, tracks } = useData();
+  const { applications, tasks, topics, terms, tracks, projects } = useData();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
@@ -132,8 +135,19 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         icon: BookA,
         to: `/aprendizado/termos/${t.id}`,
       }));
-    return [...apps, ...found, ...studied, ...glossary, ...actions];
-  }, [query, applications, tasks, topics, terms, tracks]);
+    const portfolio = projects
+      .filter((p) => matches(p.name, p.description, p.stack.join(' '), p.github?.fullName))
+      .slice(0, MAX_PER_GROUP)
+      .map<Result>((p) => ({
+        id: `project-${p.id}`,
+        group: 'Projetos',
+        title: p.name,
+        hint: PROJECT_STATUS_LABELS[p.status],
+        icon: FolderGit2,
+        to: `/projetos/${p.id}`,
+      }));
+    return [...apps, ...found, ...studied, ...glossary, ...portfolio, ...actions];
+  }, [query, applications, tasks, topics, terms, tracks, projects]);
 
   const close = () => {
     setQuery('');

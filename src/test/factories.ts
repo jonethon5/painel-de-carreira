@@ -1,3 +1,4 @@
+import type { ApiRepo } from '../domain/github';
 import type {
   Application,
   Assessment,
@@ -5,6 +6,7 @@ import type {
   Exercise,
   Gap,
   Mistake,
+  Project,
   Task,
   Term,
   Topic,
@@ -140,6 +142,38 @@ export function makeTerm(overrides: Partial<Term> = {}): Term {
     exerciseIds: [],
     links: [],
     reviewStep: 0,
+    ...overrides,
+  };
+}
+
+export function makeProject(overrides: Partial<Project> = {}): Project {
+  return {
+    id: nextId(),
+    createdAt: '2026-12-01T12:00:00.000Z',
+    updatedAt: '2026-12-01T12:00:00.000Z',
+    name: 'api-de-estoque',
+    status: 'active',
+    stack: [],
+    ...overrides,
+  };
+}
+
+/** Repositório como a API do GitHub devolve. */
+export function makeApiRepo(overrides: Partial<ApiRepo> = {}): ApiRepo {
+  return {
+    id: 101,
+    full_name: 'fulano/api-de-estoque',
+    html_url: 'https://github.com/fulano/api-de-estoque',
+    description: 'API de estoque',
+    language: 'TypeScript',
+    topics: ['nodejs', 'postgresql'],
+    stargazers_count: 2,
+    homepage: '',
+    fork: false,
+    archived: false,
+    private: false,
+    pushed_at: '2026-12-20T10:00:00Z',
+    created_at: '2026-10-01T10:00:00Z',
     ...overrides,
   };
 }

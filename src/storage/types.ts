@@ -10,6 +10,7 @@ import type {
   Mistake,
   EntityPatch,
   NewEntity,
+  Project,
   Resume,
   Settings,
   Task,
@@ -78,6 +79,7 @@ export interface DataStore {
   topics: EntityRepository<Topic>;
   exercises: EntityRepository<Exercise>;
   terms: EntityRepository<Term>;
+  projects: EntityRepository<Project>;
   mistakes: EntityRepository<Mistake>;
   gaps: EntityRepository<Gap>;
   disciplines: EntityRepository<Discipline>;

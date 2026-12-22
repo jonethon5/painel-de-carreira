@@ -64,4 +64,5 @@ export async function loadDemoData(store: DataStore, plan: DemoPlan): Promise<vo
     if (!disciplineId) throw new Error(`Disciplina de exemplo inexistente: ${disciplineKey}`);
     await store.assessments.create({ ...data, disciplineId });
   }
+  for (const project of plan.projects) await store.projects.create(project);
 }

@@ -8,6 +8,7 @@ import {
   type Gap,
   type Material,
   type Mistake,
+  type Project,
   type Resume,
   type Settings,
   type Task,
@@ -29,6 +30,7 @@ export function DataProvider({ store, children }: { store: DataStore; children: 
   const [topics, setTopics] = useState<Topic[] | null>(null);
   const [exercises, setExercises] = useState<Exercise[] | null>(null);
   const [terms, setTerms] = useState<Term[] | null>(null);
+  const [projects, setProjects] = useState<Project[] | null>(null);
   const [mistakes, setMistakes] = useState<Mistake[] | null>(null);
   const [gaps, setGaps] = useState<Gap[] | null>(null);
   const [disciplines, setDisciplines] = useState<Discipline[] | null>(null);
@@ -45,6 +47,7 @@ export function DataProvider({ store, children }: { store: DataStore; children: 
       store.topics.watch(setTopics),
       store.exercises.watch(setExercises),
       store.terms.watch(setTerms),
+      store.projects.watch(setProjects),
       store.mistakes.watch(setMistakes),
       store.gaps.watch(setGaps),
       store.disciplines.watch(setDisciplines),
@@ -63,6 +66,7 @@ export function DataProvider({ store, children }: { store: DataStore; children: 
       topics,
       exercises,
       terms,
+      projects,
       mistakes,
       gaps,
       disciplines,
@@ -78,6 +82,7 @@ export function DataProvider({ store, children }: { store: DataStore; children: 
       topics: topics ?? [],
       exercises: exercises ?? [],
       terms: terms ?? [],
+      projects: projects ?? [],
       mistakes: mistakes ?? [],
       gaps: gaps ?? [],
       disciplines: disciplines ?? [],
@@ -96,6 +101,7 @@ export function DataProvider({ store, children }: { store: DataStore; children: 
     topics,
     exercises,
     terms,
+    projects,
     mistakes,
     gaps,
     disciplines,

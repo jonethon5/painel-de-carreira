@@ -21,6 +21,8 @@ import { TermPage } from '../features/learning/TermPage';
 import { TermsPage } from '../features/learning/TermsPage';
 import { TopicPage } from '../features/learning/TopicPage';
 import { TrackPage } from '../features/learning/TrackPage';
+import { ProjectPage } from '../features/projects/ProjectPage';
+import { ProjectsPage } from '../features/projects/ProjectsPage';
 import { Layout } from './Layout';
 
 export function AppRoutes() {
@@ -50,6 +52,8 @@ export function AppRoutes() {
         <Route path="aprendizado/termos/:termId" element={<TermPage />} />
         <Route path="aprendizado/lacunas" element={<GapsPage />} />
         <Route path="aprendizado/erros" element={<MistakesPage />} />
+        <Route path="projetos" element={<ProjectsPage />} />
+        <Route path="projetos/:projectId" element={<ProjectPage />} />
         <Route path="faculdade" element={<CollegePage />} />
         <Route path="faculdade/:disciplineId" element={<DisciplinePage />} />
         <Route path="calendario" element={<CalendarPage />} />

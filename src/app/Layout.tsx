@@ -2,6 +2,7 @@ import {
   Briefcase,
   CalendarDays,
   ChevronRight,
+  FolderGit2,
   GraduationCap,
   HardDrive,
   Home,
@@ -27,6 +28,7 @@ import { useToday } from './useNow';
 import { collectAlerts } from '../domain/alerts';
 import { isActiveDiscipline, isPending, sortDisciplines } from '../domain/college';
 import { dailyReview, dailyReviewCount, studyLimitsOf } from '../domain/dailyReview';
+import { isProjectStale, projectStaleDaysOf } from '../domain/projects';
 import { useTermAutoRelease } from '../features/learning/useTermActions';
 
 interface SubItem {
@@ -41,6 +43,8 @@ interface NavEntry {
   icon: LucideIcon;
   badge?: number;
   alert?: number;
+  /** Texto do alerta para leitores de tela (padrão: "N alertas"). */
+  alertLabel?: string;
   children?: SubItem[];
   /** Outra rota que pertence a este grupo. */
   also?: string;
@@ -68,8 +72,17 @@ function isActive(location: { pathname: string }, to: string): boolean {
 }
 
 export function Layout() {
-  const { applications, tasks, tracks, topics, terms, settings, disciplines, assessments } =
-    useData();
+  const {
+    applications,
+    tasks,
+    tracks,
+    topics,
+    terms,
+    projects,
+    settings,
+    disciplines,
+    assessments,
+  } = useData();
   const { now, today } = useToday();
   useTermAutoRelease();
   const reviewsToday = dailyReviewCount(
@@ -103,6 +116,9 @@ export function Layout() {
   );
   const urgent = alerts.overdue.length + alerts.today.length;
 
+  const staleProjects = projects.filter((p) =>
+    isProjectStale(p, today, projectStaleDaysOf(settings)),
+  ).length;
   const activeIds = new Set(disciplines.filter((d) => d.status !== 'done').map((d) => d.id));
   const nav: NavEntry[] = [
     { label: 'Início', to: '/', icon: Home, alert: urgent || undefined },
@@ -133,6 +149,13 @@ export function Layout() {
         { label: 'Lacunas', to: '/aprendizado/lacunas' },
         { label: 'Diário de erros', to: '/aprendizado/erros' },
       ],
+    },
+    {
+      label: 'Projetos',
+      to: '/projetos',
+      icon: FolderGit2,
+      alert: staleProjects || undefined,
+      alertLabel: `${staleProjects} ${staleProjects === 1 ? 'projeto parado' : 'projetos parados'}`,
     },
     {
       label: 'Faculdade',
@@ -207,7 +230,10 @@ export function Layout() {
                       <entry.icon size={15} aria-hidden />
                       <span className="label">{entry.label}</span>
                       {entry.alert ? (
-                        <span className="badge-alert" aria-label={`${entry.alert} alertas`}>
+                        <span
+                          className="badge-alert"
+                          aria-label={entry.alertLabel ?? `${entry.alert} alertas`}
+                        >
                           {entry.alert}
                         </span>
                       ) : (

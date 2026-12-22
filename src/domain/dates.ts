@@ -91,6 +91,13 @@ export function formatDayMonth(localDate: string): string {
   return format(parseLocalDate(localDate), 'dd/MM');
 }
 
+/** "19/12" no ano de hoje; "21/08/2024" em outro ano. */
+export function formatShortDate(localDate: string, today: string): string {
+  return localDate.slice(0, 4) === today.slice(0, 4)
+    ? formatDayMonth(localDate)
+    : formatFullDate(localDate);
+}
+
 /** "19/12/2026" */
 export function formatFullDate(localDate: string): string {
   return format(parseLocalDate(localDate), 'dd/MM/yyyy');

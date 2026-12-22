@@ -12,6 +12,7 @@ import type {
   Lesson,
   Mistake,
   NewEntity,
+  Project,
   Task,
   Term,
   Topic,
@@ -55,6 +56,8 @@ export interface DemoPlan {
   disciplines: { key: string; data: NewEntity<Discipline> }[];
   /** Avaliações e trabalhos; `disciplineKey` liga à disciplina do exemplo. */
   assessments: { disciplineKey: string; data: Omit<NewEntity<Assessment>, 'disciplineId'> }[];
+  /** Projetos; os do GitHub são de mentira (nada é buscado na internet). */
+  projects: NewEntity<Project>[];
 }
 
 const demo = { isDemo: true } as const;
@@ -901,6 +904,105 @@ export function buildDemoPlan(today: string, now: Date): DemoPlan {
         },
       },
     ],
+
+    projects: [
+      demoRepoProject(today, now, {
+        repoId: 9_000_001,
+        name: 'api-de-tarefas',
+        status: 'active',
+        description: 'API REST de tarefas com autenticação JWT e PostgreSQL.',
+        language: 'TypeScript',
+        topics: ['nodejs', 'express', 'postgresql'],
+        stars: 3,
+        lastPush: -1,
+        activeDays: 120,
+        notes: 'Próximo passo: paginação na listagem e testes de integração.',
+      }),
+      demoRepoProject(today, now, {
+        repoId: 9_000_002,
+        name: 'calculadora-java',
+        status: 'active',
+        description: 'Calculadora de linha de comando para praticar Java.',
+        language: 'Java',
+        topics: ['java'],
+        stars: 0,
+        lastPush: -15,
+        activeDays: 45,
+      }),
+      demoRepoProject(today, now, {
+        repoId: 9_000_003,
+        name: 'portfolio',
+        status: 'paused',
+        description: 'Site pessoal com os projetos e o currículo.',
+        language: 'HTML',
+        topics: [],
+        stars: 1,
+        lastPush: -60,
+        activeDays: 30,
+      }),
+      {
+        name: 'App de controle de estudos',
+        status: 'idea',
+        description: 'Ideia: app para o celular com cronômetro de estudo por trilha.',
+        stack: ['React Native'],
+        ...demo,
+      },
+    ],
+  };
+}
+
+/** Projeto de exemplo ligado a um repositório de mentira, com commits espalhados. */
+function demoRepoProject(
+  today: string,
+  now: Date,
+  fields: {
+    repoId: number;
+    name: string;
+    status: Project['status'];
+    description: string;
+    language: string;
+    topics: string[];
+    stars: number;
+    /** Dias em relação a hoje do último push. */
+    lastPush: number;
+    /** Por quantos dias antes do último push houve commits. */
+    activeDays: number;
+    notes?: string;
+  },
+): NewEntity<Project> {
+  const pushedDay = addDaysToLocalDate(today, fields.lastPush);
+  const pushedAt = new Date(`${pushedDay}T18:00:00`).toISOString();
+  const commitDays: Record<string, number> = {};
+  for (let i = 0; i < fields.activeDays; i++) {
+    // Padrão fixo, sem sorteio: alguns dias com mais commits, outros sem nenhum.
+    const count = [2, 0, 1, 4, 0, 0, 3, 1, 0, 6, 0, 2][(i + fields.repoId) % 12] ?? 0;
+    if (count > 0 || i === 0) commitDays[addDaysToLocalDate(pushedDay, -i)] = Math.max(count, 1);
+  }
+  const fullName = `exemplo-painel/${fields.name}`;
+  return {
+    name: fields.name,
+    status: fields.status,
+    description: fields.description,
+    repoUrl: `https://github.com/${fullName}`,
+    stack: [fields.language, ...fields.topics],
+    notes: fields.notes,
+    github: {
+      repoId: fields.repoId,
+      fullName,
+      url: `https://github.com/${fullName}`,
+      description: fields.description,
+      language: fields.language,
+      topics: fields.topics,
+      stars: fields.stars,
+      fork: false,
+      archived: false,
+      pushedAt,
+      readme: `# ${fields.name}\n\n${fields.description}\n\n## Como rodar\n\n\`\`\`bash\nnpm install\nnpm run dev\n\`\`\`\n\nProjeto de exemplo do Painel de Carreira.`,
+      commitDays,
+      detailsFor: pushedAt,
+      syncedAt: now.toISOString(),
+    },
+    ...demo,
   };
 }
 
