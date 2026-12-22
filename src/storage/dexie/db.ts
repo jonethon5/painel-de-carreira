@@ -2,6 +2,7 @@ import Dexie, { type Table } from 'dexie';
 import { withProcessLists } from '../../domain/applications';
 import { migrateTopicExercises } from '../../domain/exerciseMigration';
 import { withReviewTasks } from '../../domain/review';
+import { migrateTopicReference } from '../../domain/topicSources';
 import type {
   Application,
   Assessment,
@@ -107,5 +108,19 @@ export class CareerDatabase extends Dexie {
       });
     // Glossário de termos: tabela nova, nada muda nos dados que já existem.
     this.version(9).stores({ terms: 'id, updatedAt' });
+    // Página do tópico em duas partes: a "Resposta do Claude" vira uma fonte em "Onde estudei".
+    this.version(10)
+      .stores({})
+      .upgrade((tx) =>
+        tx
+          .table('topics')
+          .toCollection()
+          .modify((topic: Topic) => {
+            const next = migrateTopicReference(topic);
+            if (next === topic) return;
+            delete topic.reference;
+            topic.links = next.links;
+          }),
+      );
   }
 }

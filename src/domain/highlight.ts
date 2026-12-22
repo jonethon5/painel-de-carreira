@@ -1,7 +1,7 @@
 /**
  * Realce de sintaxe simples para o editor de exercícios, sem bibliotecas.
- * Serve para linguagens parecidas com C (Java, JavaScript, TypeScript, C#, Kotlin, Go, PHP)
- * e para Python. Não é um analisador: só separa comentários, textos, números, palavras-chave,
+ * Serve para linguagens parecidas com C (Java, JavaScript, TypeScript, C#, Kotlin, Go, PHP),
+ * para Python e para SQL (PostgreSQL, MySQL). Não é um analisador: só separa comentários, textos, números, palavras-chave,
  * tipos e chamadas de função, o suficiente para as cores parecerem as do VS Code.
  */
 
@@ -22,7 +22,7 @@ export interface Token {
   text: string;
 }
 
-export type CodeLanguage = 'c-like' | 'python';
+export type CodeLanguage = 'c-like' | 'python' | 'sql';
 
 const CONTROL = new Set(
   `if else for while do switch case default break continue return try catch finally throw
@@ -39,24 +39,50 @@ const KEYWORDS = new Set(
   using virtual override out ref get set`.split(/\s+/),
 );
 
+/** SQL: palavras-chave sem diferença de maiúsculas (select = SELECT). */
+const SQL_KEYWORDS = new Set(
+  `select from where and or not insert into values update set delete create table alter drop
+  index unique primary key foreign references join inner left right full outer cross on as
+  group by order having limit offset distinct union all in is null like ilike between exists
+  case when then else end begin commit rollback transaction for share nowait skip locked
+  returning default constraint check trigger function returns language execute procedure
+  before after each row view with asc desc true false if replace cascade restrict add column
+  rename to grant revoke declare return new old do nothing conflict lateral over partition`.split(
+    /\s+/,
+  ),
+);
+
+const SQL_TYPES = new Set(
+  `serial bigserial smallint integer int bigint text varchar char character boolean bool
+  numeric decimal real double precision date time timestamp timestamptz interval uuid json
+  jsonb money bytea`.split(/\s+/),
+);
+
 /** Linguagem do realce pelo nome da trilha. */
 export function languageFor(trackName: string | undefined): CodeLanguage {
-  return /python/i.test(trackName ?? '') ? 'python' : 'c-like';
+  const name = trackName ?? '';
+  if (/python/i.test(name)) return 'python';
+  if (/sql|postgres|mysql|sqlite|mariadb|banco/i.test(name)) return 'sql';
+  return 'c-like';
 }
 
-/** Extensão do arquivo mostrado no topo do editor. */
-export function fileNameFor(trackName: string | undefined): string {
+/**
+ * Nome do arquivo mostrado no topo do editor, com a extensão da linguagem.
+ * Java, Kotlin e C# usam maiúscula, como o nome da classe (Solucao.java).
+ */
+export function fileNameFor(trackName: string | undefined, base = 'solucao'): string {
   const name = (trackName ?? '').toLowerCase();
-  if (/typescript|\bts\b/.test(name)) return 'solucao.ts';
-  if (/javascript|node|react|\bjs\b/.test(name)) return 'solucao.js';
-  if (/kotlin/.test(name)) return 'Solucao.kt';
-  if (/java/.test(name)) return 'Solucao.java';
-  if (/python/.test(name)) return 'solucao.py';
-  if (/c#|csharp|\.net/.test(name)) return 'Solucao.cs';
-  if (/\bgo\b|golang/.test(name)) return 'solucao.go';
-  if (/php/.test(name)) return 'solucao.php';
-  if (/sql/.test(name)) return 'solucao.sql';
-  return 'solucao.txt';
+  const Base = base.charAt(0).toUpperCase() + base.slice(1);
+  if (/typescript|\bts\b/.test(name)) return `${base}.ts`;
+  if (/javascript|node|react|\bjs\b/.test(name)) return `${base}.js`;
+  if (/kotlin/.test(name)) return `${Base}.kt`;
+  if (/java/.test(name)) return `${Base}.java`;
+  if (/python/.test(name)) return `${base}.py`;
+  if (/c#|csharp|\.net/.test(name)) return `${Base}.cs`;
+  if (/\bgo\b|golang/.test(name)) return `${base}.go`;
+  if (/php/.test(name)) return `${base}.php`;
+  if (/sql|postgres|mysql|sqlite|mariadb|banco/.test(name)) return `${base}.sql`;
+  return `${base}.txt`;
 }
 
 const C_RULES: [TokenKind, RegExp][] = [
@@ -72,6 +98,11 @@ const PY_RULES: [TokenKind, RegExp][] = [
   ],
 ];
 
+const SQL_RULES: [TokenKind, RegExp][] = [
+  ['comment', /--[^\n]*|\/\*[\s\S]*?(?:\*\/|$)/y],
+  ['string', /'(?:''|[^'])*'?/y],
+];
+
 const NUMBER = /(?:0[xX][\da-fA-F_]+|\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?)[lLfFdDmMnN]?(?![\w$])/y;
 const WORD = /[A-Za-z_$][\w$]*/y;
 const DECORATOR = /@[A-Za-z_][\w.]*/y;
@@ -84,7 +115,7 @@ function match(regex: RegExp, code: string, at: number): string | null {
 }
 
 export function tokenize(code: string, language: CodeLanguage = 'c-like'): Token[] {
-  const rules = language === 'python' ? PY_RULES : C_RULES;
+  const rules = language === 'python' ? PY_RULES : language === 'sql' ? SQL_RULES : C_RULES;
   const tokens: Token[] = [];
   const push = (kind: TokenKind, text: string) => {
     const last = tokens[tokens.length - 1];
@@ -124,6 +155,15 @@ export function tokenize(code: string, language: CodeLanguage = 'c-like'): Token
     if (word) {
       const rest = code.slice(at + word.length);
       let kind: TokenKind = 'variable';
+      if (language === 'sql') {
+        const lower = word.toLowerCase();
+        if (SQL_TYPES.has(lower)) kind = 'type';
+        else if (SQL_KEYWORDS.has(lower)) kind = 'keyword';
+        else if (/^\s*\(/.test(rest)) kind = 'function';
+        push(kind, word);
+        at += word.length;
+        continue;
+      }
       if (CONTROL.has(word)) kind = 'control';
       else if (KEYWORDS.has(word)) kind = 'keyword';
       else if (/^\s*\(/.test(rest)) kind = 'function';

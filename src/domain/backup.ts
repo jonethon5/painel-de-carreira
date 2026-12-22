@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { migrateBackupExercises } from './exerciseMigration';
+import { migrateBackupTopicSources } from './topicSources';
 import { mergeById } from './merge';
 import { BACKUP_SCHEMA_VERSION, backupSchema } from './schemas';
 import type {
@@ -161,8 +162,8 @@ export function parseBackup(text: string): ParseBackupResult {
   if (result.data.materialFiles.some((f) => !materialIds.has(f.id))) {
     return { ok: false, error: 'Backup inválido: há arquivo de material sem cadastro.' };
   }
-  // Backups antigos guardam os exercícios dentro dos tópicos.
-  return { ok: true, data: migrateBackupExercises(result.data) };
+  // Backups antigos guardam os exercícios dentro dos tópicos e a "Resposta do Claude" à parte.
+  return { ok: true, data: migrateBackupTopicSources(migrateBackupExercises(result.data)) };
 }
 
 export interface BackupSummary {

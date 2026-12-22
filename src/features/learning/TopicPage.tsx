@@ -1,4 +1,14 @@
-import { Check, ClipboardCopy, GraduationCap, Plus, Repeat, Trash2, X } from 'lucide-react';
+import {
+  BookOpen,
+  Check,
+  ClipboardCopy,
+  GraduationCap,
+  PenLine,
+  Plus,
+  Repeat,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useState, type CSSProperties, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useData } from '../../app/contexts';
@@ -22,9 +32,11 @@ import {
   reviewStepLabel,
   solvedAnyAlone,
 } from '../../domain/learning';
+import { fileNameFor, languageFor } from '../../domain/highlight';
 import { REVIEW_STEPS, reviewQuestionSchema } from '../../domain/schemas';
 import type { EntityPatch, Mistake, Topic, Track } from '../../domain/types';
 import { AutoField } from './AutoField';
+import { CodeEditor } from './CodeEditor';
 import { TopicExercisesSummary } from './TopicExercisesSummary';
 import { MaterialsList } from './MaterialsList';
 import { MistakeForm } from './MistakeForm';
@@ -112,9 +124,9 @@ function TopicLesson({ topic, track }: { topic: Topic; track: Track | undefined 
           </header>
 
           <section className="lesson-section" id="guess">
-            <h2>
+            <h3 className="lesson-h">
               <span>1</span> Antes de estudar
-            </h2>
+            </h3>
             <AutoField
               label="O que você acha que é?"
               value={topic.guess}
@@ -126,198 +138,226 @@ function TopicLesson({ topic, track }: { topic: Topic; track: Track | undefined 
             />
           </section>
 
-          <section className="lesson-section" id="sources">
-            <h2>Onde estudar</h2>
-            <p className="section-hint">
-              Buscas prontas sobre “{topic.title}”. Abrem em outra aba; nada sai daqui antes do
-              clique.
-            </p>
-            <StudySources track={track} topicTitle={topic.title} />
-            <div className="lesson-actions">
-              <button
-                type="button"
-                className="btn"
-                onClick={() => void actions.copyPrompt(materialPrompt(track, topic))}
-              >
-                <ClipboardCopy size={14} aria-hidden />
-                Copiar prompt de material
-              </button>
-              <span className="side-hint">
-                O que é, pra que serve, exemplos, erros comuns, entrevista e perguntas. Salve a
-                resposta em PDF e guarde abaixo.
+          <section className="lesson-part lesson-part-sources" aria-labelledby="part-sources">
+            <header className="lesson-part-head">
+              <span className="lesson-part-icon" aria-hidden>
+                <BookOpen size={16} />
               </span>
+              <div>
+                <h2 id="part-sources">Onde estudei</h2>
+                <p>
+                  Material de fora: vídeos, conversas com IA, documentação, PDFs. Serve para
+                  consultar e não conta para “Dominado”.
+                </p>
+              </div>
+            </header>
+
+            <div className="lesson-section" id="sources">
+              <h3 className="lesson-h">Fontes</h3>
+              <p className="section-hint">
+                Cole o link e aperte Adicionar: YouTube, ChatGPT, Gemini e Claude são reconhecidos
+                sozinhos. Dá para colar o texto da conversa ou um resumo.
+              </p>
+              <SourcesEditor links={topic.links} onChange={(links) => save({ links })} />
+              <h4 className="lesson-sub">Materiais em PDF</h4>
+              <MaterialsList trackId={topic.trackId} topicId={topic.id} />
+              <h4 className="lesson-sub">Buscar mais</h4>
+              <p className="section-hint">
+                Buscas prontas sobre “{topic.title}”. Abrem em outra aba; nada sai daqui antes do
+                clique.
+              </p>
+              <StudySources track={track} topicTitle={topic.title} />
+              <div className="lesson-actions">
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() => void actions.copyPrompt(materialPrompt(track, topic))}
+                >
+                  <ClipboardCopy size={14} aria-hidden />
+                  Copiar prompt de material
+                </button>
+                <span className="side-hint">
+                  O que é, pra que serve, exemplos, erros comuns, entrevista e perguntas. Guarde a
+                  resposta como fonte (tipo Claude) ou em PDF.
+                </span>
+              </div>
             </div>
-            <h3 className="lesson-sub">Materiais em PDF</h3>
-            <MaterialsList trackId={topic.trackId} topicId={topic.id} />
-            <h3 className="lesson-sub">Fontes</h3>
-            <p className="section-hint">
-              Conversas com IA, vídeos, cursos. A IA não abre conversas privadas nem vídeos: use os
-              pedidos prontos.
-            </p>
-            <SourcesEditor links={topic.links} onChange={(links) => save({ links })} />
           </section>
 
           <section className="lesson-section" id="exercise">
-            <h2>
+            <h3 className="lesson-h">
               <span>2</span> Mão na massa
-            </h2>
+            </h3>
             <p className="section-hint">
-              Tente sozinho por uns 15 minutos antes de pedir ajuda ou ver a resposta.
+              Tente sozinho por uns 15 minutos antes de pedir ajuda ou ver a resposta. Aqui estão os
+              exercícios que usam este tópico.
             </p>
             <TopicExercisesSummary topic={topic} track={track} />
           </section>
 
-          <section className="lesson-section">
-            <h2>
-              <span>3</span> {compare ? 'Comparar com o que você já sabe' : 'Exemplo mínimo'}
-            </h2>
-            <div className={compare ? 'code-pair' : undefined}>
+          <section className="lesson-part lesson-part-mine" aria-labelledby="part-mine">
+            <header className="lesson-part-head">
+              <span className="lesson-part-icon" aria-hidden>
+                <PenLine size={16} />
+              </span>
+              <div>
+                <h2 id="part-mine">Com as minhas palavras</h2>
+                <p>
+                  O que você escreveu sem copiar. É isso que conta para marcar “Dominado” e o que
+                  aparece na revisão.
+                </p>
+              </div>
+            </header>
+
+            <div className="lesson-section" id="explanation">
+              <h3 className="lesson-h">
+                <span>3</span> Explique sem olhar
+              </h3>
               <AutoField
-                label={`Exemplo mínimo em ${language}`}
-                value={topic.example}
-                onSave={(example) => save({ example })}
-                rows={9}
-                maxLength={20000}
-                code
+                label="Como você explicaria numa entrevista"
+                value={topic.explanation}
+                onSave={(explanation) => save({ explanation })}
+                rows={5}
+                placeholder="O que é, como funciona e por que usar."
+                hint="Escrever a explicação agenda as revisões."
               />
-              {compare && (
-                <AutoField
-                  label={`Equivalente em ${compare}`}
-                  value={topic.compareExample}
-                  onSave={(compareExample) => save({ compareExample })}
-                  rows={9}
-                  maxLength={20000}
-                  code
-                />
-              )}
+              <div className="lesson-row">
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={topic.explainedAlone}
+                    onChange={(e) => save({ explainedAlone: e.target.checked })}
+                  />
+                  Expliquei sem consultar nada
+                </label>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  disabled={!topic.explanation?.trim()}
+                  onClick={() => void actions.copyPrompt(explanationCheckPrompt(track, topic))}
+                >
+                  <ClipboardCopy size={14} aria-hidden />
+                  Copiar pedido de correção
+                </button>
+              </div>
             </div>
-            {!compare && (
+
+            <div className="lesson-section">
+              <h3 className="lesson-h">
+                <span>4</span> O que é e quando usar
+              </h3>
+              <AutoField
+                label="O que é, em uma frase"
+                value={topic.oneLiner}
+                onSave={(oneLiner) => save({ oneLiner })}
+                single
+                maxLength={300}
+                placeholder="Curto e direto."
+              />
+              <AutoField
+                label="Quando usar"
+                value={topic.whenToUse}
+                onSave={(whenToUse) => save({ whenToUse })}
+                rows={2}
+                maxLength={1000}
+              />
+            </div>
+
+            <div className="lesson-section">
+              <h3 className="lesson-h">
+                <span>5</span> {compare ? `Exemplo e comparação com ${compare}` : 'Exemplo mínimo'}
+              </h3>
+              <div className={compare ? 'code-pair' : undefined}>
+                <CodeEditor
+                  label={`Exemplo mínimo em ${language}`}
+                  value={topic.example}
+                  onSave={(example) => save({ example })}
+                  fileName={fileNameFor(track?.name, 'exemplo')}
+                  language={languageFor(track?.name)}
+                  placeholder={`// Exemplo mínimo em ${language}`}
+                  minHeight={180}
+                  showHint={false}
+                />
+                {compare && (
+                  <CodeEditor
+                    label={`Equivalente em ${compare}`}
+                    value={topic.compareExample}
+                    onSave={(compareExample) => save({ compareExample })}
+                    fileName={fileNameFor(compare, 'exemplo')}
+                    language={languageFor(compare)}
+                    placeholder={`// O mesmo em ${compare}`}
+                    minHeight={180}
+                    showHint={false}
+                  />
+                )}
+              </div>
               <p className="section-hint">
-                Quer o exemplo lado a lado com uma linguagem que você já sabe? Ative “Comparar com”
-                em Editar trilha.
+                {compare
+                  ? 'Tab recua, Enter mantém o recuo, Esc e depois Tab sai do código. Salva sozinho.'
+                  : 'Quer o exemplo lado a lado com uma linguagem que você já sabe? Ative “Comparar com” em Editar trilha.'}
               </p>
-            )}
-          </section>
-
-          <section className="lesson-section" id="explanation">
-            <h2>
-              <span>4</span> Com as suas palavras
-            </h2>
-            <AutoField
-              label="Explique sem olhar"
-              value={topic.explanation}
-              onSave={(explanation) => save({ explanation })}
-              rows={5}
-              placeholder="Como você explicaria numa entrevista: o que é, como funciona e por que usar."
-              hint="Escrever a explicação agenda as revisões."
-            />
-            <div className="lesson-row">
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={topic.explainedAlone}
-                  onChange={(e) => save({ explainedAlone: e.target.checked })}
-                />
-                Expliquei sem consultar nada
-              </label>
-              <button
-                type="button"
-                className="btn btn-ghost"
-                disabled={!topic.explanation?.trim()}
-                onClick={() => void actions.copyPrompt(explanationCheckPrompt(track, topic))}
-              >
-                <ClipboardCopy size={14} aria-hidden />
-                Copiar pedido de correção
-              </button>
             </div>
-          </section>
 
-          <section className="lesson-section">
-            <h2>
-              <span>5</span> Ficha do tópico
-            </h2>
-            <AutoField
-              label="Em uma frase"
-              value={topic.oneLiner}
-              onSave={(oneLiner) => save({ oneLiner })}
-              single
-              maxLength={300}
-              placeholder="O que é, curto e direto."
-            />
-            <AutoField
-              label="Quando usar"
-              value={topic.whenToUse}
-              onSave={(whenToUse) => save({ whenToUse })}
-              rows={2}
-              maxLength={1000}
-            />
-            <AutoField
-              label="Onde já usei"
-              value={topic.usedAt}
-              onSave={(usedAt) => save({ usedAt })}
-              rows={2}
-              maxLength={2000}
-              hint="No trabalho ou num projeto. Vira resposta de entrevista."
-            />
-            <div className="field">
-              <span className="field-label">Armadilhas (do seu diário de erros)</span>
-              {ownMistakes.length > 0 && (
-                <ul className="mini-list">
-                  {ownMistakes.map((m) => (
-                    <li key={m.id}>
-                      <button
-                        type="button"
-                        className="mini-item"
-                        onClick={() => setMistakeEditing({ mistake: m })}
-                      >
-                        <strong>{m.title}</strong>
-                        {m.cause && <span className="muted"> — {m.cause}</span>}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <button
-                type="button"
-                className="btn btn-ghost btn-start"
-                onClick={() => setMistakeEditing({})}
-              >
-                <Plus size={14} aria-hidden />
-                Registrar erro
-              </button>
+            <div className="lesson-section">
+              <h3 className="lesson-h">
+                <span>6</span> Onde já usei e anotações
+              </h3>
+              <AutoField
+                label="Onde já usei"
+                value={topic.usedAt}
+                onSave={(usedAt) => save({ usedAt })}
+                rows={2}
+                maxLength={2000}
+                hint="No trabalho ou num projeto. Vira resposta de entrevista."
+              />
+              <div className="field">
+                <span className="field-label">Armadilhas (do seu diário de erros)</span>
+                {ownMistakes.length > 0 && (
+                  <ul className="mini-list">
+                    {ownMistakes.map((m) => (
+                      <li key={m.id}>
+                        <button
+                          type="button"
+                          className="mini-item"
+                          onClick={() => setMistakeEditing({ mistake: m })}
+                        >
+                          <strong>{m.title}</strong>
+                          {m.cause && <span className="muted"> — {m.cause}</span>}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-start"
+                  onClick={() => setMistakeEditing({})}
+                >
+                  <Plus size={14} aria-hidden />
+                  Registrar erro
+                </button>
+              </div>
+              <AutoField
+                label="Anotações e dúvidas"
+                value={topic.notes}
+                onSave={(notes) => save({ notes })}
+                rows={4}
+              />
+            </div>
+
+            <div className="lesson-section" id="review">
+              <h3 className="lesson-h">
+                <span>7</span> Perguntas de revisão
+              </h3>
+              <p className="section-hint">
+                Aparecem na revisão com a resposta escondida. Ex.: “por que usar for-each em vez do
+                for com índice?”
+              </p>
+              <QuestionsEditor topic={topic} onSave={save} />
             </div>
           </section>
 
           <RelatedTermsPanel field="topicIds" id={topic.id} trackId={topic.trackId} />
-
-          <section className="lesson-section" id="review">
-            <h2>
-              <span>6</span> Perguntas de revisão
-            </h2>
-            <p className="section-hint">
-              Aparecem na revisão com a resposta escondida. Ex.: “por que usar for-each em vez do
-              for com índice?”
-            </p>
-            <QuestionsEditor topic={topic} onSave={save} />
-          </section>
-
-          <details className="lesson-section lesson-ref">
-            <summary>Resposta do Claude e anotações</summary>
-            <AutoField
-              label="Resposta do Claude (só para conferir)"
-              value={topic.reference}
-              onSave={(reference) => save({ reference })}
-              rows={8}
-              maxLength={30000}
-              hint="Guarde aqui para consultar. O que vale como estudo é o que você escreveu acima."
-            />
-            <AutoField
-              label="Anotações e dúvidas"
-              value={topic.notes}
-              onSave={(notes) => save({ notes })}
-              rows={4}
-            />
-          </details>
         </div>
 
         <aside className="lesson-side">

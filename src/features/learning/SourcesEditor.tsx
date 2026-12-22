@@ -1,13 +1,15 @@
-import { ExternalLink, Plus, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ExternalLink, Plus, X } from 'lucide-react';
 import { useId, useState, type FormEvent } from 'react';
 import { LINK_KIND_LABELS, LINK_KINDS, type LinkKind } from '../../domain/enums';
 import { studyLinkSchema } from '../../domain/schemas';
+import { moveSource, sourceKindFromUrl } from '../../domain/topicSources';
 import type { StudyLink } from '../../domain/types';
 import { LINK_KIND_ICON } from './presentation';
 
 /**
- * Fontes de estudo (conversa com IA, vídeo, artigo…): tipo, nome, link e texto colado,
- * todos opcionais menos o nome. Usado nos tópicos e nos termos.
+ * Fontes de estudo (YouTube, ChatGPT, Gemini, Claude, documentação…): tipo, nome, link e
+ * texto colado, tudo opcional. Colar o link já escolhe o tipo; sem nome, vale o do tipo.
+ * Dá para reordenar e apagar. Usado nos tópicos e nos termos.
  */
 export function SourcesEditor({
   links,
@@ -17,7 +19,9 @@ export function SourcesEditor({
   onChange: (links: StudyLink[]) => void;
 }) {
   const id = useId();
-  const [kind, setKind] = useState<LinkKind>('ai');
+  const [kind, setKind] = useState<LinkKind>('claude');
+  // Escolheu o tipo na mão: o link colado não troca mais.
+  const [kindChosen, setKindChosen] = useState(false);
   const [label, setLabel] = useState('');
   const [url, setUrl] = useState('');
   const [text, setText] = useState('');
@@ -28,7 +32,7 @@ export function SourcesEditor({
     const result = studyLinkSchema.safeParse({
       id: crypto.randomUUID(),
       kind,
-      label,
+      label: label.trim() || LINK_KIND_LABELS[kind],
       url: url.trim() || undefined,
       text: text.trim() || undefined,
     });
@@ -41,13 +45,14 @@ export function SourcesEditor({
     setUrl('');
     setText('');
     setError('');
+    setKindChosen(false);
   };
 
   return (
     <>
       {links.length > 0 && (
         <ul className="link-list">
-          {links.map((link) => {
+          {links.map((link, index) => {
             const Icon = LINK_KIND_ICON[link.kind];
             return (
               <li key={link.id}>
@@ -69,14 +74,36 @@ export function SourcesEditor({
                     </details>
                   )}
                 </span>
-                <button
-                  type="button"
-                  className="icon-btn icon-btn-sm"
-                  aria-label={`Remover fonte: ${link.label}`}
-                  onClick={() => onChange(links.filter((l) => l.id !== link.id))}
-                >
-                  <X size={14} aria-hidden />
-                </button>
+                <span className="link-actions">
+                  <button
+                    type="button"
+                    className="icon-btn icon-btn-sm"
+                    aria-label={`Subir fonte: ${link.label}`}
+                    title="Subir"
+                    disabled={index === 0}
+                    onClick={() => onChange(moveSource(links, link.id, -1))}
+                  >
+                    <ArrowUp size={13} aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn icon-btn-sm"
+                    aria-label={`Descer fonte: ${link.label}`}
+                    title="Descer"
+                    disabled={index === links.length - 1}
+                    onClick={() => onChange(moveSource(links, link.id, 1))}
+                  >
+                    <ArrowDown size={13} aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn icon-btn-sm"
+                    aria-label={`Remover fonte: ${link.label}`}
+                    onClick={() => onChange(links.filter((l) => l.id !== link.id))}
+                  >
+                    <X size={14} aria-hidden />
+                  </button>
+                </span>
               </li>
             );
           })}
@@ -88,7 +115,10 @@ export function SourcesEditor({
             className="input"
             aria-label="Tipo de fonte"
             value={kind}
-            onChange={(e) => setKind(e.target.value as LinkKind)}
+            onChange={(e) => {
+              setKind(e.target.value as LinkKind);
+              setKindChosen(true);
+            }}
           >
             {LINK_KINDS.map((k) => (
               <option key={k} value={k}>
@@ -99,7 +129,7 @@ export function SourcesEditor({
           <input
             className="input"
             aria-label="Nome da fonte"
-            placeholder={kind === 'ai' ? 'Nome da conversa' : 'Nome'}
+            placeholder={`Nome (opcional, ex.: ${LINK_KIND_LABELS[kind]})`}
             value={label}
             maxLength={200}
             onChange={(e) => setLabel(e.target.value)}
@@ -111,9 +141,17 @@ export function SourcesEditor({
             aria-label="Link (opcional)"
             placeholder="https:// (opcional)"
             value={url}
-            onChange={(e) => setUrl(e.target.value)}
+            onChange={(e) => {
+              setUrl(e.target.value);
+              const detected = sourceKindFromUrl(e.target.value);
+              if (detected && !kindChosen) setKind(detected);
+            }}
           />
-          <button type="submit" className="btn" disabled={!label.trim()}>
+          <button
+            type="submit"
+            className="btn"
+            disabled={!label.trim() && !url.trim() && !text.trim()}
+          >
             <Plus size={14} aria-hidden />
             Adicionar
           </button>
@@ -127,7 +165,7 @@ export function SourcesEditor({
             id={`${id}-text`}
             className="input"
             rows={4}
-            maxLength={20000}
+            maxLength={50000}
             placeholder="Trecho da conversa, resumo do vídeo…"
             value={text}
             onChange={(e) => setText(e.target.value)}

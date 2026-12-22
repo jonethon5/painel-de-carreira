@@ -8,11 +8,13 @@ import { dailyQueue, dailyReview, studyLimitsOf, type ReviewItem } from '../../d
 import { formatDayMonth, toLocalDate } from '../../domain/dates';
 import { REVIEW_GRADE_LABELS, REVIEW_GRADES, type ReviewGrade } from '../../domain/enums';
 import { exerciseCode, exerciseStatus, topicExerciseList } from '../../domain/exercises';
+import { fileNameFor, languageFor } from '../../domain/highlight';
 import { compareLanguage, reviewStepLabel } from '../../domain/learning';
 import { reviewSchedule } from '../../domain/review';
 import { REVIEW_STEPS } from '../../domain/schemas';
 import { termLabel } from '../../domain/terms';
 import type { Term, Topic } from '../../domain/types';
+import { CodeView } from './CodeEditor';
 import { DifficultyBadge, ExerciseStatusPill } from './ExerciseBits';
 import { exercisePath, termPath, topicPath } from './presentation';
 import { useLearningActions } from './useLearningActions';
@@ -312,6 +314,7 @@ function TopicReviewCard({
   const [explanationShown, setExplanationShown] = useState(false);
   const track = tracks.find((t) => t.id === topic.trackId);
   const linked = topicExerciseList(exercises, topic.id);
+  const compare = compareLanguage(track);
 
   const reveal = (id: string) => setShown((current) => new Set(current).add(id));
 
@@ -363,12 +366,20 @@ function TopicReviewCard({
             )}
             <p className="prewrap">{topic.explanation?.trim() || 'Sem explicação escrita.'}</p>
             {topic.example && (
-              <div className="code-pair">
-                <pre className="code-block">{topic.example}</pre>
-                {topic.compareExample && (
-                  <pre className="code-block" aria-label={compareLanguage(track)}>
-                    {topic.compareExample}
-                  </pre>
+              <div className={compare && topic.compareExample ? 'code-pair' : undefined}>
+                <CodeView
+                  code={topic.example}
+                  fileName={fileNameFor(track?.name, 'exemplo')}
+                  language={languageFor(track?.name)}
+                  label={`Exemplo em ${track?.name ?? 'código'}`}
+                />
+                {compare && topic.compareExample && (
+                  <CodeView
+                    code={topic.compareExample}
+                    fileName={fileNameFor(compare, 'exemplo')}
+                    language={languageFor(compare)}
+                    label={`Equivalente em ${compare}`}
+                  />
                 )}
               </div>
             )}
@@ -450,7 +461,14 @@ function TermReviewCard({
                 <strong>Para que serve:</strong> <span className="prewrap">{term.purpose}</span>
               </p>
             )}
-            {term.example && <pre className="code-block">{term.example}</pre>}
+            {term.example && (
+              <CodeView
+                code={term.example}
+                fileName={fileNameFor(track?.name, 'exemplo')}
+                language={languageFor(track?.name)}
+                label={`Exemplo de ${term.name}`}
+              />
+            )}
           </div>
         ) : (
           <button type="button" className="btn" onClick={() => setShown(true)}>

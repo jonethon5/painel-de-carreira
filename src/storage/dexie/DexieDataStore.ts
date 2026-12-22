@@ -9,6 +9,7 @@ import {
 } from '../../domain/backup';
 import { base64ToBytes, bytesToBase64 } from '../../domain/base64';
 import { migrateBackupExercises } from '../../domain/exerciseMigration';
+import { migrateBackupTopicSources } from '../../domain/topicSources';
 import { mergeById } from '../../domain/merge';
 import { withReviewTasks } from '../../domain/review';
 import {
@@ -332,8 +333,8 @@ export class DexieDataStore implements DataStore {
 
   async importBackup(raw: BackupData, mode: ImportMode): Promise<void> {
     const { db } = this;
-    // Backups antigos guardam os exercícios dentro dos tópicos.
-    const data = migrateBackupExercises(raw);
+    // Backups antigos guardam os exercícios dentro dos tópicos e a "Resposta do Claude" à parte.
+    const data = migrateBackupTopicSources(migrateBackupExercises(raw));
     // Decodifica os arquivos antes de abrir a transação (falha aqui não altera nada).
     const decode = (files: { id: string; dataBase64: string }[]) =>
       new Map(files.map((f) => [f.id, base64ToBytes(f.dataBase64).buffer as ArrayBuffer]));

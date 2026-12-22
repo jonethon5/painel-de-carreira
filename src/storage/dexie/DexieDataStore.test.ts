@@ -757,3 +757,109 @@ describe('backup com termos', () => {
     },
   );
 });
+
+describe('migração do banco para a versão 10 (fontes em "Onde estudei")', () => {
+  it('a "Resposta do Claude" vira uma fonte do tipo Claude, sem perder nada', async () => {
+    const name = `test-v9-${Math.random()}`;
+    const old = new Dexie(name);
+    old.version(9).stores({
+      ...V6_STORES,
+      exercises: 'id, trackId, updatedAt',
+      terms: 'id, updatedAt',
+    });
+    await old.open();
+    await old.table('tracks').put({
+      id: 'java',
+      createdAt: stamp,
+      updatedAt: stamp,
+      name: 'Java',
+      color: 'orange',
+      order: 0,
+    });
+    const video = { id: 'l1', kind: 'video', label: 'Aula', url: 'https://example.com/aula' };
+    await old
+      .table('topics')
+      .bulkPut([
+        oldTopic('t1', 0, { reference: 'Resposta colada do chat', links: [video] }),
+        oldTopic('t2', 1, { reference: '   ' }),
+        oldTopic('t3', 2, { explanation: 'Minha explicação' }),
+      ]);
+    await old.table('exercises').bulkPut(
+      Array.from({ length: 20 }, (_, i) => ({
+        id: `e${i + 1}`,
+        createdAt: stamp,
+        updatedAt: stamp,
+        trackId: 'java',
+        number: i + 1,
+        title: `Exercício ${i + 1}`,
+        topicIds: ['t1'],
+      })),
+    );
+    await old.table('mistakes').bulkPut(
+      Array.from({ length: 26 }, (_, i) => ({
+        id: `m${i + 1}`,
+        createdAt: stamp,
+        updatedAt: stamp,
+        title: `Erro ${i + 1}`,
+        date: '2026-12-10',
+        trackId: 'java',
+      })),
+    );
+    old.close();
+
+    const store = new DexieDataStore(new CareerDatabase(name));
+    const topics = await store.topics.list();
+    const [t1, t2, t3] = topics;
+    expect(t1?.links).toEqual([
+      {
+        id: 'claude-t1',
+        kind: 'claude',
+        label: 'Resposta do Claude',
+        text: 'Resposta colada do chat',
+      },
+      video,
+    ]);
+    expect(t2?.links).toEqual([]);
+    expect(t3?.explanation).toBe('Minha explicação');
+    for (const topic of topics) {
+      expect(topic).not.toHaveProperty('reference');
+      expect(topic.updatedAt).toBe(stamp);
+    }
+    expect(await store.exercises.list()).toHaveLength(20);
+    expect(await store.mistakes.list()).toHaveLength(26);
+  });
+});
+
+describe('backup antigo (com "Resposta do Claude")', () => {
+  async function oldBackupText() {
+    const source = createStore();
+    const track = await source.tracks.create({ name: 'Java', color: 'orange', order: 0 });
+    const topic = await source.topics.create(newTopic(track.id, 'Streams', 0));
+    await source.mistakes.create({ title: 'Erro', date: '2026-12-01', topicId: topic.id });
+    const backup = await source.exportBackup(clock);
+    // Arquivos antigos guardavam o texto colado no campo "reference".
+    const topics = backup.topics.map((t) => ({ ...t, reference: 'Texto do chat' }));
+    return { text: JSON.stringify({ ...backup, topics }), topicId: topic.id };
+  }
+
+  it.each(['replace', 'merge'] as const)('importa (%s) com o texto virando fonte', async (mode) => {
+    const { text, topicId } = await oldBackupText();
+    const parsed = parseBackup(text);
+    if (!parsed.ok) throw new Error(parsed.error);
+    const target = createStore();
+    await target.importBackup(parsed.data, mode);
+    // Duas vezes, para provar que não duplica.
+    await target.importBackup(parsed.data, 'merge');
+    const [topic] = await target.topics.list();
+    expect(topic).not.toHaveProperty('reference');
+    expect(topic?.links).toEqual([
+      {
+        id: `claude-${topicId}`,
+        kind: 'claude',
+        label: 'Resposta do Claude',
+        text: 'Texto do chat',
+      },
+    ]);
+    expect(await target.mistakes.list()).toHaveLength(1);
+  });
+});

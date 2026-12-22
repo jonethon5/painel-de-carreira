@@ -10,6 +10,7 @@ import { studyLimitsOf } from '../../domain/dailyReview';
 import { formatDayMonth, toLocalDate } from '../../domain/dates';
 import { REVIEW_GRADE_LABELS } from '../../domain/enums';
 import { exerciseCode } from '../../domain/exercises';
+import { fileNameFor, languageFor } from '../../domain/highlight';
 import { reviewStepLabel } from '../../domain/learning';
 import { REVIEW_STEPS } from '../../domain/schemas';
 import {
@@ -24,6 +25,7 @@ import {
 } from '../../domain/terms';
 import type { EntityPatch, Term } from '../../domain/types';
 import { AutoField } from './AutoField';
+import { CodeEditor } from './CodeEditor';
 import { LinkPanel } from './LinkPanel';
 import { SourcesEditor } from './SourcesEditor';
 import { exercisePath, termPath, termsPath, topicPath, trackTermsPath } from './presentation';
@@ -106,15 +108,19 @@ function TermSheet({ term }: { term: Term }) {
               rows={3}
               placeholder="O problema que resolve."
             />
-            <AutoField
-              label="Exemplo"
-              value={term.example}
-              onSave={(example) => save({ example })}
-              rows={8}
-              maxLength={20000}
-              code
-              placeholder="Código, comando ou situação."
-            />
+            <div className="field">
+              <span className="field-label">Exemplo</span>
+              <CodeEditor
+                label="Exemplo"
+                value={term.example}
+                onSave={(example) => save({ example })}
+                fileName={fileNameFor(track?.name, 'exemplo')}
+                language={languageFor(track?.name)}
+                placeholder="// Código, comando ou situação."
+                minHeight={160}
+                showHint={false}
+              />
+            </div>
             <AutoField
               label="Onde usei ou vi"
               value={term.seenAt}

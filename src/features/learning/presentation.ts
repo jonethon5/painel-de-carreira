@@ -5,6 +5,7 @@ import {
   Link as LinkIcon,
   MessageSquare,
   PlayCircle,
+  Sparkles,
   type LucideIcon,
 } from 'lucide-react';
 import type { StatusKind } from '../../components/StatusIcon';
@@ -18,6 +19,10 @@ export const TOPIC_STATUS_ICON: Record<TopicStatus, StatusKind> = {
 };
 
 export const LINK_KIND_ICON: Record<LinkKind, LucideIcon> = {
+  youtube: PlayCircle,
+  chatgpt: MessageSquare,
+  gemini: Sparkles,
+  claude: MessageSquare,
   ai: MessageSquare,
   video: PlayCircle,
   course: GraduationCap,

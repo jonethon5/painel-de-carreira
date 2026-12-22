@@ -176,8 +176,11 @@ export const studyLinkSchema = z.object({
     .max(2000)
     .optional(),
   /** Texto colado da fonte (trecho da conversa, resumo do vídeo…). Registros antigos não têm. */
-  text: optionalText(20000),
+  text: optionalText(50000),
 });
+
+/** Quantas fontes um tópico ou termo guarda (sem limite pequeno). */
+export const MAX_STUDY_LINKS = 200;
 
 export const reviewQuestionSchema = z.object({
   id: z.string().min(1).max(100),
@@ -247,9 +250,12 @@ export const topicSchema = baseEntitySchema.extend({
   compareExample: optionalText(20000),
   usedAt: optionalText(2000),
   notes: optionalText(5000),
-  /** Resposta do Claude guardada só para conferir; não é o seu conhecimento. */
+  /**
+   * Legado: a "Resposta do Claude" antiga. Agora vira uma fonte do tipo Claude em "Onde
+   * estudei" (ver topicSources.ts); fica aqui só para ler dados e backups antigos.
+   */
   reference: optionalText(30000),
-  links: z.array(studyLinkSchema).max(30),
+  links: z.array(studyLinkSchema).max(MAX_STUDY_LINKS),
   questions: z.array(reviewQuestionSchema).max(30),
   /** Próxima etapa da revisão espaçada (índice em REVIEW_STEPS; no fim, manutenção). */
   reviewStep: z.number().int().min(0).max(REVIEW_STEPS.length),
@@ -312,7 +318,7 @@ export const termFieldsSchema = z.object({
   relatedTermIds: idListSchema,
   topicIds: idListSchema,
   exerciseIds: idListSchema,
-  links: z.array(studyLinkSchema).max(30),
+  links: z.array(studyLinkSchema).max(MAX_STUDY_LINKS),
   /** "Confirmado em": para termos que mudam com a versão da ferramenta. */
   checkedAt: localDateSchema.optional(),
 });

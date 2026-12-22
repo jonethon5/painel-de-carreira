@@ -2478,15 +2478,6 @@ dialog.palette::backdrop {
   gap: 12px;
 }
 
-.lesson-ref summary {
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.lesson-ref:not([open]) {
-  gap: 0;
-}
-
 .mini-list {
   display: flex;
   flex-direction: column;
@@ -6738,7 +6729,7 @@ dialog.palette::backdrop {
 
 .code-editor-body {
   position: relative;
-  min-height: 340px;
+  min-height: var(--code-min, 340px);
   --gutter: 48px;
 }
 
@@ -6754,7 +6745,7 @@ dialog.palette::backdrop {
 }
 
 .code-editor-view {
-  min-height: 340px;
+  min-height: var(--code-min, 340px);
   margin: 0;
   padding: 12px 0;
   color: var(--code-text);
@@ -8559,4 +8550,139 @@ ol.track-grid {
   margin: -6px 0 12px;
   color: var(--text-3);
   font-size: 12px;
+}
+
+/* Terminal só para ler (revisão): cresce com o código. */
+.code-view {
+  margin: 0;
+}
+
+.code-view .code-editor-view {
+  min-height: 0;
+  overflow-x: auto;
+  pointer-events: auto;
+}
+
+.code-view .code-editor-copy {
+  margin-left: auto;
+}
+
+/* ------------------------------------------------------------------
+   Página do tópico: "Onde estudei" (azul, material de fora) e
+   "Com as minhas palavras" (verde, o que conta para Dominado).
+   ------------------------------------------------------------------ */
+.lesson-part {
+  --part: var(--c-blue);
+  /* Tom escuro da cor da parte: ícone e números com texto branco legível. */
+  --part-strong: color-mix(in srgb, var(--part) 62%, #000);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid color-mix(in srgb, var(--part) 30%, var(--border));
+  border-radius: calc(var(--radius-lg) + 4px);
+  background: color-mix(in srgb, var(--part) 9%, var(--bg));
+  scroll-margin-top: 64px;
+}
+
+.lesson-part-mine {
+  --part: var(--c-green);
+}
+
+.lesson-part-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 2px 2px 2px;
+}
+
+.lesson-part-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: var(--part-strong);
+  color: #fff;
+}
+
+.lesson-part-head h2 {
+  margin: 0;
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.lesson-part-head p {
+  margin: 2px 0 0;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+/* Cada seção com o título numa faixa, separada do conteúdo. */
+.lesson-section > .lesson-h {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: -16px -16px 2px;
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--border);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 14.5px;
+  font-weight: 650;
+}
+
+.lesson-h span {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+  font-size: 12px;
+}
+
+.lesson-part .lesson-section {
+  border-color: color-mix(in srgb, var(--part) 22%, var(--border));
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.04);
+}
+
+.lesson-part .lesson-section > .lesson-h {
+  border-bottom-color: color-mix(in srgb, var(--part) 22%, var(--border));
+  background: color-mix(in srgb, var(--part) 12%, var(--surface));
+}
+
+.lesson-part .lesson-h span {
+  background: var(--part-strong);
+  color: #fff;
+}
+
+/* Rótulos dos campos mais fortes que o texto de ajuda. */
+.lesson .field-label {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.lesson .section-hint,
+.lesson .field-hint {
+  color: var(--text-2);
+}
+
+/* Fontes: botões de subir, descer e remover juntos à direita. */
+.link-actions {
+  display: inline-flex;
+  flex: none;
+  gap: 1px;
+  margin-left: auto;
+}
+
+.link-actions .icon-btn:disabled {
+  opacity: 0.3;
+  pointer-events: none;
 }

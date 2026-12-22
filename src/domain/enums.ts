@@ -113,14 +113,30 @@ export const TOPIC_STATUS_LABELS: Record<TopicStatus, string> = {
   mastered: 'Dominado',
 };
 
-export const LINK_KINDS = ['ai', 'video', 'course', 'article', 'docs', 'other'] as const;
+/** Tipos de fonte, na ordem da lista. "ai" e "video" vêm de registros antigos. */
+export const LINK_KINDS = [
+  'youtube',
+  'chatgpt',
+  'gemini',
+  'claude',
+  'docs',
+  'article',
+  'course',
+  'ai',
+  'video',
+  'other',
+] as const;
 export type LinkKind = (typeof LINK_KINDS)[number];
 export const LINK_KIND_LABELS: Record<LinkKind, string> = {
-  ai: 'Conversa com IA',
-  video: 'Vídeo',
-  course: 'Curso',
-  article: 'Artigo',
+  youtube: 'YouTube',
+  chatgpt: 'ChatGPT',
+  gemini: 'Gemini',
+  claude: 'Claude',
   docs: 'Documentação',
+  article: 'Artigo',
+  course: 'Curso',
+  ai: 'Outra IA',
+  video: 'Outro vídeo',
   other: 'Outro',
 };
 

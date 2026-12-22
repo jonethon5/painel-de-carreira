@@ -105,3 +105,34 @@ describe('realce de sintaxe', () => {
     expect(languageFor('Java')).toBe('c-like');
   });
 });
+
+describe('realce de SQL', () => {
+  it('palavras-chave em qualquer caixa, tipos, textos e comentários', () => {
+    const code =
+      "-- trava a linha\nselect id FROM conta WHERE nome = 'O''Brien' FOR UPDATE; /* fim */";
+    const tokens = tokenize(code, 'sql').filter((t) => t.kind !== 'plain');
+    expect(tokens.map((t) => `${t.kind}:${t.text}`)).toEqual(
+      expect.arrayContaining([
+        'comment:-- trava a linha',
+        'keyword:select',
+        'keyword:FROM',
+        'keyword:WHERE',
+        "string:'O''Brien'",
+        'keyword:FOR',
+        'keyword:UPDATE',
+        'comment:/* fim */',
+      ]),
+    );
+    expect(tokenize('valor NUMERIC(10, 2)', 'sql').find((t) => t.text === 'NUMERIC')?.kind).toBe(
+      'type',
+    );
+  });
+
+  it('reconhece a trilha de banco e dá nome ao arquivo de exemplo', () => {
+    expect(languageFor('PostgreSQL')).toBe('sql');
+    expect(languageFor('Banco de dados')).toBe('sql');
+    expect(fileNameFor('postgresql', 'exemplo')).toBe('exemplo.sql');
+    expect(fileNameFor('Java', 'exemplo')).toBe('Exemplo.java');
+    expect(fileNameFor('Node', 'exemplo')).toBe('exemplo.js');
+  });
+});
