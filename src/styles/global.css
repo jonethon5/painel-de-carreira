@@ -23,6 +23,8 @@
   --accent-hover: #cf5590;
   --accent-text: #a8336a;
   --accent-soft: #c2477f1a;
+  /* Rosa mais escuro, com letra branca por cima. */
+  --accent-strong: color-mix(in srgb, var(--accent) 72%, #000);
   --ring: #c2477f80;
   --danger: #ef4444;
   --danger-text: #b91c1c;
@@ -8687,21 +8689,35 @@ ol.track-grid {
   pointer-events: none;
 }
 
-/* Ligações (termos relacionados, tópicos, exercícios): chip rosa com letra branca. */
-.link-panel .exercise-topic-chip {
-  border-color: var(--accent);
+/* Ligações (termos relacionados, tópicos, exercícios): rosa com letra branca para destacar
+   na página clara. Sugestões (+) no rosa do site; o que já está ligado (X), num rosa mais escuro. */
+.chip-btn {
+  border: 1px solid var(--accent);
   background: var(--accent);
+  color: #fff;
+  font-weight: 500;
 }
 
-.link-panel .exercise-topic-chip a {
+.chip-btn:hover:not(:disabled) {
+  border-color: var(--accent-strong);
+  background: var(--accent-strong);
   color: #fff;
 }
 
-.link-panel .exercise-topic-chip button {
+.exercise-topic-chip {
+  border-color: var(--accent-strong);
+  background: var(--accent-strong);
+}
+
+.exercise-topic-chip a {
+  color: #fff;
+}
+
+.exercise-topic-chip button {
   color: #ffffffcc;
 }
 
-.link-panel .exercise-topic-chip button:hover {
+.exercise-topic-chip button:hover {
   background: #ffffff2e;
   color: #fff;
 }
