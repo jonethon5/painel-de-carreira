@@ -8686,3 +8686,22 @@ ol.track-grid {
   opacity: 0.3;
   pointer-events: none;
 }
+
+/* Ligações (termos relacionados, tópicos, exercícios): chip rosa com letra branca. */
+.link-panel .exercise-topic-chip {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.link-panel .exercise-topic-chip a {
+  color: #fff;
+}
+
+.link-panel .exercise-topic-chip button {
+  color: #ffffffcc;
+}
+
+.link-panel .exercise-topic-chip button:hover {
+  background: #ffffff2e;
+  color: #fff;
+}
