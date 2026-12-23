@@ -19,7 +19,12 @@ vi.mock('../../components/Topbar', () => ({
 const recent = new Date(Date.now() - 2 * 86_400_000).toISOString();
 
 const REPOS = [
-  makeApiRepo({ id: 1, full_name: 'fulano/api-de-estoque', pushed_at: recent }),
+  makeApiRepo({
+    id: 1,
+    full_name: 'fulano/api-de-estoque',
+    pushed_at: recent,
+    license: { spdx_id: 'MIT', name: 'MIT License' },
+  }),
   makeApiRepo({
     id: 2,
     full_name: 'fulano/curso-fork',
@@ -36,7 +41,7 @@ function reply(body: unknown, status = 200, headers: Record<string, string> = {}
   });
 }
 
-/** API do GitHub de mentira: lista, README e commits. */
+/** API do GitHub de mentira: lista, README, commits e linguagens. */
 function fakeGithub() {
   const calls: string[] = [];
   const fetch = vi.fn(async (url: string) => {
@@ -46,7 +51,15 @@ function fakeGithub() {
     if (path === '/users/ninguem/repos') return reply({ message: 'Not Found' }, 404);
     if (path.endsWith('/readme'))
       return reply('# API de estoque\n\n![selo](https://x/y.svg)\nTexto.');
-    if (path.endsWith('/commits')) return reply([{ commit: { author: { date: recent } } }]);
+    if (path.endsWith('/commits')) {
+      return reply([
+        {
+          sha: 'a1b2c3d4e5',
+          commit: { message: 'feat: cadastro de produtos', author: { date: recent } },
+        },
+      ]);
+    }
+    if (path.endsWith('/languages')) return reply({ TypeScript: 3000, CSS: 1000 });
     return reply({}, 404);
   });
   vi.stubGlobal('fetch', fetch);
@@ -123,10 +136,78 @@ describe('Projetos ligados ao GitHub', () => {
     // README limpo (sem a imagem de fora) e o commit no quadriculado.
     expect(project?.github?.readme).toBe('# API de estoque\n\nTexto.');
     expect(Object.values(project?.github?.commitDays ?? {})).toEqual([1]);
+    expect(project?.github?.languages).toEqual({ TypeScript: 3000, CSS: 1000 });
     expect(screen.getByText('Parado há 2 dias')).toBeInTheDocument();
     expect(
-      screen.getByRole('img', { name: /Commits no último ano: 1 commit/ }),
+      screen.getByRole('img', { name: /Atividade no último ano: 1 commit/ }),
     ).toBeInTheDocument();
+    // O cartão mostra as linguagens e o último commit.
+    expect(
+      screen.getAllByRole('img', { name: 'Linguagens: TypeScript 75%, CSS 25%' }),
+    ).toHaveLength(2);
+    expect(screen.getAllByText('feat: cadastro de produtos').length).toBeGreaterThan(0);
+
+    // Na página do projeto: a lista dos últimos commits, com link para o GitHub.
+    await user.click(screen.getByRole('link', { name: 'api-de-estoque' }));
+    const sha = await screen.findByRole('link', { name: 'Abrir o commit a1b2c3d no GitHub' });
+    expect(sha).toHaveAttribute(
+      'href',
+      'https://github.com/fulano/api-de-estoque/commit/a1b2c3d4e5',
+    );
+    expect(screen.getByText('MIT')).toBeInTheDocument();
+  });
+
+  it('com projetos, os repositórios que sobraram ficam numa linha; "Ignorar todos" some com eles', async () => {
+    const user = userEvent.setup();
+    fakeGithub();
+    const store = newStore();
+    await store.projects.create({ name: 'Ideia', status: 'idea', stack: [] });
+    await store.settings.update({ githubUser: 'fulano', githubSyncedAt: new Date().toISOString() });
+    renderAt(store);
+    await user.click(await screen.findByRole('button', { name: 'Atualizar do GitHub' }));
+
+    expect(
+      await screen.findByText('2 repositórios do GitHub ainda não estão no painel.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: /Novos no GitHub/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Ver e escolher' }));
+    const panel = await screen.findByRole('region', { name: /Novos no GitHub/ });
+    await user.click(within(panel).getByRole('button', { name: 'Ignorar todos' }));
+    await vi.waitFor(async () =>
+      expect((await store.settings.get()).githubIgnored).toEqual([
+        'fulano/api-de-estoque',
+        'fulano/curso-fork',
+      ]),
+    );
+    await vi.waitFor(() =>
+      expect(screen.queryByRole('region', { name: /Novos no GitHub/ })).not.toBeInTheDocument(),
+    );
+  });
+
+  it('agrupa por status; pausados começam recolhidos e o grupo lembra se foi aberto', async () => {
+    const user = userEvent.setup();
+    fakeGithub();
+    localStorage.removeItem('painel.projetos.recolhidos');
+    const store = newStore();
+    await store.projects.create({ name: 'Ativo', status: 'active', stack: [] });
+    await store.projects.create({ name: 'Antigo', status: 'paused', stack: [] });
+    const view = renderAt(store);
+
+    const active = (await screen.findByText('Em andamento', { selector: 'h3' })).closest('details');
+    const paused = screen.getByText('Pausados', { selector: 'h3' }).closest('details');
+    expect(active).toHaveAttribute('open');
+    expect(paused).not.toHaveAttribute('open');
+    expect(screen.queryByText('Finalizados', { selector: 'h3' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByText('Pausados', { selector: 'h3' }));
+    await vi.waitFor(() => expect(paused).toHaveAttribute('open'));
+    view.unmount();
+
+    renderAt(store);
+    const again = (await screen.findByText('Pausados', { selector: 'h3' })).closest('details');
+    expect(again).toHaveAttribute('open');
+    localStorage.removeItem('painel.projetos.recolhidos');
   });
 
   it('atualizar de novo sem push novo não busca README nem commits outra vez', async () => {

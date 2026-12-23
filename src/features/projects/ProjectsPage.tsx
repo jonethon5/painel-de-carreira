@@ -1,30 +1,77 @@
 import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { AlertTriangle, EyeOff, FolderGit2, GitBranch, Plus, RefreshCw, Star } from 'lucide-react';
+import {
+  AlertTriangle,
+  ChevronDown,
+  ChevronRight,
+  EyeOff,
+  FolderGit2,
+  GitBranch,
+  GitCommitHorizontal,
+  GitFork,
+  Plus,
+  RefreshCw,
+  Scale,
+  Star,
+} from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useData, useToast } from '../../app/contexts';
 import { useToday } from '../../app/useNow';
 import { EmptyState } from '../../components/EmptyState';
 import { Topbar } from '../../components/Topbar';
-import { formatShortDate, toLocalDate } from '../../domain/dates';
+import { daysBetween, formatShortDate, toLocalDate } from '../../domain/dates';
 import { PROJECT_STATUS_LABELS, PROJECT_STATUSES, type ProjectStatus } from '../../domain/enums';
 import { parseGithubUser, type ApiRepo } from '../../domain/github';
 import {
+  combinedLanguages,
   commitCalendar,
   isProjectStale,
+  languageShares,
   projectIdleDays,
   projectStaleDaysOf,
+  projectsSummary,
   repoName,
   sortProjects,
+  weeklyCommits,
 } from '../../domain/projects';
 import { projectFieldsSchema } from '../../domain/schemas';
 import type { Project } from '../../domain/types';
 import { CommitHeatmap } from './CommitHeatmap';
-import { PROJECT_STATUS_CHIP, idleLabel, projectPath } from './presentation';
+import { LanguageBar } from './LanguageBar';
+import { PROJECT_STATUS_CHIP, agoLabel, idleLabel, projectPath } from './presentation';
 import { AUTO_SYNC_AFTER_MS, useGithubSync } from './useGithubSync';
+import { WeeklySparkline } from './WeeklySparkline';
 
-type Filter = 'all' | ProjectStatus;
+/** Títulos dos grupos da lista. */
+const GROUP_TITLES: Record<ProjectStatus, string> = {
+  active: 'Em andamento',
+  idea: 'Ideias',
+  paused: 'Pausados',
+  done: 'Finalizados',
+};
+
+const COLLAPSED_KEY = 'painel.projetos.recolhidos';
+/** Pausados e finalizados começam recolhidos: o que importa agora fica em cima. */
+const DEFAULT_COLLAPSED: ProjectStatus[] = ['paused', 'done'];
+
+function readCollapsed(): Set<ProjectStatus> {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? 'null');
+    if (Array.isArray(value)) {
+      return new Set(
+        value.filter((v): v is ProjectStatus => PROJECT_STATUSES.includes(v as ProjectStatus)),
+      );
+    }
+  } catch {
+    // Valor estragado: volta ao padrão.
+  }
+  return new Set(DEFAULT_COLLAPSED);
+}
+
+/** Dias entre um instante e hoje (pela data local). */
+const daysSince = (instant: string, today: string) =>
+  Math.max(0, daysBetween(toLocalDate(new Date(instant)), today));
 
 /** Projetos pessoais, ligados aos repositórios públicos do GitHub. */
 export function ProjectsPage() {
@@ -33,8 +80,8 @@ export function ProjectsPage() {
   const toast = useToast();
   const navigate = useNavigate();
   const github = useGithubSync();
-  const [filter, setFilter] = useState<Filter>('all');
   const [name, setName] = useState('');
+  const [collapsed, setCollapsed] = useState(readCollapsed);
   const user = settings.githubUser;
   const staleDays = projectStaleDaysOf(settings);
 
@@ -48,16 +95,27 @@ export function ProjectsPage() {
     if (Date.now() - last > AUTO_SYNC_AFTER_MS) void sync(user);
   }, [ready, user, settings.githubSyncedAt, sync]);
 
-  const sorted = useMemo(() => sortProjects(projects), [projects]);
-  const counts = useMemo(() => {
-    const map = new Map<Filter, number>([['all', projects.length]]);
-    for (const p of projects) map.set(p.status, (map.get(p.status) ?? 0) + 1);
-    return map;
+  const groups = useMemo(() => {
+    const sorted = sortProjects(projects);
+    return PROJECT_STATUSES.map((status) => ({
+      status,
+      items: sorted.filter((p) => p.status === status),
+    })).filter((g) => g.items.length > 0);
   }, [projects]);
-  const visible = filter === 'all' ? sorted : sorted.filter((p) => p.status === filter);
-  const linked = projects.filter((p) => p.github);
+  const linked = useMemo(() => projects.filter((p) => p.github), [projects]);
   const calendar = useMemo(() => commitCalendar(linked, today), [linked, today]);
   const stale = projects.filter((p) => isProjectStale(p, today, staleDays));
+
+  const toggleGroup = (status: ProjectStatus, open: boolean) => {
+    setCollapsed((current) => {
+      if (open !== current.has(status)) return current;
+      const next = new Set(current);
+      if (open) next.delete(status);
+      else next.add(status);
+      localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
+      return next;
+    });
+  };
 
   const create = async (event: FormEvent) => {
     event.preventDefault();
@@ -93,9 +151,11 @@ export function ProjectsPage() {
 
         {github.newRepos.length > 0 && (
           <NewRepos
+            key={projects.length === 0 ? 'first' : 'later'}
             repos={github.newRepos}
             today={today}
             busy={github.state.busy}
+            startOpen={projects.length === 0}
             onAdd={async (repos) => {
               const created = await github.addRepos(repos);
               if (created.length > 0) {
@@ -106,7 +166,7 @@ export function ProjectsPage() {
                 );
               }
             }}
-            onIgnore={(repo) => void github.ignoreRepo(repo)}
+            onIgnore={(repos) => void github.ignoreRepos(repos)}
           />
         )}
 
@@ -119,24 +179,12 @@ export function ProjectsPage() {
           </p>
         )}
 
-        {linked.length > 0 && <CommitHeatmap calendar={calendar} today={today} />}
+        {projects.length > 0 && <SummaryTiles projects={projects} linked={linked} today={today} />}
 
         <div className="projects-toolbar">
-          <div className="segmented" role="group" aria-label="Filtrar por status">
-            {(['all', ...PROJECT_STATUSES] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                className="pill"
-                data-active={filter === value}
-                aria-pressed={filter === value}
-                onClick={() => setFilter(value)}
-              >
-                {value === 'all' ? 'Todos' : PROJECT_STATUS_LABELS[value]}
-                <span className="pill-count">{counts.get(value) ?? 0}</span>
-              </button>
-            ))}
-          </div>
+          <h2 className="projects-title">
+            Seus projetos <span className="muted">{projects.length}</span>
+          </h2>
           <form className="projects-new" onSubmit={(e) => void create(e)}>
             <label className="sr-only" htmlFor="project-new-name">
               Nome do novo projeto
@@ -162,25 +210,96 @@ export function ProjectsPage() {
               ? 'Clique em "Atualizar do GitHub" para trazer seus repositórios, ou crie um projeto acima.'
               : 'Informe seu usuário do GitHub acima para trazer seus repositórios públicos.'}
           </EmptyState>
-        ) : visible.length === 0 ? (
-          <p className="muted">Nenhum projeto com esse status.</p>
         ) : (
-          <ul className="project-grid">
-            {visible.map((project) => (
-              <ProjectCard
-                key={project.id}
-                project={project}
-                today={today}
-                stale={isProjectStale(project, today, staleDays)}
-              />
-            ))}
-          </ul>
+          groups.map(({ status, items }) => (
+            <details
+              key={status}
+              className="project-group"
+              open={!collapsed.has(status)}
+              onToggle={(e) => toggleGroup(status, e.currentTarget.open)}
+            >
+              <summary className="project-group-head">
+                <ChevronDown size={15} aria-hidden className="project-group-open" />
+                <ChevronRight size={15} aria-hidden className="project-group-closed" />
+                <h3>{GROUP_TITLES[status]}</h3>
+                <span className="pill-count">{items.length}</span>
+              </summary>
+              <ul className="project-grid">
+                {items.map((project) => (
+                  <ProjectCard
+                    key={project.id}
+                    project={project}
+                    today={today}
+                    stale={isProjectStale(project, today, staleDays)}
+                  />
+                ))}
+              </ul>
+            </details>
+          ))
+        )}
+
+        {linked.length > 0 && (
+          <CommitHeatmap calendar={calendar} today={today} title="Atividade no último ano" />
         )}
       </div>
     </>
   );
 }
 
+/** Os números do topo: o que está em andamento, o ritmo de commits e as linguagens. */
+function SummaryTiles({
+  projects,
+  linked,
+  today,
+}: {
+  projects: Project[];
+  linked: Project[];
+  today: string;
+}) {
+  const summary = useMemo(() => projectsSummary(projects, today), [projects, today]);
+  const languages = useMemo(() => languageShares(combinedLanguages(linked), 3), [linked]);
+  const last = summary.last;
+  return (
+    <section className="project-stats" aria-label="Resumo dos projetos">
+      <div className="project-stat">
+        <span className="project-stat-label">Em andamento</span>
+        <span className="project-stat-value">{summary.active}</span>
+        <span className="project-stat-sub">
+          de {summary.total} {summary.total === 1 ? 'projeto' : 'projetos'}
+        </span>
+      </div>
+      {linked.length > 0 && (
+        <div className="project-stat">
+          <span className="project-stat-label">Commits em 30 dias</span>
+          <span className="project-stat-value">{summary.commits30}</span>
+          <span className="project-stat-sub">
+            {summary.activeDays30 === 0
+              ? 'nenhum dia com commit'
+              : `em ${summary.activeDays30} ${summary.activeDays30 === 1 ? 'dia' : 'dias diferentes'}`}
+          </span>
+        </div>
+      )}
+      {last && (
+        <Link to={projectPath(last.project.id)} className="project-stat project-stat-link">
+          <span className="project-stat-label">Último commit</span>
+          <span className="project-stat-value">
+            {agoLabel(daysSince(last.date, today), toLocalDate(new Date(last.date)), today)}
+          </span>
+          <span className="project-stat-sub project-stat-clip">
+            <strong>{last.project.name}</strong>
+            {last.message && ` · ${last.message}`}
+          </span>
+        </Link>
+      )}
+      {languages.length > 0 && (
+        <div className="project-stat project-stat-wide">
+          <span className="project-stat-label">Linguagens no seu código</span>
+          <LanguageBar shares={languages} size="md" />
+        </div>
+      )}
+    </section>
+  );
+}
 function GithubBar({ github }: { github: ReturnType<typeof useGithubSync> }) {
   const { settings, store } = useData();
   const [editing, setEditing] = useState(false);
@@ -300,30 +419,77 @@ function NewRepos({
   repos,
   today,
   busy,
+  startOpen,
   onAdd,
   onIgnore,
 }: {
   repos: ApiRepo[];
   today: string;
   busy: boolean;
+  /** Na primeira vez (sem projetos) a lista já vem aberta. */
+  startOpen: boolean;
   onAdd: (repos: ApiRepo[]) => Promise<void>;
-  onIgnore: (repo: ApiRepo) => void;
+  onIgnore: (repos: ApiRepo[]) => void;
 }) {
+  const [open, setOpen] = useState(startOpen);
+  const count = repos.length === 1 ? '1 repositório' : `${repos.length} repositórios`;
+
+  if (!open) {
+    return (
+      <div className="new-repos-line" role="status">
+        <GitBranch size={14} aria-hidden />
+        <span>
+          {count} do GitHub {repos.length === 1 ? 'ainda não está' : 'ainda não estão'} no painel.
+        </span>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(true)}>
+          Ver e escolher
+        </button>
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm"
+          disabled={busy}
+          title="Não mostrar mais estes repositórios"
+          onClick={() => onIgnore(repos)}
+        >
+          <EyeOff size={13} aria-hidden />
+          Ignorar {repos.length === 1 ? '' : 'todos'}
+        </button>
+      </div>
+    );
+  }
+
   return (
     <section className="new-repos" aria-labelledby="new-repos-title">
       <div className="new-repos-head">
         <h2 id="new-repos-title">
           Novos no GitHub <span className="muted">{repos.length}</span>
         </h2>
-        <button
-          type="button"
-          className="btn btn-primary"
-          disabled={busy}
-          onClick={() => void onAdd(repos)}
-        >
-          <Plus size={14} aria-hidden />
-          {repos.length === 1 ? 'Adicionar' : `Adicionar todos (${repos.length})`}
-        </button>
+        <span className="new-repos-head-actions">
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={busy}
+            onClick={() => void onAdd(repos)}
+          >
+            <Plus size={14} aria-hidden />
+            {repos.length === 1 ? 'Adicionar' : `Adicionar todos (${repos.length})`}
+          </button>
+          {repos.length > 1 && (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={busy}
+              title="Não mostrar mais estes repositórios"
+              onClick={() => onIgnore(repos)}
+            >
+              <EyeOff size={14} aria-hidden />
+              Ignorar todos
+            </button>
+          )}
+          <button type="button" className="btn btn-ghost" onClick={() => setOpen(false)}>
+            Recolher
+          </button>
+        </span>
       </div>
       <ul className="new-repos-list">
         {repos.map((repo) => (
@@ -360,7 +526,7 @@ function NewRepos({
                 disabled={busy}
                 aria-label={`Ignorar ${repoName(repo.full_name)}`}
                 title="Não mostrar mais"
-                onClick={() => onIgnore(repo)}
+                onClick={() => onIgnore([repo])}
               >
                 <EyeOff size={13} aria-hidden />
                 Ignorar
@@ -384,6 +550,10 @@ function ProjectCard({
 }) {
   const idle = projectIdleDays(project, today);
   const github = project.github;
+  const languages = useMemo(() => languageShares(github?.languages, 3), [github?.languages]);
+  const weeks = useMemo(() => weeklyCommits([project], today), [project, today]);
+  const commits12 = weeks.reduce((sum, w) => sum + w.count, 0);
+  const lastCommit = github?.recentCommits?.[0];
   return (
     <li className="project-card" data-stale={stale || undefined}>
       <div className="project-card-head">
@@ -394,15 +564,68 @@ function ProjectCard({
           {PROJECT_STATUS_LABELS[project.status]}
         </span>
       </div>
-      {project.description && <p className="project-card-desc">{project.description}</p>}
+      {project.description ? (
+        <p className="project-card-desc">{project.description}</p>
+      ) : (
+        <p className="project-card-desc project-card-empty">Sem descrição.</p>
+      )}
+
+      {languages.length > 0 ? (
+        <LanguageBar shares={languages} />
+      ) : (
+        project.stack.length > 0 && (
+          <ul className="project-card-stack" aria-label="Tecnologias">
+            {project.stack.slice(0, 4).map((tech) => (
+              <li key={tech} className="chip">
+                {tech}
+              </li>
+            ))}
+            {project.stack.length > 4 && <li className="muted">+{project.stack.length - 4}</li>}
+          </ul>
+        )
+      )}
+
+      {github && (
+        <div className="project-card-activity">
+          <WeeklySparkline weeks={weeks} today={today} />
+          <span className="project-card-activity-text">
+            <strong>{commits12}</strong> {commits12 === 1 ? 'commit' : 'commits'}
+            <span className="muted"> em 12 semanas</span>
+          </span>
+        </div>
+      )}
+
+      {lastCommit && (
+        <p className="project-card-commit" title={lastCommit.message}>
+          <GitCommitHorizontal size={13} aria-hidden />
+          <span className="project-card-commit-msg">{lastCommit.message}</span>
+          <span className="muted">
+            {agoLabel(
+              daysSince(lastCommit.date, today),
+              toLocalDate(new Date(lastCommit.date)),
+              today,
+            )}
+          </span>
+        </p>
+      )}
+
       <div className="project-card-meta">
-        {github?.language && <span className="project-lang">{github.language}</span>}
         {github && github.stars > 0 && (
-          <span>
+          <span title="Estrelas">
             <Star size={12} aria-hidden /> {github.stars}
           </span>
         )}
-        {github && <GitBranch size={12} aria-label="Ligado ao GitHub" />}
+        {github && (github.forks ?? 0) > 0 && (
+          <span title="Forks">
+            <GitFork size={12} aria-hidden /> {github.forks}
+          </span>
+        )}
+        {github?.license && (
+          <span title="Licença">
+            <Scale size={12} aria-hidden /> {github.license}
+          </span>
+        )}
+        {!github && <span>Sem repositório</span>}
         <span className={stale ? 'project-idle project-idle-stale' : 'project-idle'}>
           {stale && <AlertTriangle size={12} aria-hidden />}
           {idleLabel(idle)}

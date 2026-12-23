@@ -1,5 +1,6 @@
 import { newApplication, type NewApplicationFields } from './applications';
 import { addDaysToLocalDate } from './dates';
+import { DETAILS_VERSION } from './github';
 import type { ApplicationStatus } from './enums';
 import { newTopic } from './learning';
 import { newTerm } from './terms';
@@ -914,6 +915,16 @@ export function buildDemoPlan(today: string, now: Date): DemoPlan {
         language: 'TypeScript',
         topics: ['nodejs', 'express', 'postgresql'],
         stars: 3,
+        forks: 1,
+        license: 'MIT',
+        languages: { TypeScript: 48_200, JavaScript: 3_100, PLpgSQL: 2_400, Dockerfile: 600 },
+        messages: [
+          'feat: paginação na listagem de tarefas',
+          'test: casos de erro do login',
+          'fix: token expirado devolvia 500',
+          'refactor: separa o repositório de tarefas',
+          'chore: atualiza dependências',
+        ],
         lastPush: -1,
         activeDays: 120,
         notes: 'Próximo passo: paginação na listagem e testes de integração.',
@@ -926,6 +937,12 @@ export function buildDemoPlan(today: string, now: Date): DemoPlan {
         language: 'Java',
         topics: ['java'],
         stars: 0,
+        languages: { Java: 12_800 },
+        messages: [
+          'feat: operação de potência',
+          'fix: divisão por zero',
+          'docs: como compilar e rodar',
+        ],
         lastPush: -15,
         activeDays: 45,
       }),
@@ -937,6 +954,9 @@ export function buildDemoPlan(today: string, now: Date): DemoPlan {
         language: 'HTML',
         topics: [],
         stars: 1,
+        license: 'MIT',
+        languages: { HTML: 9_400, CSS: 6_100, JavaScript: 1_900 },
+        messages: ['style: modo escuro', 'feat: seção de projetos'],
         lastPush: -60,
         activeDays: 30,
       }),
@@ -963,6 +983,11 @@ function demoRepoProject(
     language: string;
     topics: string[];
     stars: number;
+    forks?: number;
+    license?: string;
+    languages: Record<string, number>;
+    /** Mensagens dos últimos commits, do mais novo ao mais antigo. */
+    messages: string[];
     /** Dias em relação a hoje do último push. */
     lastPush: number;
     /** Por quantos dias antes do último push houve commits. */
@@ -979,6 +1004,18 @@ function demoRepoProject(
     if (count > 0 || i === 0) commitDays[addDaysToLocalDate(pushedDay, -i)] = Math.max(count, 1);
   }
   const fullName = `exemplo-painel/${fields.name}`;
+  // Um commit por dia com commit, do mais novo ao mais antigo; sha de mentira e fixo.
+  const recentCommits = Object.keys(commitDays)
+    .sort()
+    .reverse()
+    .slice(0, fields.messages.length)
+    .map((day, i) => ({
+      sha: ((fields.repoId * 2_654_435_761 + i * 2_246_822_519) >>> 0)
+        .toString(16)
+        .padStart(8, '0'),
+      message: fields.messages[i] ?? 'commit',
+      date: new Date(`${day}T${String(17 - i).padStart(2, '0')}:30:00`).toISOString(),
+    }));
   return {
     name: fields.name,
     status: fields.status,
@@ -994,6 +1031,11 @@ function demoRepoProject(
       language: fields.language,
       topics: fields.topics,
       stars: fields.stars,
+      forks: fields.forks ?? 0,
+      license: fields.license,
+      languages: fields.languages,
+      recentCommits,
+      detailsVersion: DETAILS_VERSION,
       fork: false,
       archived: false,
       pushedAt,

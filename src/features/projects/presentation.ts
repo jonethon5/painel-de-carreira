@@ -1,4 +1,5 @@
 import type { StatusKind } from '../../components/StatusIcon';
+import { formatShortDate } from '../../domain/dates';
 import type { ProjectStatus } from '../../domain/enums';
 
 export const projectsPath = '/projetos';
@@ -25,4 +26,12 @@ export function idleLabel(days: number): string {
   if (days === 0) return 'Mexido hoje';
   if (days === 1) return 'Mexido ontem';
   return `Parado há ${days} dias`;
+}
+
+/** "hoje", "ontem", "há 5 dias"; depois de 2 meses, a data. */
+export function agoLabel(days: number, date: string, today: string): string {
+  if (days <= 0) return 'hoje';
+  if (days === 1) return 'ontem';
+  if (days < 60) return `há ${days} dias`;
+  return `em ${formatShortDate(date, today)}`;
 }

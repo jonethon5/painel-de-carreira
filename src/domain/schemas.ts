@@ -348,6 +348,17 @@ export const githubUserSchema = z
 /** Até quantos caracteres do README ficam guardados. */
 export const MAX_README_CHARS = 100_000;
 
+/** Quantos commits recentes e quantas linguagens ficam guardados por repositório. */
+export const MAX_RECENT_COMMITS = 10;
+export const MAX_REPO_LANGUAGES = 12;
+
+/** Um commit recente: só a primeira linha da mensagem. */
+export const githubCommitSchema = z.object({
+  sha: z.string().regex(/^[0-9a-f]{7,40}$/i),
+  message: z.string().trim().min(1).max(200),
+  date: instantSchema,
+});
+
 /**
  * O que veio do GitHub para um projeto, guardado no aparelho para ler sem internet.
  * Só é atualizado pelo botão "Atualizar do GitHub" (ou ao abrir Projetos, se estiver velho).
@@ -373,6 +384,18 @@ export const githubSnapshotSchema = z.object({
   commitDays: z.record(localDateSchema, z.number().int().min(1).max(10_000)),
   /** O push que gerou o README e os commits guardados (para não buscar de novo à toa). */
   detailsFor: instantSchema.optional(),
+  /** Versão dos detalhes guardados: sobe quando o painel passa a guardar algo novo. */
+  detailsVersion: z.number().int().min(1).optional(),
+  forks: z.number().int().min(0).optional(),
+  /** Licença (ex.: "MIT"). */
+  license: optionalText(60),
+  /** Bytes de código por linguagem, como o GitHub conta. */
+  languages: z
+    .record(z.string().trim().min(1).max(60), z.number().int().min(0))
+    .refine((value) => Object.keys(value).length <= MAX_REPO_LANGUAGES, 'Linguagens demais')
+    .optional(),
+  /** Os commits mais recentes, do mais novo ao mais antigo. */
+  recentCommits: z.array(githubCommitSchema).max(MAX_RECENT_COMMITS).optional(),
   syncedAt: instantSchema,
 });
 

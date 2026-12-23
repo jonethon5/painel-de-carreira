@@ -2,13 +2,16 @@ import { useCallback, useState } from 'react';
 import { useData } from '../../app/contexts';
 import { toLocalDate } from '../../domain/dates';
 import {
+  DETAILS_VERSION,
   GithubError,
   cleanReadme,
   commitDaysFrom,
   createGithubClient,
   githubErrorMessage,
   needsDetails,
+  needsReadme,
   parseRepoRef,
+  recentCommitsFrom,
   repoKey,
   snapshotFromRepo,
   type ApiRepo,
@@ -32,22 +35,38 @@ export interface SyncState {
 // Repositórios novos da última busca: ficam guardados enquanto o app está aberto.
 let sessionNewRepos: { user: string; repos: ApiRepo[] } | undefined;
 
-/** README e commits do repositório. Se o limite acabar, devolve o que já tinha. */
+/**
+ * README, commits e linguagens do repositório. Se o limite acabar, devolve o que já tinha.
+ * `force` busca tudo mesmo sem push novo (pedido à mão).
+ */
 async function withDetails(
   client: GithubClient,
   github: GithubSnapshot,
   now: Date,
+  force = false,
 ): Promise<{ github: GithubSnapshot; limited: boolean }> {
-  if (!needsDetails(github)) return { github, limited: false };
+  if (!force && !needsDetails(github)) return { github, limited: false };
   try {
-    const readme = await client.readme(github.fullName);
-    const dates = await client.commitDates(github.fullName, now);
+    const readme =
+      force || needsReadme(github)
+        ? await client
+            .readme(github.fullName)
+            .then((text) => (text ? cleanReadme(text) || undefined : undefined))
+        : github.readme;
+    const commits = await client.commits(github.fullName, now);
+    const languages = await client.languages(github.fullName);
     return {
       github: {
         ...github,
-        readme: readme ? cleanReadme(readme) || undefined : undefined,
-        commitDays: commitDaysFrom(dates, toLocalDate(now)),
+        readme,
+        commitDays: commitDaysFrom(
+          commits.map((c) => c.date),
+          toLocalDate(now),
+        ),
+        recentCommits: recentCommitsFrom(commits),
+        languages,
         detailsFor: github.pushedAt,
+        detailsVersion: DETAILS_VERSION,
       },
       limited: false,
     };
@@ -60,7 +79,7 @@ async function withDetails(
 }
 
 const limitNotice = (count: number) =>
-  `O limite do GitHub (60 consultas por hora sem login) acabou: faltou o README e os commits de ${
+  `O limite do GitHub (60 consultas por hora sem login) acabou: faltou o README, os commits e as linguagens de ${
     count === 1 ? '1 projeto' : `${count} projetos`
   }. Clique em "Atualizar do GitHub" daqui a pouco para completar.`;
 
@@ -169,20 +188,22 @@ export function useGithubSync() {
     [client, keepNewRepos, newRepos, settings.githubUser, store],
   );
 
-  /** Não quero como projeto: some da lista de novos e não volta. */
-  const ignoreRepo = useCallback(
-    async (repo: ApiRepo) => {
+  /** Não quero como projeto: somem da lista de novos e não voltam. */
+  const ignoreRepos = useCallback(
+    async (repos: ApiRepo[]) => {
       const current = await store.settings.get();
       const ignored = new Set(current.githubIgnored ?? []);
-      ignored.add(repoKey(repo.full_name));
+      for (const repo of repos) ignored.add(repoKey(repo.full_name));
       await store.settings.update({ githubIgnored: [...ignored] });
+      const gone = new Set(repos.map((r) => r.id));
       keepNewRepos(
         settings.githubUser ?? '',
-        newRepos.filter((r) => r.id !== repo.id),
+        newRepos.filter((r) => !gone.has(r.id)),
       );
     },
     [keepNewRepos, newRepos, settings.githubUser, store],
   );
+  const ignoreRepo = useCallback((repo: ApiRepo) => ignoreRepos([repo]), [ignoreRepos]);
 
   /** Busca um projeto pelo link do repositório (serve para repositório de outra pessoa). */
   const syncProject = useCallback(
@@ -200,8 +221,8 @@ export function useGithubSync() {
       try {
         const repo = await github.getRepo(ref);
         const fresh = snapshotFromRepo(repo, now, project.github);
-        // Pedido à mão: busca README e commits mesmo sem push novo.
-        const result = await withDetails(github, { ...fresh, detailsFor: undefined }, now);
+        // Pedido à mão: busca README, commits e linguagens mesmo sem push novo.
+        const result = await withDetails(github, fresh, now, true);
         await store.projects.update(project.id, linkPatch(project, result.github));
         setState((s) => ({
           ...s,
@@ -217,7 +238,7 @@ export function useGithubSync() {
     [client, store],
   );
 
-  return { state, newRepos, sync, addRepos, ignoreRepo, syncProject };
+  return { state, newRepos, sync, addRepos, ignoreRepo, ignoreRepos, syncProject };
 }
 
 /** Dados do GitHub no projeto; descrição e links só preenchem o que estiver vazio. */

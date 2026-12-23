@@ -8955,12 +8955,6 @@ ol.track-grid {
   gap: 10px;
 }
 
-.segmented {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
 .pill-count {
   color: var(--text-3);
   font-size: 11.5px;
@@ -8985,7 +8979,7 @@ ol.track-grid {
 /* Cartões */
 .project-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: 12px;
   margin: 0;
   padding: 0;
@@ -9071,14 +9065,6 @@ ol.track-grid {
   gap: 4px;
 }
 
-.project-lang::before {
-  content: '';
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
 .project-idle {
   display: inline-flex;
   align-items: center;
@@ -9125,6 +9111,382 @@ ol.track-grid {
   font-size: 15px;
 }
 
+/* Novos no GitHub, recolhido numa linha */
+.new-repos-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 8px 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.new-repos-line > span {
+  flex: 1 1 auto;
+}
+
+.new-repos-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Resumo no topo */
+.project-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+.project-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+}
+
+.project-stat-link {
+  transition: border-color 0.15s ease;
+}
+
+.project-stat-link:hover {
+  border-color: var(--border-strong);
+}
+
+.project-stat-wide {
+  grid-column: span 2;
+  gap: 10px;
+}
+
+.project-stat-label {
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.project-stat-value {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+
+.project-stat-sub {
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+
+.project-stat-clip {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-stat-clip strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Lista agrupada por status */
+.projects-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.project-group {
+  display: flex;
+  flex-direction: column;
+}
+
+.project-group-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  padding: 4px 8px 4px 4px;
+  border-radius: var(--radius);
+  color: var(--text-2);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.project-group-head::-webkit-details-marker {
+  display: none;
+}
+
+.project-group-head:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.project-group-head:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.project-group-head h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.project-group:not([open]) .project-group-open,
+.project-group[open] .project-group-closed {
+  display: none;
+}
+
+.project-group .project-grid {
+  margin-top: 8px;
+}
+
+/* Conteúdo dos cartões */
+.project-card-empty {
+  color: var(--text-3);
+  font-style: italic;
+}
+
+.project-card-stack {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+.project-card-activity {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  font-size: 12px;
+}
+
+.project-card-activity-text {
+  white-space: nowrap;
+}
+
+.project-card-activity-text strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.project-card-commit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.project-card-commit svg {
+  flex-shrink: 0;
+  color: var(--text-3);
+}
+
+.project-card-commit-msg {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-card-commit .muted {
+  flex-shrink: 0;
+}
+
+.project-card-meta {
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.project-card-meta .project-idle {
+  margin-left: auto;
+}
+
+/* Commits por semana */
+.sparkline {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 26px;
+}
+
+.sparkline-bar {
+  width: 6px;
+  border-radius: 2px 2px 0 0;
+  background: var(--accent);
+}
+
+.sparkline-bar[data-empty] {
+  height: 2px;
+  border-radius: 1px;
+  background: var(--surface-3);
+}
+
+/* Barra de linguagens */
+.lang-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lang-bar-track {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 2px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+}
+
+.lang-bar-md .lang-bar-track {
+  height: 8px;
+  border-radius: 4px;
+}
+
+.lang-bar-segment {
+  min-width: 3px;
+}
+
+.lang-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.lang-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.lang-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.lang-share {
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Página do projeto: fatos e commits */
+.project-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 10px;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.project-facts > span:not(.chip) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.project-activity h2 {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+
+.project-activity-block + .project-activity-block {
+  margin-top: 16px;
+}
+
+.project-activity-block h3 {
+  margin: 0 0 8px;
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.commit-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.commit-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 7px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.commit-list li:first-child {
+  border-top: 0;
+}
+
+.commit-list-icon {
+  flex-shrink: 0;
+  color: var(--text-3);
+}
+
+.commit-list-msg {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.commit-list-date {
+  flex-shrink: 0;
+  color: var(--text-3);
+  font-size: 12px;
+}
+
+.commit-list-sha {
+  flex-shrink: 0;
+  color: var(--accent-text);
+  font-family: var(--mono);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.commit-list-sha:hover {
+  text-decoration: underline;
+}
+
 /* Ícone girando enquanto busca */
 .spin {
   animation: spin 0.9s linear infinite;
@@ -9145,6 +9507,10 @@ ol.track-grid {
 @media (max-width: 699px) {
   .projects-new {
     flex-basis: 100%;
+  }
+
+  .project-stat-wide {
+    grid-column: auto;
   }
 
   .new-repos-list li {

@@ -186,3 +186,125 @@ export function commitLevel(total: number): 0 | 1 | 2 | 3 | 4 {
   if (total <= 9) return 3;
   return 4;
 }
+
+// ---------- Resumo, linguagens e commits por semana ----------
+
+export interface WeekCommits {
+  /** Segunda-feira da semana. */
+  week: string;
+  count: number;
+}
+
+/** Commits por semana nas últimas `weeks` semanas (a atual por último). */
+export function weeklyCommits(
+  projects: readonly Project[],
+  today: string,
+  weeks = 12,
+): WeekCommits[] {
+  const current = weekStart(today);
+  const result: WeekCommits[] = [];
+  for (let w = weeks - 1; w >= 0; w--) {
+    result.push({ week: addDaysToLocalDate(current, -w * 7), count: 0 });
+  }
+  const first = result[0]?.week ?? current;
+  for (const project of projects) {
+    for (const [date, count] of Object.entries(project.github?.commitDays ?? {})) {
+      if (date < first || date > today) continue;
+      const index = Math.floor(daysBetween(first, date) / 7);
+      const slot = result[index];
+      if (slot) slot.count += count;
+    }
+  }
+  return result;
+}
+
+export interface LanguageShare {
+  name: string;
+  /** De 0 a 1. */
+  share: number;
+}
+
+/**
+ * Parte de cada linguagem no código, da maior para a menor. Depois das `max` primeiras,
+ * o resto vira "Outras".
+ */
+export function languageShares(
+  languages: Readonly<Record<string, number>> | undefined,
+  max = 4,
+): LanguageShare[] {
+  const entries = Object.entries(languages ?? {}).filter(([, bytes]) => bytes > 0);
+  const total = entries.reduce((sum, [, bytes]) => sum + bytes, 0);
+  if (total === 0) return [];
+  entries.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const shares = entries.slice(0, max).map(([name, bytes]) => ({ name, share: bytes / total }));
+  const rest = entries.slice(max).reduce((sum, [, bytes]) => sum + bytes, 0);
+  if (rest > 0) shares.push({ name: 'Outras', share: rest / total });
+  return shares;
+}
+
+/** Soma as linguagens de vários projetos (em bytes). */
+export function combinedLanguages(projects: readonly Project[]): Record<string, number> {
+  const total: Record<string, number> = {};
+  for (const project of projects) {
+    for (const [name, bytes] of Object.entries(project.github?.languages ?? {})) {
+      total[name] = (total[name] ?? 0) + bytes;
+    }
+  }
+  return total;
+}
+
+/** "72%"; abaixo de 1%, "<1%". */
+export function formatShare(share: number): string {
+  const percent = Math.round(share * 100);
+  return percent < 1 ? '<1%' : `${percent}%`;
+}
+
+export interface LastCommit {
+  project: Project;
+  date: string;
+  message?: string;
+}
+
+/** O commit (ou push) mais recente entre os projetos ligados. */
+export function lastCommitOf(projects: readonly Project[]): LastCommit | undefined {
+  let best: LastCommit | undefined;
+  for (const project of projects) {
+    const commit = project.github?.recentCommits?.[0];
+    const candidate: LastCommit | undefined = commit
+      ? { project, date: commit.date, message: commit.message }
+      : project.github?.pushedAt
+        ? { project, date: project.github.pushedAt }
+        : undefined;
+    if (candidate && (!best || candidate.date > best.date)) best = candidate;
+  }
+  return best;
+}
+
+export interface ProjectsSummary {
+  total: number;
+  active: number;
+  /** Commits nos últimos 30 dias (contando hoje) e em quantos dias diferentes. */
+  commits30: number;
+  activeDays30: number;
+  last?: LastCommit;
+}
+
+export function projectsSummary(projects: readonly Project[], today: string): ProjectsSummary {
+  const since = addDaysToLocalDate(today, -29);
+  const days = new Set<string>();
+  let commits30 = 0;
+  for (const project of projects) {
+    for (const [date, count] of Object.entries(project.github?.commitDays ?? {})) {
+      if (date < since || date > today) continue;
+      commits30 += count;
+      days.add(date);
+    }
+  }
+  return {
+    total: projects.length,
+    active: projects.filter((p) => p.status === 'active').length,
+    commits30,
+    activeDays30: days.size,
+    last: lastCommitOf(projects),
+  };
+}

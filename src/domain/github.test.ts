@@ -1,13 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  DETAILS_VERSION,
   GithubError,
   cleanReadme,
   commitDaysFrom,
   createGithubClient,
   githubErrorMessage,
+  languagesFrom,
   needsDetails,
+  needsReadme,
   parseGithubUser,
   parseRepoRef,
+  recentCommitsFrom,
   snapshotFromRepo,
 } from './github';
 import { makeApiRepo as apiRepo } from '../test/factories';
@@ -69,14 +73,78 @@ describe('dados do repositório', () => {
       ...first,
       readme: 'Oi',
       commitDays: { '2026-12-20': 3 },
+      languages: { TypeScript: 900 },
+      recentCommits: [
+        { sha: 'abc1234', message: 'feat: estoque', date: '2026-12-20T10:00:00.000Z' },
+      ],
       detailsFor: first.pushedAt,
+      detailsVersion: DETAILS_VERSION,
     };
     const again = snapshotFromRepo(apiRepo({ stargazers_count: 5 }), now, detailed);
-    expect(again).toMatchObject({ stars: 5, readme: 'Oi', commitDays: { '2026-12-20': 3 } });
+    expect(again).toMatchObject({
+      stars: 5,
+      readme: 'Oi',
+      commitDays: { '2026-12-20': 3 },
+      languages: { TypeScript: 900 },
+      recentCommits: [{ sha: 'abc1234' }],
+    });
     expect(needsDetails(again)).toBe(false);
+
+    // Guardado por uma versão antiga do painel: busca o que falta, mas não o README.
+    const old = { ...again, detailsVersion: undefined, languages: undefined };
+    expect(needsDetails(old)).toBe(true);
+    expect(needsReadme(old)).toBe(false);
 
     const pushed = snapshotFromRepo(apiRepo({ pushed_at: '2026-12-22T09:00:00Z' }), now, detailed);
     expect(needsDetails(pushed)).toBe(true);
+  });
+
+  it('forks e licença; licença não reconhecida fica de fora', () => {
+    expect(
+      snapshotFromRepo(
+        apiRepo({ forks_count: 4, license: { spdx_id: 'MIT', name: 'MIT License' } }),
+        now,
+      ),
+    ).toMatchObject({ forks: 4, license: 'MIT' });
+    expect(
+      snapshotFromRepo(apiRepo({ license: { spdx_id: 'NOASSERTION', name: 'Other' } }), now)
+        .license,
+    ).toBe('Other');
+    expect(snapshotFromRepo(apiRepo({ license: null }), now)).toMatchObject({
+      forks: 0,
+      license: undefined,
+    });
+  });
+
+  it('últimos commits: do mais novo ao mais antigo, só os válidos, até 10', () => {
+    const commits = Array.from({ length: 14 }, (_, i) => ({
+      sha: `a${String(i).padStart(7, '0')}`,
+      message: `commit ${i}`,
+      date: `2026-12-${String(i + 1).padStart(2, '0')}T12:00:00Z`,
+    }));
+    commits.push({ sha: 'não-é-sha', message: 'x', date: '2026-12-21T12:00:00Z' });
+    commits.push({ sha: 'b0000000', message: '', date: '2026-12-21T12:00:00Z' });
+    const recent = recentCommitsFrom(commits);
+    expect(recent).toHaveLength(10);
+    expect(recent[0]).toEqual({
+      sha: 'a0000013',
+      message: 'commit 13',
+      date: '2026-12-14T12:00:00.000Z',
+    });
+  });
+
+  it('linguagens: só números válidos, da maior para a menor', () => {
+    expect(languagesFrom({ CSS: 10, TypeScript: 500, Vazio: 0, Estranho: 'x' })).toEqual({
+      TypeScript: 500,
+      CSS: 10,
+    });
+    expect(Object.keys(languagesFrom({ TypeScript: 1, CSS: 3, HTML: 2 }))).toEqual([
+      'CSS',
+      'HTML',
+      'TypeScript',
+    ]);
+    expect(languagesFrom(['x'])).toEqual({});
+    expect(languagesFrom(null)).toEqual({});
   });
 
   it('conta commits por dia local, só no último ano', () => {
@@ -175,7 +243,10 @@ describe('cliente da API', () => {
   });
 
   it('commits: segue as páginas até a última e aceita repositório vazio', async () => {
-    const commit = (date: string) => ({ commit: { author: { date } } });
+    const commit = (date: string) => ({
+      sha: 'abc1234def',
+      commit: { message: 'feat: título\n\ncorpo da mensagem', author: { date } },
+    });
     const pages = [
       Array.from({ length: 100 }, () => commit('2026-12-20T12:00:00Z')),
       Array.from({ length: 20 }, () => commit('2026-12-19T12:00:00Z')),
@@ -185,10 +256,31 @@ describe('cliente da API', () => {
       return reply(pages[page - 1] ?? []);
     });
     const client = createGithubClient({ fetch });
-    expect(await client.commitDates('fulano/api', now)).toHaveLength(120);
+    const commits = await client.commits('fulano/api', now);
+    expect(commits).toHaveLength(120);
+    // Só a primeira linha da mensagem.
+    expect(commits[0]).toEqual({
+      sha: 'abc1234def',
+      message: 'feat: título',
+      date: '2026-12-20T12:00:00Z',
+    });
     expect(fetch).toHaveBeenCalledTimes(2);
 
     const empty = createGithubClient({ fetch: async () => reply({}, { status: 409 }) });
-    expect(await empty.commitDates('fulano/novo', now)).toEqual([]);
+    expect(await empty.commits('fulano/novo', now)).toEqual([]);
+  });
+
+  it('linguagens do repositório; vazio ou sumido, nada', async () => {
+    const fetch = vi.fn(async (url: string) =>
+      url.includes('sumiu')
+        ? reply({}, { status: 404 })
+        : reply({ TypeScript: 1200, Dockerfile: 30 }),
+    );
+    const client = createGithubClient({ fetch });
+    expect(await client.languages('fulano/api')).toEqual({ TypeScript: 1200, Dockerfile: 30 });
+    expect(await client.languages('fulano/sumiu')).toEqual({});
+    expect(String(fetch.mock.calls[0]?.[0])).toBe(
+      'https://api.github.com/repos/fulano/api/languages',
+    );
   });
 });

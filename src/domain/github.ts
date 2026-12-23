@@ -1,7 +1,12 @@
 import { z } from 'zod';
 import { addDaysToLocalDate, toLocalDate } from './dates';
-import { MAX_README_CHARS, githubUserSchema } from './schemas';
-import type { GithubSnapshot } from './types';
+import {
+  MAX_README_CHARS,
+  MAX_RECENT_COMMITS,
+  MAX_REPO_LANGUAGES,
+  githubUserSchema,
+} from './schemas';
+import type { GithubCommit, GithubSnapshot } from './types';
 
 /**
  * Leitura da API pública do GitHub (sem chave, só repositórios públicos).
@@ -50,6 +55,8 @@ const apiRepoSchema = z.object({
   language: z.string().nullish(),
   topics: z.array(z.string()).optional(),
   stargazers_count: z.number().int().min(0).optional(),
+  forks_count: z.number().int().min(0).optional(),
+  license: z.object({ spdx_id: z.string().nullish(), name: z.string().nullish() }).nullish(),
   homepage: z.string().nullish(),
   fork: z.boolean().optional(),
   archived: z.boolean().optional(),
@@ -61,7 +68,9 @@ const apiRepoSchema = z.object({
 export type ApiRepo = z.infer<typeof apiRepoSchema>;
 
 const apiCommitSchema = z.object({
+  sha: z.string(),
   commit: z.object({
+    message: z.string().optional(),
     author: z.object({ date: z.string() }).nullish(),
     committer: z.object({ date: z.string() }).nullish(),
   }),
@@ -93,6 +102,8 @@ export function snapshotFromRepo(
     topics: (repo.topics ?? []).map((t) => t.slice(0, 60)).slice(0, 30),
     stars: repo.stargazers_count ?? 0,
     homepage: homepage && /^https?:\/\//i.test(homepage) ? homepage : undefined,
+    forks: repo.forks_count ?? 0,
+    license: licenseOf(repo),
     fork: repo.fork ?? false,
     archived: repo.archived ?? false,
     pushedAt: isInstant(repo.pushed_at) ? new Date(repo.pushed_at).toISOString() : undefined,
@@ -100,13 +111,67 @@ export function snapshotFromRepo(
     readme: previous?.readme,
     commitDays: previous?.commitDays ?? {},
     detailsFor: previous?.detailsFor,
+    detailsVersion: previous?.detailsVersion,
+    languages: previous?.languages,
+    recentCommits: previous?.recentCommits,
     syncedAt: now.toISOString(),
   };
 }
 
-/** README e commits só são buscados de novo quando o repositório recebeu push. */
+/** "MIT", "Apache-2.0"... Sem licença reconhecida, nada. */
+function licenseOf(repo: ApiRepo): string | undefined {
+  const id = repo.license?.spdx_id?.trim();
+  if (id && id !== 'NOASSERTION') return id.slice(0, 60);
+  return clip(repo.license?.name, 60);
+}
+
+/**
+ * Versão do que é guardado de cada repositório além da lista: 1 = README e commits por dia;
+ * 2 = também linguagens e mensagens dos últimos commits.
+ */
+export const DETAILS_VERSION = 2;
+
+/**
+ * README, commits e linguagens só são buscados de novo quando o repositório recebeu push
+ * (ou quando o painel passou a guardar algo que ainda falta).
+ */
 export function needsDetails(snapshot: GithubSnapshot): boolean {
-  return snapshot.pushedAt !== undefined && snapshot.detailsFor !== snapshot.pushedAt;
+  return (
+    snapshot.pushedAt !== undefined &&
+    (snapshot.detailsFor !== snapshot.pushedAt || (snapshot.detailsVersion ?? 1) < DETAILS_VERSION)
+  );
+}
+
+/** O README só muda com push; quando só falta o que é novo no painel, não precisa buscar. */
+export const needsReadme = (snapshot: GithubSnapshot) =>
+  snapshot.detailsFor === undefined || snapshot.detailsFor !== snapshot.pushedAt;
+
+export interface ApiCommit {
+  sha: string;
+  /** Primeira linha da mensagem. */
+  message: string;
+  date: string;
+}
+
+/** Os commits mais recentes que valem guardar (mensagem e data válidas). */
+export function recentCommitsFrom(commits: readonly ApiCommit[]): GithubCommit[] {
+  return [...commits]
+    .filter((c) => /^[0-9a-f]{7,40}$/i.test(c.sha) && c.message && isInstant(c.date))
+    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
+    .slice(0, MAX_RECENT_COMMITS)
+    .map((c) => ({ sha: c.sha, message: c.message, date: new Date(c.date).toISOString() }));
+}
+
+/** As linguagens com mais código (o GitHub manda em bytes). */
+export function languagesFrom(body: unknown): Record<string, number> {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return {};
+  const entries = Object.entries(body as Record<string, unknown>).flatMap(([name, bytes]) =>
+    typeof bytes === 'number' && Number.isInteger(bytes) && bytes > 0 && name.trim()
+      ? [[name.trim().slice(0, 60), bytes] as const]
+      : [],
+  );
+  entries.sort((a, b) => b[1] - a[1]);
+  return Object.fromEntries(entries.slice(0, MAX_REPO_LANGUAGES));
 }
 
 /** Commits por dia (data local), só os do último ano. */
@@ -275,11 +340,23 @@ export function createGithubClient(options: GithubClientOptions = {}) {
       return (await response.text()).slice(0, MAX_README_CHARS * 2);
     },
 
-    /** Datas dos commits do último ano (até 300, os mais recentes). */
-    async commitDates(fullName: string, now: Date): Promise<string[]> {
+    /** Bytes de código por linguagem; repositório vazio ou sumido, nada. */
+    async languages(fullName: string): Promise<Record<string, number>> {
+      const response = await request(
+        `/repos/${fullName.split('/').map(encodeURIComponent).join('/')}/languages`,
+      );
+      if (response.status === 404 || response.status === 409) return {};
+      if (!response.ok) {
+        throw new GithubError('invalid', `O GitHub respondeu com erro (${response.status}).`);
+      }
+      return languagesFrom(await response.json());
+    },
+
+    /** Commits do último ano (até 300, os mais recentes), com data e primeira linha. */
+    async commits(fullName: string, now: Date): Promise<ApiCommit[]> {
       const since = new Date(now.getTime() - 366 * 86_400_000).toISOString();
       const path = `/repos/${fullName.split('/').map(encodeURIComponent).join('/')}/commits`;
-      const dates: string[] = [];
+      const commits: ApiCommit[] = [];
       for (let page = 1; page <= 3; page++) {
         const response = await request(
           `${path}?since=${encodeURIComponent(since)}&per_page=100&page=${page}`,
@@ -292,15 +369,17 @@ export function createGithubClient(options: GithubClientOptions = {}) {
         const body: unknown = await response.json();
         if (!Array.isArray(body)) break;
         for (const item of body) {
-          const commit = apiCommitSchema.safeParse(item);
-          const date = commit.success
-            ? (commit.data.commit.author?.date ?? commit.data.commit.committer?.date)
-            : undefined;
-          if (date) dates.push(date);
+          const parsed = apiCommitSchema.safeParse(item);
+          if (!parsed.success) continue;
+          const { sha, commit } = parsed.data;
+          const date = commit.author?.date ?? commit.committer?.date;
+          if (!date) continue;
+          const message = (commit.message ?? '').split('\n')[0]?.trim().slice(0, 200) ?? '';
+          commits.push({ sha, message, date });
         }
         if (body.length < 100) break;
       }
-      return dates;
+      return commits;
     },
   };
 }

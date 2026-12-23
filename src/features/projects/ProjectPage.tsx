@@ -1,27 +1,48 @@
 import { formatDistanceToNow } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
-import { Check, ExternalLink, FolderGit2, GitBranch, Globe, RefreshCw, Trash2 } from 'lucide-react';
+import {
+  Calendar,
+  Check,
+  ExternalLink,
+  FolderGit2,
+  GitBranch,
+  GitCommitHorizontal,
+  GitFork,
+  Globe,
+  RefreshCw,
+  Scale,
+  Star,
+  Trash2,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { useConfirm, useData, useToast } from '../../app/contexts';
 import { useToday } from '../../app/useNow';
 import { StatusIcon } from '../../components/StatusIcon';
 import { Topbar } from '../../components/Topbar';
-import { formatShortDate, toLocalDate } from '../../domain/dates';
+import { daysBetween, formatShortDate, toLocalDate } from '../../domain/dates';
 import { PROJECT_STATUS_LABELS, PROJECT_STATUSES } from '../../domain/enums';
 import { parseRepoRef, repoKey } from '../../domain/github';
 import {
   commitCalendar,
   isProjectStale,
+  languageShares,
   projectIdleDays,
   projectStaleDaysOf,
 } from '../../domain/projects';
 import { projectFieldsSchema } from '../../domain/schemas';
-import type { EntityPatch, Project } from '../../domain/types';
+import type { EntityPatch, GithubSnapshot, Project } from '../../domain/types';
 import { AutoField } from '../learning/AutoField';
 import { MarkdownView } from '../learning/MarkdownView';
 import { CommitHeatmap } from './CommitHeatmap';
-import { PROJECT_STATUS_ICON, idleLabel, projectsPath } from './presentation';
+import { LanguageBar } from './LanguageBar';
+import {
+  PROJECT_STATUS_CHIP,
+  PROJECT_STATUS_ICON,
+  agoLabel,
+  idleLabel,
+  projectsPath,
+} from './presentation';
 import { useGithubSync } from './useGithubSync';
 
 export function ProjectPage() {
@@ -98,6 +119,12 @@ function ProjectSheet({ project }: { project: Project }) {
                 </a>
               )}
             </div>
+            <div className="project-facts">
+              <span className={PROJECT_STATUS_CHIP[project.status]}>
+                {PROJECT_STATUS_LABELS[project.status]}
+              </span>
+              {snapshot && <RepoFacts snapshot={snapshot} today={today} />}
+            </div>
           </header>
 
           <section className="lesson-section">
@@ -119,6 +146,8 @@ function ProjectSheet({ project }: { project: Project }) {
               placeholder="O que falta, ideias, o que aprendeu. Bom para falar do projeto na entrevista."
             />
           </section>
+
+          {snapshot && <RepoActivity snapshot={snapshot} today={today} />}
 
           {snapshot && (
             <CommitHeatmap
@@ -249,6 +278,96 @@ function ProjectSheet({ project }: { project: Project }) {
         </aside>
       </div>
     </>
+  );
+}
+
+/** Estrelas, forks, licença e quando o repositório foi criado. */
+function RepoFacts({ snapshot, today }: { snapshot: GithubSnapshot; today: string }) {
+  return (
+    <>
+      {snapshot.stars > 0 && (
+        <span title="Estrelas">
+          <Star size={13} aria-hidden /> {snapshot.stars}{' '}
+          {snapshot.stars === 1 ? 'estrela' : 'estrelas'}
+        </span>
+      )}
+      {(snapshot.forks ?? 0) > 0 && (
+        <span title="Forks">
+          <GitFork size={13} aria-hidden /> {snapshot.forks}{' '}
+          {snapshot.forks === 1 ? 'fork' : 'forks'}
+        </span>
+      )}
+      {snapshot.license && (
+        <span title="Licença">
+          <Scale size={13} aria-hidden /> {snapshot.license}
+        </span>
+      )}
+      {snapshot.repoCreatedAt && (
+        <span>
+          <Calendar size={13} aria-hidden /> Criado em{' '}
+          {formatShortDate(toLocalDate(new Date(snapshot.repoCreatedAt)), today)}
+        </span>
+      )}
+      {snapshot.fork && <span className="chip">fork</span>}
+      {snapshot.archived && <span className="chip">arquivado</span>}
+    </>
+  );
+}
+
+/** Linguagens do código e os últimos commits, com a mensagem. */
+function RepoActivity({ snapshot, today }: { snapshot: GithubSnapshot; today: string }) {
+  const languages = languageShares(snapshot.languages, 6);
+  const commits = snapshot.recentCommits ?? [];
+  const missing = snapshot.languages === undefined && snapshot.recentCommits === undefined;
+  return (
+    <section className="lesson-section project-activity" aria-labelledby="project-activity">
+      <h2 id="project-activity">Código e commits</h2>
+      {missing ? (
+        <p className="muted">
+          Linguagens e últimos commits ainda não foram buscados. Clique em "Atualizar do GitHub" ao
+          lado.
+        </p>
+      ) : (
+        <>
+          {languages.length > 0 && (
+            <div className="project-activity-block">
+              <h3>Linguagens</h3>
+              <LanguageBar shares={languages} size="md" />
+            </div>
+          )}
+          <div className="project-activity-block">
+            <h3>Últimos commits</h3>
+            {commits.length === 0 ? (
+              <p className="muted">Nenhum commit no último ano.</p>
+            ) : (
+              <ol className="commit-list">
+                {commits.map((commit) => {
+                  const day = toLocalDate(new Date(commit.date));
+                  return (
+                    <li key={commit.sha}>
+                      <GitCommitHorizontal size={14} aria-hidden className="commit-list-icon" />
+                      <span className="commit-list-msg">{commit.message}</span>
+                      <span className="commit-list-date" title={formatShortDate(day, today)}>
+                        {agoLabel(Math.max(0, daysBetween(day, today)), day, today)}
+                      </span>
+                      <a
+                        className="commit-list-sha"
+                        href={`${snapshot.url}/commit/${commit.sha}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Abrir o commit ${commit.sha.slice(0, 7)} no GitHub`}
+                      >
+                        {commit.sha.slice(0, 7)}
+                      </a>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 
