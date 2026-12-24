@@ -19,7 +19,7 @@ export interface TechDemand {
   partial: number;
   /** Vagas em que o currículo já cobre (nota 1). */
   covered: number;
-  /** Peso para ordenar: exigido vale 1, desejável 0,5; quanto menos coberto, mais pesa. */
+  /** Desempate: exigido vale 1, desejável 0,5; quanto menos coberto, mais pesa. */
   weight: number;
 }
 
@@ -28,9 +28,11 @@ export interface TechDemandReport {
   jobs: number;
   /** Candidaturas do escopo sem descrição da vaga. */
   withoutDescription: number;
+  /** Com descrição, mas sem nenhuma tecnologia que o painel conheça. */
+  withoutTech: number;
   /** Há currículo com texto para comparar. */
   hasResume: boolean;
-  /** O que falta ou está parcial, do que mais pesa ao que menos pesa. */
+  /** O que falta ou está parcial, do que aparece em mais vagas ao que aparece em menos. */
   gaps: TechDemand[];
   /** O que mais aparece e o currículo já cobre na maioria das vagas. */
   strengths: TechDemand[];
@@ -67,6 +69,7 @@ export function techDemand(
   const byName = new Map<string, TechDemand>();
   let jobs = 0;
   let withoutDescription = 0;
+  let withoutTech = 0;
 
   for (const app of applications) {
     if (!inScope(app, scope)) continue;
@@ -77,7 +80,10 @@ export function techDemand(
     const report = reportFor(app, withText);
     if (!report) continue;
     const items: MatchItem[] = [...report.exigidos, ...report.desejaveis];
-    if (items.length === 0) continue;
+    if (items.length === 0) {
+      withoutTech++;
+      continue;
+    }
     jobs++;
     for (const item of items) {
       const entry = byName.get(item.item) ?? {
@@ -100,22 +106,27 @@ export function techDemand(
   }
 
   const all = [...byName.values()];
-  const byWeight = (a: TechDemand, b: TechDemand) =>
-    b.weight - a.weight ||
+  // A ordem segue o número que aparece na tela (em quantas vagas); no empate, o que é mais
+  // exigido e o que mais falta.
+  const byJobs = (a: TechDemand, b: TechDemand) =>
     b.jobs - a.jobs ||
     b.required - a.required ||
+    b.weight - a.weight ||
     a.name.localeCompare(b.name, 'pt-BR');
   // Coberto na maioria das vagas (ex.: só faltou no currículo escolhido para uma) é ponto forte.
   const gaps = all
     .filter((t) => t.missing + t.partial > 0 && t.missing + t.partial >= t.covered)
-    .sort(byWeight);
-  const strengths = all
-    .filter((t) => t.covered > t.missing + t.partial)
-    .sort(
-      (a, b) => b.jobs - a.jobs || b.required - a.required || a.name.localeCompare(b.name, 'pt-BR'),
-    );
+    .sort(byJobs);
+  const strengths = all.filter((t) => t.covered > t.missing + t.partial).sort(byJobs);
 
-  return { jobs, withoutDescription, hasResume: withText.length > 0, gaps, strengths };
+  return {
+    jobs,
+    withoutDescription,
+    withoutTech,
+    hasResume: withText.length > 0,
+    gaps,
+    strengths,
+  };
 }
 
 /** "Falta" quando na maioria das vagas não aparece; senão "Parcial". */

@@ -58,6 +58,24 @@ describe('o que as vagas pedem e o currículo não mostra', () => {
     expect(report.strengths[0]).toMatchObject({ name: 'Node.js', jobs: 2, covered: 2 });
   });
 
+  it('ordena por em quantas vagas aparece, como mostra a tela', () => {
+    // AWS só desejável, mas em 3 vagas; Java exigido em 2: AWS vem antes.
+    const report = techDemand(
+      [
+        makeApplication({ jobDescription: job(['Java'], ['AWS']) }),
+        makeApplication({ jobDescription: job(['Java'], ['AWS']) }),
+        makeApplication({ jobDescription: job(['Node.js'], ['AWS']) }),
+        makeApplication({ jobDescription: 'Vaga legal, time bacana, venha com a gente.' }),
+      ],
+      [backend],
+    );
+    expect(report.gaps.map((t) => [t.name, t.jobs])).toEqual([
+      ['AWS', 3],
+      ['Java', 2],
+    ]);
+    expect(report).toMatchObject({ jobs: 3, withoutDescription: 0, withoutTech: 1 });
+  });
+
   it('"Só abertas" deixa de fora as encerradas', () => {
     const report = techDemand(apps, [backend], 'open');
     expect(report.jobs).toBe(2);
@@ -91,6 +109,7 @@ describe('o que as vagas pedem e o currículo não mostra', () => {
     expect(techDemand([makeApplication({ jobDescription: '' })], [backend])).toMatchObject({
       jobs: 0,
       withoutDescription: 1,
+      withoutTech: 0,
       gaps: [],
       strengths: [],
     });

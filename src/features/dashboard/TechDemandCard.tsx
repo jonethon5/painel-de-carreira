@@ -24,6 +24,27 @@ const key = (name: string) =>
 
 const vagas = (n: number) => `${n} ${n === 1 ? 'vaga' : 'vagas'}`;
 
+/** As candidaturas que não entraram na conta, e por quê. */
+function leftOut(withoutDescription: number, withoutTech: number): string {
+  const parts: string[] = [];
+  if (withoutDescription > 0) {
+    parts.push(
+      withoutDescription === 1
+        ? '1 candidatura sem descrição da vaga'
+        : `${withoutDescription} candidaturas sem descrição da vaga`,
+    );
+  }
+  if (withoutTech > 0) {
+    parts.push(
+      withoutTech === 1
+        ? '1 com descrição, mas sem nenhuma tecnologia reconhecida'
+        : `${withoutTech} com descrição, mas sem nenhuma tecnologia reconhecida`,
+    );
+  }
+  const total = withoutDescription + withoutTech;
+  return `Ficaram de fora: ${parts.join(' e ')} (${total} no total).`;
+}
+
 /**
  * Ranking do que as vagas cadastradas pedem e o currículo ainda não mostra: para decidir o
  * que estudar (ou o que colocar no currículo).
@@ -51,7 +72,7 @@ export function TechDemandCard() {
         {report.hasResume
           ? 'O que as vagas pedem e falta no currículo'
           : 'O que as vagas mais pedem'}
-        {report.jobs > 0 && <span className="muted">em {vagas(report.jobs)} com descrição</span>}
+        {report.jobs > 0 && <span className="muted">em {vagas(report.jobs)} analisadas</span>}
       </h2>
 
       <div className="tech-demand-scope" role="group" aria-label="Quais vagas contar">
@@ -136,12 +157,8 @@ export function TechDemandCard() {
               .
             </p>
           )}
-          {report.withoutDescription > 0 && (
-            <p className="muted">
-              {report.withoutDescription === 1
-                ? '1 candidatura sem descrição da vaga ficou de fora.'
-                : `${report.withoutDescription} candidaturas sem descrição da vaga ficaram de fora.`}
-            </p>
+          {(report.withoutDescription > 0 || report.withoutTech > 0) && (
+            <p className="muted">{leftOut(report.withoutDescription, report.withoutTech)}</p>
           )}
         </div>
       )}

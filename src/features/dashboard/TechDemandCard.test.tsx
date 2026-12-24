@@ -94,7 +94,7 @@ describe('ranking do que as vagas pedem', () => {
       'Node.js (1 vaga)',
     );
     expect(
-      within(card).getByText('1 candidatura sem descrição da vaga ficou de fora.'),
+      within(card).getByText('Ficaram de fora: 1 candidatura sem descrição da vaga (1 no total).'),
     ).toBeInTheDocument();
 
     // Java já tem trilha: vira link.
