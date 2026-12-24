@@ -9518,3 +9518,113 @@ ol.track-grid {
     align-items: flex-start;
   }
 }
+
+/* ------------------------------------------------------------------
+   Início: o que as vagas pedem e falta no currículo
+   ------------------------------------------------------------------ */
+.tech-demand-scope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: -4px 0 12px;
+}
+
+.tech-demand-empty {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.demand-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.demand-list li {
+  display: grid;
+  grid-template-columns: 18px minmax(120px, 190px) minmax(60px, 1fr) 150px 104px;
+  align-items: center;
+  gap: 12px;
+  min-height: 36px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.demand-list li:first-child {
+  border-top: 0;
+}
+
+.demand-rank {
+  color: var(--text-3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.demand-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.demand-name strong {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.demand-value {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.demand-value .muted {
+  font-weight: 400;
+}
+
+.demand-action {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.tech-demand-more {
+  margin-top: 6px;
+}
+
+.tech-demand-notes p {
+  margin: 0 0 4px;
+}
+
+.tech-demand-notes p:last-child {
+  margin-bottom: 0;
+}
+
+@media (max-width: 699px) {
+  .demand-list li {
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    row-gap: 4px;
+    padding: 6px 0;
+  }
+
+  .demand-list .funnel-track {
+    display: none;
+  }
+
+  .demand-value {
+    grid-column: 2;
+    font-size: 12px;
+  }
+
+  .demand-action {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+}

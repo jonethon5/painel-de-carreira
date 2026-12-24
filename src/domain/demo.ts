@@ -119,6 +119,7 @@ export function buildDemoPlan(today: string, now: Date): DemoPlan {
         deadlineDate: day(1),
         deadlineTime: '18:00',
         notes: 'Pede Java ou Node e noções de SQL.',
+        jobDescription: demoJob(['Java ou Node.js', 'SQL', 'Git'], ['Docker', 'Testes com JUnit']),
       }),
       app(
         {
@@ -130,6 +131,10 @@ export function buildDemoPlan(today: string, now: Date): DemoPlan {
           location: 'São Paulo, SP',
           status: 'applied',
           appliedDate: day(-3),
+          jobDescription: demoJob(
+            ['Java', 'Spring Boot', 'SQL', 'APIs REST', 'Git'],
+            ['Docker', 'AWS', 'Scrum'],
+          ),
         },
         [['applied', -3]],
       ),
@@ -144,6 +149,10 @@ export function buildDemoPlan(today: string, now: Date): DemoPlan {
           deadlineDate: day(2),
           deadlineTime: '10:00',
           notes: 'Teste técnico: API REST com testes. Entregar até a data do prazo.',
+          jobDescription: demoJob(
+            ['Node.js', 'TypeScript', 'APIs REST', 'PostgreSQL', 'Git'],
+            ['Docker', 'AWS', 'Jest'],
+          ),
         },
         [
           ['applied', -8],
@@ -969,6 +978,19 @@ export function buildDemoPlan(today: string, now: Date): DemoPlan {
       },
     ],
   };
+}
+
+/** Descrição de vaga de exemplo, com Requisitos e Desejável (para o ranking do Início). */
+function demoJob(required: string[], desirable: string[]): string {
+  return [
+    'Vaga de exemplo do Painel de Carreira.',
+    '',
+    'Requisitos:',
+    ...required.map((item) => `- ${item}`),
+    '',
+    'Desejável:',
+    ...desirable.map((item) => `- ${item}`),
+  ].join('\n');
 }
 
 /** Projeto de exemplo ligado a um repositório de mentira, com commits espalhados. */

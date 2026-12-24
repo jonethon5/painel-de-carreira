@@ -46,6 +46,7 @@ import { FunnelChart } from './FunnelChart';
 import { PeriodPicker } from './PeriodPicker';
 import { ResultsCard } from './ResultsCard';
 import { StudyNowCard } from './StudyNowCard';
+import { TechDemandCard } from './TechDemandCard';
 
 export function DashboardPage() {
   const {
@@ -326,6 +327,8 @@ export function DashboardPage() {
                 </section>
                 <CloseReasonsCard reasons={reasons} />
               </div>
+
+              <TechDemandCard />
 
               <ResultsCard applications={inPeriod} resumes={resumes} />
             </div>
