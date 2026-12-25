@@ -82,9 +82,35 @@ export function applicationStatusPatch(
   return patch;
 }
 
-/** A candidatura foi de fato enviada (tem data de candidatura). */
-export function wasApplied(app: Pick<Application, 'appliedDate'>): boolean {
-  return Boolean(app.appliedDate);
+/** Encerramentos que só acontecem depois de enviar: a empresa recusou ou sumiu. */
+const CLOSED_AFTER_SENDING: readonly CloseReason[] = ['rejected', 'no_response'];
+/**
+ * Encerramentos por exigência da vaga: contam como enviada só se a candidatura não passou por
+ * "A aplicar" (aí foi você quem desistiu ao ler a vaga, sem enviar).
+ */
+const CLOSED_BY_REQUIREMENT: readonly CloseReason[] = [
+  'more_experience',
+  'graduation_required',
+  'bachelor_required',
+];
+
+/**
+ * A candidatura foi de fato enviada: tem data de envio, já esteve em Aplicada ou
+ * Teste/Entrevista, ou foi encerrada com um motivo que só existe depois de enviar (útil para
+ * vagas cadastradas já encerradas, sem a data).
+ */
+export function wasApplied(
+  app: Pick<Application, 'appliedDate' | 'status' | 'statusHistory' | 'closeReason'>,
+): boolean {
+  if (app.appliedDate) return true;
+  if (STATUSES_THAT_MEAN_APPLIED.includes(app.status)) return true;
+  if (app.statusHistory.some((c) => STATUSES_THAT_MEAN_APPLIED.includes(c.status))) return true;
+  if (app.status !== 'closed' || !app.closeReason) return false;
+  if (CLOSED_AFTER_SENDING.includes(app.closeReason)) return true;
+  return (
+    CLOSED_BY_REQUIREMENT.includes(app.closeReason) &&
+    !app.statusHistory.some((c) => c.status === 'to_apply')
+  );
 }
 
 /** Chegou a Teste/Entrevista em algum momento, mesmo que já esteja encerrada. */

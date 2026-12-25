@@ -27,7 +27,8 @@ export function makeApplication(overrides: Partial<Application> = {}): Applicati
     workModel: 'remote',
     status: 'applied',
     appliedDate: '2026-12-01',
-    statusHistory: [{ status: 'applied', at: '2026-12-01T12:00:00.000Z' }],
+    // O histórico começa no status pedido (uma "A aplicar" nunca esteve em Aplicada).
+    statusHistory: [{ status: overrides.status ?? 'applied', at: '2026-12-01T12:00:00.000Z' }],
     contacts: [],
     phases: [],
     ...overrides,

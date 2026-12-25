@@ -61,8 +61,8 @@ describe('resultsBy', () => {
 
   it('conta enviadas, positivas, negativas e sem resposta por fonte', () => {
     expect(resultsBy(apps, 'source')).toEqual([
-      { key: 'linkedin', sent: 4, positive: 1, negative: 1, noResponse: 1, rate: 25 },
-      { key: 'gupy', sent: 1, positive: 0, negative: 1, noResponse: 0, rate: 0 },
+      { key: 'linkedin', sent: 4, positive: 1, negative: 1, noResponse: 1, waiting: 1, rate: 25 },
+      { key: 'gupy', sent: 1, positive: 0, negative: 1, noResponse: 0, waiting: 0, rate: 0 },
     ]);
   });
 

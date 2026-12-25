@@ -29,6 +29,7 @@ import {
   dailyDetails,
   dashboardDeadlines,
   type PeriodPreset,
+  periodLabel,
   periodPhrase,
   periodTotals,
   resolvePeriod,
@@ -330,7 +331,12 @@ export function DashboardPage() {
 
               <TechDemandCard />
 
-              <ResultsCard applications={inPeriod} resumes={resumes} />
+              <ResultsCard
+                applications={applications}
+                inPeriod={inPeriod}
+                periodName={periodLabel(period)}
+                resumes={resumes}
+              />
             </div>
 
             <div className="dash-side">

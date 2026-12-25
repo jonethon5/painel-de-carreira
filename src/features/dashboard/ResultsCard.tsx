@@ -10,7 +10,12 @@ const DIMENSIONS: { value: ResultDimension; label: string; column: string }[] = 
 ];
 
 interface ResultsCardProps {
+  /** Todas as candidaturas. */
   applications: Application[];
+  /** As do período escolhido no topo. */
+  inPeriod: Application[];
+  /** Nome do período ("Últimos 7 dias"). */
+  periodName: string;
   resumes: Resume[];
 }
 
@@ -18,9 +23,12 @@ interface ResultsCardProps {
  * O que dá resultado: por plataforma, currículo ou tipo de vaga,
  * quantas você enviou e quantas viraram entrevista, recusa ou silêncio.
  */
-export function ResultsCard({ applications, resumes }: ResultsCardProps) {
+export function ResultsCard({ applications, inPeriod, periodName, resumes }: ResultsCardProps) {
   const [dimension, setDimension] = useState<ResultDimension>('source');
-  const rows = useMemo(() => resultsBy(applications, dimension), [applications, dimension]);
+  // Resposta de vaga demora semanas: por padrão, conta desde o início.
+  const [onlyPeriod, setOnlyPeriod] = useState(false);
+  const source = onlyPeriod ? inPeriod : applications;
+  const rows = useMemo(() => resultsBy(source, dimension), [source, dimension]);
   const resumeNames = useMemo(() => new Map(resumes.map((r) => [r.id, r.name])), [resumes]);
   const totalSent = rows.reduce((sum, r) => sum + r.sent, 0);
   const bestRate = Math.max(0, ...rows.filter((r) => r.sent >= 3).map((r) => r.rate));
@@ -53,8 +61,28 @@ export function ResultsCard({ applications, resumes }: ResultsCardProps) {
         </span>
       </h2>
 
+      <div className="results-scope">
+        <span className="toggle" role="group" aria-label="Quais candidaturas contar">
+          <button type="button" aria-pressed={!onlyPeriod} onClick={() => setOnlyPeriod(false)}>
+            Desde o início
+          </button>
+          <button type="button" aria-pressed={onlyPeriod} onClick={() => setOnlyPeriod(true)}>
+            {periodName}
+          </button>
+        </span>
+        {totalSent > 0 && (
+          <span className="muted">
+            {totalSent} {totalSent === 1 ? 'enviada' : 'enviadas'}
+          </span>
+        )}
+      </div>
+
       {rows.length === 0 ? (
-        <p className="muted">Envie candidaturas para ver onde você tem mais retorno.</p>
+        <p className="muted">
+          {onlyPeriod
+            ? 'Nenhuma candidatura enviada neste período.'
+            : 'Envie candidaturas para ver onde você tem mais retorno.'}
+        </p>
       ) : (
         <div className="results-wrap">
           <table className="results-table">
@@ -69,6 +97,9 @@ export function ResultsCard({ applications, resumes }: ResultsCardProps) {
                   Negativas
                 </th>
                 <th scope="col">Sem resposta</th>
+                <th scope="col" title="Enviadas que ainda não tiveram resposta">
+                  Aguardando
+                </th>
                 <th scope="col" title="Enviadas que chegaram a teste ou entrevista">
                   Taxa
                 </th>
@@ -90,6 +121,7 @@ export function ResultsCard({ applications, resumes }: ResultsCardProps) {
                   <td className={row.positive > 0 ? 'is-positive' : 'is-zero'}>{row.positive}</td>
                   <td className={row.negative > 0 ? 'is-negative' : 'is-zero'}>{row.negative}</td>
                   <td className={row.noResponse > 0 ? undefined : 'is-zero'}>{row.noResponse}</td>
+                  <td className={row.waiting > 0 ? undefined : 'is-zero'}>{row.waiting}</td>
                   <td>
                     <strong>{row.rate}%</strong>
                     {row.sent >= 3 && row.rate === bestRate && bestRate > 0 && (

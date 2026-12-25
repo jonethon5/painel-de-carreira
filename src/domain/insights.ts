@@ -61,6 +61,8 @@ export interface ResultRow {
   negative: number;
   /** Encerradas sem resposta. */
   noResponse: number;
+  /** Enviadas ainda em andamento que não chegaram a teste/entrevista. */
+  waiting: number;
   /** Percentual das enviadas que chegaram a teste/entrevista. */
   rate: number;
 }
@@ -91,10 +93,12 @@ export function resultsBy(applications: Application[], dimension: ResultDimensio
       positive: 0,
       negative: 0,
       noResponse: 0,
+      waiting: 0,
       rate: 0,
     };
     row.sent += 1;
     if (reachedInterview(app)) row.positive += 1;
+    else if (app.status !== 'closed') row.waiting += 1;
     if (app.status === 'closed' && app.closeReason) {
       if (NEGATIVE_REASONS.includes(app.closeReason)) row.negative += 1;
       if (app.closeReason === 'no_response') row.noResponse += 1;
